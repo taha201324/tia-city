@@ -36,9 +36,9 @@ The lower-right key panel highlights pressed keys. The pause menu freezes moveme
 
 ## Current systems
 
-- First-person camera at human eye height, with visible forearms, hands, torso and legs when looking down
+- First-person camera at human eye height, with foreground-rendered hands, torso and legs when looking down
 - Smooth walking/running acceleration, jump gravity, crouch height and building collision
-- Rigged pedestrian crowd with walk/run clips
+- Rigged pedestrian crowd with walk/run clips, normalized to human-scale height from the bundled GLB bounds
 - The CC0 rigged GLB model is stored locally under `assets/people/`, so the crowd does not depend on a third-party download endpoint
 - Connected multi-road city layout with sidewalks, lane markings and crossings
 - Procedural building facades with glass, shop signs, roof details and distance-based building LOD
@@ -64,6 +64,6 @@ The dedicated workflow is `.github/workflows/tia-city-visual-qa.yml`. It runs on
 
 Playwright runs the browser, exercises first-person movement and vehicle controls, and saves scenario screenshots under `artifacts/screenshots/`. The 21-scenario suite covers the homepage, first-person view and body, city overview, movement, running, crouching, jumping, mouse look, pedestrian interaction, buildings, rigged pedestrians, traffic, vehicle interior/driving and engine audio, night, rain, right-side controls and the ESC pause menu.
 
-The inspection stage checks image dimensions, near-black coverage, color variation, luminance variance, DOM layout, WebGL context health and console errors. Pixel regression comparison is enabled when reviewed PNG files exist in `tests/visual/baseline/`. On an initial setup, the HTML report explicitly marks the baseline as not established instead of pretending that a comparison took place.
+The inspection stage checks image dimensions, near-black coverage, color variation, luminance variance, DOM layout, WebGL context health and console errors. Gameplay movement and vehicle scenarios use fixed-step simulation after real Playwright key events so slow software rendering does not invalidate movement assertions. Pixel regression comparison is enabled when reviewed PNG files exist in `tests/visual/baseline/`. On an initial setup, the HTML report explicitly marks the baseline as not established instead of pretending that a comparison took place.
 
 Every workflow uploads the screenshot folder and HTML/JSON report as the `tia-city-visual-qa` artifact, including failure screenshots when a scenario fails.
