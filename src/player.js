@@ -211,7 +211,7 @@ export class FirstPersonPlayer {
   update(delta, keys, locked) {
     if (this.inVehicle) {
       const vehicle = this.inVehicle;
-      const offset = new THREE.Vector3(-0.42, this.eyeHeight, -0.05)
+      const offset = new THREE.Vector3(-0.42, 1.42, -0.05)
         .applyAxisAngle(new THREE.Vector3(0, 1, 0), vehicle.group.rotation.y);
       this.position.set(vehicle.group.position.x, 0, vehicle.group.position.z);
       this.camera.position.set(
