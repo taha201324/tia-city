@@ -258,7 +258,7 @@ async function run() {
       return { x: person.model.position.x, z: person.model.position.z };
     });
     await setPlayerPose(target.x, target.z - 2.8, Math.PI, 0);
-    await page.evaluate(() => window.TIA_CITY_TEST.interact());
+    await page.keyboard.press('e');
     const toast = await page.locator('#toast').textContent();
     assert(toast && toast.includes('عابر'), 'E interaction did not show a nearby pedestrian response.');
     return 'Nearby pedestrian interaction returned visible feedback.';
@@ -316,8 +316,8 @@ async function run() {
       state.player.yaw = vehicle.group.rotation.y;
       state.player.pitch = 0;
       state.player.update(1 / 60, new Set(), true);
-      state.toggleVehicle();
     });
+    await page.keyboard.press('f');
     await sleep(300);
     const data = await page.evaluate(() => ({
       driving: window.TIA_CITY_TEST.player.isDriving,
@@ -341,7 +341,7 @@ async function run() {
     return `Driven vehicle moved ${displacement.toFixed(2)}m.`;
   });
 
-  await page.evaluate(() => window.TIA_CITY_TEST.toggleVehicle());
+  await page.keyboard.press('f');
   await sleep(220);
 
   await captureScenario('night-scene', '14. Night lighting', async () => {
