@@ -33,7 +33,7 @@ async function captureScenario(name, title, action) {
     item.passed = false;
     item.errors.push(error?.message || String(error));
     try {
-      await page.screenshot({ path: path.join(screenshotDirectory, name + '-failure.png'), fullPage: true, animations: 'disabled' });
+      await page.screenshot({ path: path.join(screenshotDirectory, name + '-failure.png'), fullPage: false, animations: 'disabled' });
       item.failureScreenshot = name + '-failure.png';
     } catch (screenshotError) {
       item.errors.push('Failure screenshot could not be saved: ' + screenshotError.message);
@@ -98,7 +98,7 @@ async function run() {
   });
 
   const context = await browser.newContext({
-    viewport: { width: 1440, height: 900 },
+    viewport: { width: 1280, height: 720 },
     deviceScaleFactor: 1,
     reducedMotion: 'reduce'
   });
@@ -444,6 +444,7 @@ async function run() {
   if (performance.webglContextLost) renderingProblems.push('WebGL context was lost.');
   if (performance.drawCalls < 10) renderingProblems.push('WebGL reports an unusually low number of draw calls.');
 
+  console.log('[VISUAL QA] All scenario captures finished. Building report.');
   const missingBaselineCount = scenarios.filter(item => !item.regression).length;
   const baselineStatus = missingBaselineCount === scenarios.length
     ? 'No committed visual baseline found'
@@ -511,7 +512,7 @@ try {
   console.error('Visual QA runner failed:', error);
   renderingProblems.push(error?.stack || error.message || String(error));
   try {
-    if (page) await page.screenshot({ path: path.join(screenshotDirectory, 'fatal-error.png'), fullPage: true });
+    if (page) await page.screenshot({ path: path.join(screenshotDirectory, 'fatal-error.png'), fullPage: false });
   } catch {}
   report = {
     generatedAt: new Date().toISOString(),
