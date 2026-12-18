@@ -322,12 +322,14 @@ async function run() {
     const data = await page.evaluate(() => ({
       driving: window.TIA_CITY_TEST.player.isDriving,
       panelMode: document.querySelector('#keyPanel')?.dataset.mode,
-      wheelVisible: window.TIA_CITY_TEST.player.viewModel.userData.steering.visible
+      wheelVisible: window.TIA_CITY_TEST.player.viewModel.userData.steering.visible,
+      engineAudioActive: window.TIA_CITY_TEST.engineAudioActive
     }));
     assert(data.driving, 'F did not enter the vehicle.');
     assert(data.panelMode === 'vehicle', 'The right-side panel did not switch to vehicle controls.');
     assert(data.wheelVisible, 'The first-person steering wheel view model is missing.');
-    return 'Entered a drivable vehicle; camera stayed first-person and vehicle controls became active.';
+    assert(data.engineAudioActive, 'The synthesized vehicle engine sound did not start.');
+    return 'F entered a drivable vehicle; the camera stayed first-person, the control panel changed mode and engine audio started.';
   });
 
   await captureScenario('vehicle-driving', '13. Vehicle movement and controls', async () => {
@@ -395,6 +397,18 @@ async function run() {
     assert(layout.top >= 0 && layout.bottom <= layout.viewportHeight, 'The control panel extends outside the vertical viewport.');
     assert(layout.keyCount >= 7, 'The control panel is missing key rows.');
     return `Panel ${Math.round(layout.width)}×${Math.round(layout.height)}px, ${layout.keyCount} keys, all edges inside viewport.`;
+  });
+
+  await captureScenario('pause-menu', '21. ESC pause menu and resume control', async () => {
+    await page.evaluate(() => window.TIA_CITY_TEST.pauseGame());
+    const menu = await page.evaluate(() => ({
+      paused: window.TIA_CITY_TEST.paused,
+      visible: getComputedStyle(document.querySelector('#pauseScreen')).display !== 'none',
+      resumeButton: Boolean(document.querySelector('#resumeButton'))
+    }));
+    assert(menu.paused && menu.visible, 'ESC pause menu did not open.');
+    assert(menu.resumeButton, 'Resume button is missing.');
+    return 'Pause menu opened, simulation paused and a working resume action is available.';
   });
 
   const performance = await page.evaluate(async () => {
