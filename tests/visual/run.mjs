@@ -177,7 +177,18 @@ async function run() {
     return `Eye height ${data.eyeHeight.toFixed(2)}m · 2 hands · WebGL2 · ${data.renderCalls} draw calls.`;
   });
 
-  await captureScenario('city-overview', '03. City overview from first-person camera', async () => {
+  await captureScenario('first-person-body', '03. Visible body while looking down', async () => {
+    await page.evaluate(() => {
+      const player = window.TIA_CITY_TEST.player;
+      player.pitch = 1.05;
+      player.update(1 / 60, new Set(), true);
+    });
+    const bodyVisible = await page.evaluate(() => window.TIA_CITY_TEST.player.viewModel.userData.body.visible);
+    assert(bodyVisible, 'The first-person body model is hidden.');
+    return 'Camera is pitched down with body and hands attached to the first-person view model.';
+  });
+
+  await captureScenario('city-overview', '04. City overview from first-person camera', async () => {
     await setPlayerPose(9.4, 13, Math.PI - 0.48, 0.2);
     return 'First-person camera facing the connected city blocks.';
   });
@@ -219,7 +230,16 @@ async function run() {
     return `Run displacement ${distance.toFixed(2)}m.`;
   });
 
-  await captureScenario('jumping', '07. Space jump and landing', async () => {
+  await captureScenario('crouching', '07. CTRL crouch height', async () => {
+    await page.keyboard.down('Control');
+    await sleep(350);
+    const eyeHeight = await page.evaluate(() => window.TIA_CITY_TEST.player.eyeHeight);
+    await page.keyboard.up('Control');
+    assert(eyeHeight < 1.42, 'CTRL did not lower the player eye height.');
+    return `Crouched eye height ${eyeHeight.toFixed(2)}m.`;
+  });
+
+  await captureScenario('jumping', '08. Space jump and landing', async () => {
     await page.keyboard.down(' ');
     await sleep(180);
     const inAir = await page.evaluate(() => window.TIA_CITY_TEST.player.jumpHeight > 0);
@@ -231,7 +251,19 @@ async function run() {
     return 'Jump impulse and grounded landing both passed.';
   });
 
-  await captureScenario('camera-look', '08. Mouse camera look', async () => {
+  await captureScenario('interaction', '09. E interaction with nearby pedestrian', async () => {
+    const target = await page.evaluate(() => {
+      const person = window.TIA_CITY_TEST.life.people.find(item => item.model);
+      return { x: person.model.position.x, z: person.model.position.z };
+    });
+    await setPlayerPose(target.x, target.z - 2.8, Math.PI, 0);
+    await page.evaluate(() => window.TIA_CITY_TEST.interact());
+    const toast = await page.locator('#toast').textContent();
+    assert(toast && toast.includes('عابر'), 'E interaction did not show a nearby pedestrian response.');
+    return 'Nearby pedestrian interaction returned visible feedback.';
+  });
+
+  await captureScenario('camera-look', '10. Mouse camera look', async () => {
     const before = await page.evaluate(() => window.TIA_CITY_TEST.player.yaw);
     await page.evaluate(() => window.TIA_CITY_TEST.player.look(180, -35));
     const after = await page.evaluate(() => window.TIA_CITY_TEST.player.yaw);
