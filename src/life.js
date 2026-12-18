@@ -4,7 +4,6 @@ import { clone as cloneSkinnedModel } from 'three/addons/utils/SkeletonUtils.js'
 
 const HUMAN_MODEL_URL = './assets/people/quaternius-human.glb';
 const carColors = [0xc64e45, 0x3c6d9c, 0xd4d0c5, 0x252b32, 0xc49b48, 0x47745c];
-const pedestrianGeometry = new THREE.CapsuleGeometry(0.24, 0.9, 4, 8);
 const wheelGeometry = new THREE.CylinderGeometry(0.38, 0.38, 0.22, 18);
 const wheelHubGeometry = new THREE.CylinderGeometry(0.19, 0.19, 0.235, 16);
 
@@ -113,35 +112,12 @@ function makeCar(scene, x, z, direction, color, bus = false) {
   };
 }
 
-function makeFallbackPerson(scene, x, z, color, phase, index) {
+function makePedestrianSlot(scene, x, z, phase, index) {
   const group = new THREE.Group();
-  const coat = new THREE.Mesh(pedestrianGeometry, new THREE.MeshStandardMaterial({ color, roughness: 0.88 }));
-  coat.position.y = 0.94;
-  coat.castShadow = true;
-  coat.receiveShadow = true;
-  group.add(coat);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.19, 12, 10), new THREE.MeshStandardMaterial({ color: 0xc99773, roughness: 0.82 }));
-  head.position.y = 1.67;
-  head.castShadow = true;
-  group.add(head);
-  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.195, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), new THREE.MeshStandardMaterial({ color: index % 2 ? 0x342820 : 0x1e2025, roughness: 0.95 }));
-  hair.position.set(0, 1.72, -0.025);
-  group.add(hair);
-  const legMat = new THREE.MeshStandardMaterial({ color: 0x303944, roughness: 0.88 });
-  for (const side of [-1, 1]) {
-    const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.48, 4, 8), legMat);
-    leg.position.set(side * 0.12, 0.34, 0);
-    group.add(leg);
-  }
+  group.visible = false;
   group.position.set(x, 0.05, z);
   scene.add(group);
-  return {
-    group, x, z, phase,
-    speed: 0.65 + Math.random() * 0.35,
-    baseX: x, baseZ: z,
-    mixer: null, model: null,
-    interactionUntil: 0
-  };
+  return { group, x, z, phase, speed: 0.65 + Math.random() * 0.35, baseX: x, baseZ: z, mixer: null, model: null, interactionUntil: 0, index };
 }
 
 export class CityLife {
@@ -164,12 +140,11 @@ export class CityLife {
     }
     this.vehicles.push(makeCar(scene, -3.1, 65, 'z', 0x287b83, true));
 
-    const peopleColors = [0x6a587c, 0x3f6875, 0x9a624d, 0x4c7259, 0x9b7950, 0x586b91, 0x754f55];
     for (let i = 0; i < 22; i++) {
       const side = i % 2 ? 1 : -1;
       const x = side * (12.2 + Math.random() * 1.3);
       const z = -105 + i * 9.5;
-      this.people.push(makeFallbackPerson(scene, x, z, peopleColors[i % peopleColors.length], Math.random() * Math.PI * 2, i));
+      this.people.push(makePedestrianSlot(scene, x, z, Math.random() * Math.PI * 2, i));
     }
 
     for (let i = 0; i < 4; i++) this.makeSignal(i % 2 ? 13 : -13, i < 2 ? 12 : -12);
@@ -184,7 +159,7 @@ export class CityLife {
       const walkClip = gltf.animations.find(clip => /walk/i.test(clip.name)) || gltf.animations[0];
       const runClip = gltf.animations.find(clip => /run/i.test(clip.name)) || walkClip;
       const tintColors = [0xffffff, 0xe7d8c8, 0xd4dfeb, 0xf1dfd0, 0xd7e2d1, 0xe5d9ef];
-      const modelPeople = this.people.slice(0, 12);
+      const modelPeople = this.people;
       const sourceBounds = new THREE.Box3().setFromObject(gltf.scene);
       const sourceSize = sourceBounds.getSize(new THREE.Vector3());
       const sourceCenter = sourceBounds.getCenter(new THREE.Vector3());
@@ -238,10 +213,11 @@ export class CityLife {
         person.group.visible = false;
       }
 
-      this.realPeopleLoaded = modelPeople.length === 12;
+      this.realPeopleLoaded = modelPeople.length === this.people.length;
       return this.realPeopleLoaded;
     } catch (error) {
       this.realPeopleError = error?.message || String(error);
+      for (const person of this.people) person.group.visible = false;
       console.warn('TIA CITY local pedestrian asset could not be loaded:', this.realPeopleError);
       return false;
     }

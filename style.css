@@ -11,7 +11,7 @@ button{font:inherit}
 .loading span{font-size:13px;color:#9eafbf}
 .loader{width:38px;height:38px;border:3px solid #ffffff22;border-top-color:#a78bfa;border-radius:50%;animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
-.hud{position:absolute;inset:0;pointer-events:none}
+.hud{position:absolute;inset:0;z-index:15;pointer-events:none}
 .brand{position:absolute;top:22px;left:24px;display:flex;gap:10px;align-items:center;direction:ltr}
 .brand-mark{width:38px;height:38px;border-radius:12px;background:#8b6cff;color:white;display:grid;place-items:center;font-size:23px;font-weight:900;box-shadow:0 6px 24px #7050d455}
 .brand strong,.brand small{display:block}
@@ -260,3 +260,7 @@ button:focus-visible{outline:2px solid #c0b1ff;outline-offset:3px}
   font-size:10px;
 }
 #resumeButton:focus-visible{outline:2px solid #d6ccff;outline-offset:3px}
+
+.pause-screen{z-index:14}
+.hud{z-index:15}
+.controls{z-index:16;pointer-events:auto}
