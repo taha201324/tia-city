@@ -160,11 +160,11 @@ export class ThirdPersonPlayer {
   }
 
   update(delta, keys, locked) {
-    const forwardInput = Number(keys.has('KeyW') || keys.has('ArrowUp')) - Number(keys.has('KeyS') || keys.has('ArrowDown'));
-    const strafeInput = Number(keys.has('KeyD') || keys.has('ArrowRight')) - Number(keys.has('KeyA') || keys.has('ArrowLeft'));
+    const forwardInput = locked ? Number(keys.has('KeyW') || keys.has('ArrowUp')) - Number(keys.has('KeyS') || keys.has('ArrowDown')) : 0;
+    const strafeInput = locked ? Number(keys.has('KeyD') || keys.has('ArrowRight')) - Number(keys.has('KeyA') || keys.has('ArrowLeft')) : 0;
     const direction = new THREE.Vector3(strafeInput, 0, -forwardInput);
     const moving = direction.lengthSq() > 0;
-    const running = keys.has('ShiftLeft') || keys.has('ShiftRight');
+    const running = locked && (keys.has('ShiftLeft') || keys.has('ShiftRight'));
     if (moving) {
       direction.normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), this.yaw);
       const targetSpeed = running ? this.runSpeed : this.walkSpeed;
@@ -176,11 +176,11 @@ export class ThirdPersonPlayer {
       this.velocity.z = THREE.MathUtils.damp(this.velocity.z, 0, 9, delta);
     }
 
-    if (keys.has('Space') && !this.jumpHeld && this.onGround) {
+    if (locked && keys.has('Space') && !this.jumpHeld && this.onGround) {
       this.velocity.y = this.jumpSpeed;
       this.onGround = false;
     }
-    this.jumpHeld = keys.has('Space');
+    this.jumpHeld = locked && keys.has('Space');
 
     if (!this.onGround) {
       this.velocity.y -= this.gravity * delta;
