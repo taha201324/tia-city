@@ -40,6 +40,22 @@ function makeBuilding(scene, x, z, width, depth, height, index, colliders) {
       addBox(scene, trimMat, wx, y - 0.58, z + depth / 2 + 0.035, width / columns * 0.64, 0.09, 0.07);
     }
   }
+  for (let floor = 0; floor < floorCount; floor++) {
+    const y = 1.35 + floor * (height - 1.8) / floorCount;
+    const rows = Math.max(2, Math.floor(depth / 2.2));
+    for (let side of [-1, 1]) {
+      for (let col = 0; col < rows; col++) {
+        const wz = z - depth / 2 + (col + 0.5) * depth / rows;
+        addBox(scene, windowMat, x + side * (width / 2 + 0.012), y, wz, 0.035, 1.05, depth / rows * 0.58);
+      }
+    }
+    for (let side of [-1, 1]) {
+      for (let col = 0; col < columns; col++) {
+        const wx = x - width / 2 + (col + 0.5) * width / columns;
+        addBox(scene, windowMat, wx, y, z - side * (depth / 2 + 0.012), width / columns * 0.58, 1.05, 0.035);
+      }
+    }
+  }
   const roof = new THREE.Mesh(new THREE.BoxGeometry(width * 0.8, 0.35, depth * 0.8), trimMat);
   roof.position.set(x, height + 0.15, z);
   roof.castShadow = true;
@@ -59,6 +75,66 @@ function makeTree(scene, x, z, scale = 1) {
   crown.position.set(x, 2.65 * scale, z);
   crown.castShadow = true;
   scene.add(crown);
+}
+
+function makeBusStop(scene, x, z, rotation = 0) {
+  const frame = new THREE.MeshStandardMaterial({ color: 0x344a55, metalness: 0.55, roughness: 0.42 });
+  const glass = new THREE.MeshStandardMaterial({ color: 0x7fa8b4, transparent: true, opacity: 0.28, roughness: 0.18 });
+  const roof = new THREE.MeshStandardMaterial({ color: 0x394c5a, roughness: 0.62 });
+  const group = new THREE.Group();
+  const top = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.16, 1.55), roof);
+  top.position.y = 2.65;
+  group.add(top);
+  for (const side of [-1, 1]) {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.5, 0.1), frame);
+    post.position.set(side * 1.78, 1.35, -0.65);
+    group.add(post);
+    const panel = new THREE.Mesh(new THREE.BoxGeometry(0.045, 2.1, 1.2), glass);
+    panel.position.set(side * 1.78, 1.3, 0.1);
+    group.add(panel);
+  }
+  const bench = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.12, 0.48), new THREE.MeshStandardMaterial({ color: 0x80664e }));
+  bench.position.set(0, 0.58, 0.2);
+  group.add(bench);
+  const sign = new THREE.Mesh(new THREE.BoxGeometry(0.48, 1.0, 0.12), frame);
+  sign.position.set(-2.15, 2.0, -0.55);
+  group.add(sign);
+  const marker = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.36, 0.035), new THREE.MeshStandardMaterial({ color: 0x7b6cff, emissive: 0x24164f }));
+  marker.position.set(-2.15, 2.05, -0.47);
+  group.add(marker);
+  group.position.set(x, 0.2, z);
+  group.rotation.y = rotation;
+  scene.add(group);
+}
+
+function makeBench(scene, x, z, rotation = 0) {
+  const group = new THREE.Group();
+  const wood = new THREE.MeshStandardMaterial({ color: 0x89694e, roughness: 0.85 });
+  const metal = new THREE.MeshStandardMaterial({ color: 0x303b43, metalness: 0.55 });
+  const seat = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.14, 0.55), wood);
+  seat.position.y = 0.62;
+  group.add(seat);
+  const back = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.65, 0.12), wood);
+  back.position.set(0, 1.0, -0.22);
+  group.add(back);
+  for (const side of [-1, 1]) {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.62, 0.5), metal);
+    leg.position.set(side * 0.82, 0.31, 0);
+    group.add(leg);
+  }
+  group.position.set(x, 0.2, z);
+  group.rotation.y = rotation;
+  scene.add(group);
+}
+
+function makeTrashBin(scene, x, z) {
+  const bin = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 0.85, 10), new THREE.MeshStandardMaterial({ color: 0x435b58, roughness: 0.82 }));
+  bin.position.set(x, 0.62, z);
+  bin.castShadow = true;
+  scene.add(bin);
+  const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.1, 10), new THREE.MeshStandardMaterial({ color: 0x263a39, metalness: 0.25 }));
+  lid.position.set(x, 1.1, z);
+  scene.add(lid);
 }
 
 function makeStreetLamp(scene, x, z) {
@@ -113,6 +189,12 @@ export function buildCity(scene) {
       makeStreetLamp(scene, x + 4, side * 13.1);
     }
   }
+  makeBusStop(scene, 13.0, -31, Math.PI / 2);
+  makeBusStop(scene, -13.0, 46, -Math.PI / 2);
+  makeBench(scene, 13.0, 28, Math.PI / 2);
+  makeBench(scene, -13.0, -58, -Math.PI / 2);
+  makeTrashBin(scene, 13.0, -24);
+  makeTrashBin(scene, -13.0, 53);
   const crosswalkMat = new THREE.MeshStandardMaterial({ color: 0xe5e5dd, roughness: 0.9 });
   for (let i = -4; i <= 4; i++) {
     addBox(scene, crosswalkMat, i * 1.5, 0.08, 10.1, 0.85, 0.025, 3.2);
