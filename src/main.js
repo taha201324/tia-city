@@ -12,6 +12,7 @@ import { CityLife } from './life.js';
 const scene = new THREE.Scene();
 scene.fog = new THREE.Fog(0xc8d7e2, 110, 560);
 const camera = new THREE.PerspectiveCamera(76, innerWidth / innerHeight, 0.08, 1000);
+scene.add(camera);
 const renderer = new THREE.WebGLRenderer({
   antialias: true,
   alpha: false,
