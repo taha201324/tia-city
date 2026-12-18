@@ -124,7 +124,7 @@ async function run() {
     document.addEventListener('webglcontextlost', () => { window.__TIA_WEBGL_CONTEXT_LOST = true; }, true);
   });
 
-  await page.goto(baseUrl, { waitUntil: 'networkidle', timeout: 90000 });
+  await page.goto(baseUrl, { waitUntil: 'domcontentloaded', timeout: 90000 });
   await page.waitForSelector('canvas', { timeout: 30000 });
   await page.waitForFunction(() => document.querySelector('#loading')?.classList.contains('hidden'), { timeout: 60000 });
   await page.waitForFunction(() => Boolean(window.TIA_CITY_TEST), { timeout: 30000 });
