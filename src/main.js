@@ -1,41 +1,53 @@
 import * as THREE from 'three';
 import { buildCity } from './world.js';
-import { FirstPersonPlayer } from './player.js';
+import { ThirdPersonPlayer } from './player.js';
 import { CityLife } from './life.js';
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9fc3df);
-scene.fog = new THREE.Fog(0x9fc3df, 90, 360);
-const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.1, 650);
+scene.fog = new THREE.Fog(0x9fc3df, 80, 340);
+const camera = new THREE.PerspectiveCamera(64, innerWidth / innerHeight, 0.1, 520);
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.7));
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.15));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMappingExposure = 1.08;
+renderer.domElement.style.position = 'absolute';
+renderer.domElement.style.inset = '0';
 document.querySelector('#game').prepend(renderer.domElement);
 
-const ambient = new THREE.HemisphereLight(0xdcecff, 0x64705c, 1.55);
+const ambient = new THREE.HemisphereLight(0xdcecff, 0x64705c, 1.45);
 scene.add(ambient);
-const sun = new THREE.DirectionalLight(0xffedcf, 2.4);
-sun.position.set(-65, 110, 45);
+const sun = new THREE.DirectionalLight(0xffedcf, 2.25);
+sun.position.set(-85, 125, 75);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
-sun.shadow.camera.left = -125;
-sun.shadow.camera.right = 125;
-sun.shadow.camera.top = 125;
-sun.shadow.camera.bottom = -125;
+sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.camera.left = -165;
+sun.shadow.camera.right = 165;
+sun.shadow.camera.top = 165;
+sun.shadow.camera.bottom = -165;
+sun.shadow.camera.near = 1;
+sun.shadow.camera.far = 330;
 sun.shadow.bias = -0.00025;
+sun.shadow.normalBias = 0.025;
 scene.add(sun);
 scene.add(sun.target);
 
 const city = buildCity(scene);
-const player = new FirstPersonPlayer(camera, city.colliders);
+const player = new ThirdPersonPlayer(camera, city.colliders);
+scene.add(player.object3D);
 const life = new CityLife(scene);
 const clock = new THREE.Clock();
 const keys = new Set();
+const qualityPresets = [
+  { label: 'اقتصادی', pixelRatio: 0.85, shadows: false, shadowSize: 512, far: 250 },
+  { label: 'متعادل', pixelRatio: 1.15, shadows: true, shadowSize: 1024, far: 360 },
+  { label: 'بالاتر', pixelRatio: 1.45, shadows: true, shadowSize: 1536, far: 480 }
+];
+let qualityIndex = 1;
 let locked = false;
 let rainy = false;
 let night = false;
@@ -54,11 +66,32 @@ function showToast(message) {
   showToast.timer = setTimeout(() => toast.classList.remove('show'), 1900);
 }
 
+function applyQuality() {
+  const preset = qualityPresets[qualityIndex];
+  renderer.setPixelRatio(Math.min(devicePixelRatio, preset.pixelRatio));
+  renderer.shadowMap.enabled = preset.shadows;
+  sun.castShadow = preset.shadows;
+  sun.shadow.mapSize.set(preset.shadowSize, preset.shadowSize);
+  sun.shadow.needsUpdate = true;
+  camera.far = preset.far;
+  camera.updateProjectionMatrix();
+  scene.fog.far = preset.far * 0.82;
+  city.setQuality(qualityIndex);
+  document.querySelector('#qualityButton').textContent = 'گرافیک: ' + preset.label;
+  renderer.setSize(innerWidth, innerHeight);
+}
+
+function cycleQuality() {
+  qualityIndex = (qualityIndex + 1) % qualityPresets.length;
+  applyQuality();
+  showToast('کیفیت گرافیک: ' + qualityPresets[qualityIndex].label);
+}
+
 function setWeather() {
   rainy = !rainy;
   city.setWet(rainy);
   if (rainy && !rainDrops) {
-    const count = 1500;
+    const count = 1100;
     const positions = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) {
       positions[i * 3] = (Math.random() - 0.5) * 90;
@@ -67,8 +100,9 @@ function setWeather() {
     }
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    const material = new THREE.PointsMaterial({ color: 0xb9d9ed, size: 0.075, transparent: true, opacity: 0.72 });
-    rainDrops = new THREE.Points(geometry, material);
+    const rainMaterial = new THREE.PointsMaterial({ color: 0xb9d9ed, size: 0.065, transparent: true, opacity: 0.68, depthWrite: false });
+    rainDrops = new THREE.Points(geometry, rainMaterial);
+    rainDrops.frustumCulled = false;
     scene.add(rainDrops);
   }
   if (rainDrops) rainDrops.visible = rainy;
@@ -82,9 +116,9 @@ function setTime() {
   const target = night ? 0x101b31 : 0x9fc3df;
   scene.background.setHex(target);
   scene.fog.color.setHex(target);
-  ambient.intensity = night ? 0.42 : 1.55;
+  ambient.intensity = night ? 0.48 : 1.45;
   ambient.color.setHex(night ? 0x6379b8 : 0xdcecff);
-  sun.intensity = night ? 0.12 : 2.4;
+  sun.intensity = night ? 0.12 : 2.25;
   sun.color.setHex(night ? 0x8199ff : 0xffedcf);
   city.setNight(night);
   document.querySelector('#clock').textContent = night ? '21:15' : '08:30';
@@ -133,14 +167,17 @@ document.querySelector('#startButton').addEventListener('click', startGame);
 document.querySelector('#weatherButton').addEventListener('click', setWeather);
 document.querySelector('#timeButton').addEventListener('click', setTime);
 document.querySelector('#soundButton').addEventListener('click', toggleSound);
+document.querySelector('#qualityButton').addEventListener('click', cycleQuality);
 document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === renderer.domElement;
+  if (!locked) keys.clear();
   document.querySelector('#startScreen').classList.toggle('hidden', locked);
-  document.querySelector('#bottomHint').textContent = locked ? 'در شهر قدم بزن و اطرافت را کشف کن' : 'برای ادامه بازی کلیک کن';
+  document.querySelector('#bottomHint').textContent = locked ? 'WASD حرکت  |  Space پرش  |  Shift دویدن' : 'برای ادامه بازی کلیک کن';
 });
+document.addEventListener('pointerlockerror', () => showToast('مرورگر اجازه قفل موس را نداد'));
 document.addEventListener('keydown', event => {
+  if (event.code === 'Space' || event.code.startsWith('Arrow')) event.preventDefault();
   keys.add(event.code);
-  if (event.code === 'Escape') keys.clear();
 });
 document.addEventListener('keyup', event => keys.delete(event.code));
 document.addEventListener('mousemove', event => {
@@ -153,8 +190,20 @@ window.addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.7));
+  applyQuality();
 });
+
+applyQuality();
+window.TIA_CITY_TEST = {
+  player,
+  keys,
+  get locked() { return locked; },
+  set locked(value) { locked = value; },
+  setWeather,
+  setTime,
+  cycleQuality,
+  get qualityIndex() { return qualityIndex; }
+};
 
 function animate() {
   requestAnimationFrame(animate);
