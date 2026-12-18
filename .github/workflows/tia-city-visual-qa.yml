@@ -54,7 +54,7 @@ jobs:
       - name: Run existing gameplay smoke test
         run: npm run test:smoke
 
-      - name: Run 17-scenario visual QA
+      - name: Run 20-scenario visual QA
         env:
           BASE_URL: http://127.0.0.1:8000
           TIA_BUILD_STATUS: passed
