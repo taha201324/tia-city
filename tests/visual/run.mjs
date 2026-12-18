@@ -194,7 +194,7 @@ async function run() {
     return 'First-person camera facing the connected city blocks.';
   });
 
-  await captureScenario('movement-forward', '04. Forward movement', async () => {
+  await captureScenario('movement-forward', '05. Forward movement', async () => {
     const start = await page.evaluate(() => window.TIA_CITY_TEST.player.position.clone().toArray());
     await page.keyboard.down('w');
     await sleep(600);
@@ -205,7 +205,7 @@ async function run() {
     return `Player moved ${distance.toFixed(2)}m.`;
   });
 
-  await captureScenario('movement-left-right', '05. Left and right strafing', async () => {
+  await captureScenario('movement-left-right', '06. Left and right strafing', async () => {
     const start = await page.evaluate(() => window.TIA_CITY_TEST.player.position.x);
     await page.keyboard.down('a');
     await sleep(280);
@@ -218,7 +218,7 @@ async function run() {
     return 'Both lateral movement inputs were sent and player position changed.';
   });
 
-  await captureScenario('running', '06. Running with Shift', async () => {
+  await captureScenario('running', '07. Running with Shift', async () => {
     const start = await page.evaluate(() => window.TIA_CITY_TEST.player.position.clone().toArray());
     await page.keyboard.down('Shift');
     await page.keyboard.down('w');
@@ -231,7 +231,7 @@ async function run() {
     return `Run displacement ${distance.toFixed(2)}m.`;
   });
 
-  await captureScenario('crouching', '07. CTRL crouch height', async () => {
+  await captureScenario('crouching', '08. CTRL crouch height', async () => {
     await page.keyboard.down('Control');
     await sleep(350);
     const eyeHeight = await page.evaluate(() => window.TIA_CITY_TEST.player.eyeHeight);
@@ -240,7 +240,7 @@ async function run() {
     return `Crouched eye height ${eyeHeight.toFixed(2)}m.`;
   });
 
-  await captureScenario('jumping', '08. Space jump and landing', async () => {
+  await captureScenario('jumping', '09. Space jump and landing', async () => {
     await page.keyboard.down('Space');
     await sleep(180);
     const inAir = await page.evaluate(() => window.TIA_CITY_TEST.player.jumpHeight > 0);
@@ -252,7 +252,7 @@ async function run() {
     return 'Jump impulse and grounded landing both passed.';
   });
 
-  await captureScenario('interaction', '09. E interaction with nearby pedestrian', async () => {
+  await captureScenario('interaction', '10. E interaction with nearby pedestrian', async () => {
     const target = await page.evaluate(() => {
       const person = window.TIA_CITY_TEST.life.people.find(item => item.model);
       return { x: person.model.position.x, z: person.model.position.z };
@@ -264,7 +264,7 @@ async function run() {
     return 'Nearby pedestrian interaction returned visible feedback.';
   });
 
-  await captureScenario('camera-look', '10. Mouse camera look', async () => {
+  await captureScenario('camera-look', '11. Mouse camera look', async () => {
     const before = await page.evaluate(() => window.TIA_CITY_TEST.player.yaw);
     await page.evaluate(() => window.TIA_CITY_TEST.player.look(180, -35));
     const after = await page.evaluate(() => window.TIA_CITY_TEST.player.yaw);
@@ -272,7 +272,7 @@ async function run() {
     return 'Mouse-look changed the camera yaw and pitch.';
   });
 
-  await captureScenario('buildings', '09. Building facade visibility', async () => {
+  await captureScenario('buildings', '12. Building facade visibility', async () => {
     await setPlayerPose(9.4, 13, 2.1, 0.04);
     const data = await page.evaluate(() => ({
       buildingColliders: window.TIA_CITY_TEST.city.colliders.length,
@@ -283,7 +283,7 @@ async function run() {
     return `${data.buildingColliders} building collision volumes · ${data.drawCalls} draw calls.`;
   });
 
-  await captureScenario('pedestrians', '10. Rigged pedestrians', async () => {
+  await captureScenario('pedestrians', '13. Rigged pedestrians', async () => {
     const ped = await page.evaluate(() => ({
       loaded: window.TIA_CITY_TEST.realPeopleLoaded,
       modeled: window.TIA_CITY_TEST.life.people.filter(person => person.model).length,
@@ -298,7 +298,7 @@ async function run() {
     return `${ped.modeled} rigged pedestrians active; ${ped.fallback} fallback pedestrians available.`;
   });
 
-  await captureScenario('traffic', '11. Moving traffic and traffic lights', async () => {
+  await captureScenario('traffic', '14. Moving traffic and traffic lights', async () => {
     await setPlayerPose(3.1, 15, Math.PI, 0.02);
     const before = await page.evaluate(() => window.TIA_CITY_TEST.life.vehicles[0].group.position.z);
     await sleep(550);
@@ -307,7 +307,7 @@ async function run() {
     return 'Vehicle position changed during the visual capture window.';
   });
 
-  await captureScenario('vehicle-interior', '12. First-person vehicle interior', async () => {
+  await captureScenario('vehicle-interior', '15. First-person vehicle interior', async () => {
     await page.evaluate(() => {
       const state = window.TIA_CITY_TEST;
       const vehicle = state.life.vehicles.find(item => !item.isBus && !item.driven && !item.parked);
@@ -332,7 +332,7 @@ async function run() {
     return 'F entered a drivable vehicle; the camera stayed first-person, the control panel changed mode and engine audio started.';
   });
 
-  await captureScenario('vehicle-driving', '13. Vehicle movement and controls', async () => {
+  await captureScenario('vehicle-driving', '16. Vehicle movement and controls', async () => {
     const before = await page.evaluate(() => window.TIA_CITY_TEST.player.inVehicle.group.position.clone().toArray());
     await page.keyboard.down('w');
     await sleep(650);
@@ -346,7 +346,7 @@ async function run() {
   await page.keyboard.press('f');
   await sleep(220);
 
-  await captureScenario('night-scene', '14. Night lighting', async () => {
+  await captureScenario('night-scene', '17. Night lighting', async () => {
     await page.evaluate(() => window.TIA_CITY_TEST.setTime());
     await sleep(350);
     const state = await page.evaluate(() => window.TIA_CITY_TEST.state.night);
@@ -354,7 +354,7 @@ async function run() {
     return 'Night sky, ambient lighting and emissive city surfaces switched on.';
   });
 
-  await captureScenario('rainy-scene', '15. Rain and wet road', async () => {
+  await captureScenario('rainy-scene', '18. Rain and wet road', async () => {
     await page.evaluate(() => window.TIA_CITY_TEST.setWeather());
     await sleep(450);
     const state = await page.evaluate(() => ({
@@ -365,7 +365,7 @@ async function run() {
     return 'Rain particle system and wet surface mode are active.';
   });
 
-  await captureScenario('ui-controls', '16. UI controls and key state', async () => {
+  await captureScenario('ui-controls', '19. UI controls and key state', async () => {
     await page.keyboard.down('w');
     await page.keyboard.down('Shift');
     await sleep(250);
@@ -376,7 +376,7 @@ async function run() {
     return `${active} key indicators lit while the keyboard inputs were held.`;
   });
 
-  await captureScenario('right-control-panel', '17. Right-side control panel layout', async () => {
+  await captureScenario('right-control-panel', '20. Right-side control panel layout', async () => {
     const layout = await page.locator('#keyPanel').evaluate(element => {
       const rect = element.getBoundingClientRect();
       return {
