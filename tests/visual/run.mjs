@@ -22,6 +22,23 @@ const assert = (condition, message) => {
   if (!condition) throw new Error(message);
 };
 
+async function capturePng(filePath) {
+  await page.evaluate(() => {
+    window.__TIA_CAPTURE_MODE = true;
+    window.TIA_CITY_TEST.renderOnce();
+  });
+  try {
+    await page.screenshot({
+      path: filePath,
+      fullPage: false,
+      animations: 'disabled',
+      timeout: 12000
+    });
+  } finally {
+    await page.evaluate(() => { window.__TIA_CAPTURE_MODE = false; });
+  }
+}
+
 async function captureScenario(name, title, action) {
   const fileName = name + '.png';
   const filePath = path.join(screenshotDirectory, fileName);
@@ -33,7 +50,7 @@ async function captureScenario(name, title, action) {
     item.passed = false;
     item.errors.push(error?.message || String(error));
     try {
-      await page.screenshot({ path: path.join(screenshotDirectory, name + '-failure.png'), fullPage: false, animations: 'disabled' });
+      await capturePng(path.join(screenshotDirectory, name + '-failure.png'));
       item.failureScreenshot = name + '-failure.png';
     } catch (screenshotError) {
       item.errors.push('Failure screenshot could not be saved: ' + screenshotError.message);
@@ -41,7 +58,9 @@ async function captureScenario(name, title, action) {
   }
 
   try {
-    await page.screenshot({ path: filePath, fullPage: true, animations: 'disabled' });
+    console.log(`[CAPTURE] ${title}: writing ${fileName}`);
+    await capturePng(filePath);
+    console.log(`[INSPECT] ${title}: checking image pixels`);
     item.image = inspectImage(filePath);
     if (!item.image.passed) {
       item.passed = false;
