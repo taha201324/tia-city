@@ -301,12 +301,6 @@ window.TIA_CITY_TEST = {
   get realPeopleError() { return life.realPeopleError; },
   get renderMode() { return composer ? 'postprocessed' : 'standard'; }
 };
-life.peopleReady.then(() => {
-  if (window.TIA_CITY_TEST) {
-    window.TIA_CITY_TEST.realPeopleLoaded = life.realPeopleLoaded;
-    window.TIA_CITY_TEST.realPeopleError = life.realPeopleError;
-  }
-});
 
 function animate() {
   requestAnimationFrame(animate);
