@@ -94,7 +94,10 @@ async function captureScenario(name, title, action) {
 
 async function setPlayerPose(x, z, yaw, pitch = 0) {
   await page.evaluate(({ x, z, yaw, pitch }) => {
-    const player = window.TIA_CITY_TEST.player;
+    const state = window.TIA_CITY_TEST;
+    const player = state.player;
+    state.keys.clear();
+    state.locked = true;
     player.position.set(x, 0, z);
     player.velocity.set(0, 0, 0);
     player.yaw = yaw;
@@ -102,9 +105,41 @@ async function setPlayerPose(x, z, yaw, pitch = 0) {
     player.jumpHeight = 0;
     player.verticalVelocity = 0;
     player.onGround = true;
-    player.update(1 / 60, new Set(), true);
+    player.jumpHeld = false;
+    player.isCrouching = false;
+    player.eyeHeight = player.standingEyeHeight;
+    player.update(1 / 60, state.keys, true);
   }, { x, z, yaw, pitch });
-  await sleep(200);
+  await sleep(80);
+}
+
+async function simulatePlayerFrames(frameCount) {
+  return page.evaluate(count => {
+    const state = window.TIA_CITY_TEST;
+    for (let frame = 0; frame < count; frame++) {
+      state.player.update(1 / 60, state.keys, state.locked);
+    }
+    return {
+      position: state.player.position.toArray(),
+      eyeHeight: state.player.eyeHeight,
+      jumpHeight: state.player.jumpHeight,
+      onGround: state.player.onGround,
+      crouching: state.player.isCrouching
+    };
+  }, frameCount);
+}
+
+async function simulateVehicleFrames(frameCount) {
+  return page.evaluate(count => {
+    const state = window.TIA_CITY_TEST;
+    const vehicle = state.player.inVehicle;
+    if (!vehicle) throw new Error('The player is not inside a vehicle.');
+    for (let frame = 0; frame < count; frame++) {
+      state.life.driveVehicle(vehicle, 1 / 60, state.keys, state.player);
+      state.player.update(1 / 60, state.keys, state.locked);
+    }
+    return vehicle.group.position.toArray();
+  }, frameCount);
 }
 
 async function run() {
@@ -207,7 +242,7 @@ async function run() {
   await captureScenario('first-person-body', '03. Visible body while looking down', async () => {
     await page.evaluate(() => {
       const player = window.TIA_CITY_TEST.player;
-      player.pitch = -1.05;
+      player.pitch = 1.05;
       player.update(1 / 60, new Set(), true);
     });
     const bodyVisible = await page.evaluate(() => window.TIA_CITY_TEST.player.viewModel.userData.body.visible);
@@ -221,61 +256,76 @@ async function run() {
   });
 
   await captureScenario('movement-forward', '05. Forward movement', async () => {
+    await setPlayerPose(0, 0, 0, 0);
     const start = await page.evaluate(() => window.TIA_CITY_TEST.player.position.clone().toArray());
     await page.keyboard.down('w');
-    await sleep(600);
+    const inputReceived = await page.evaluate(() => window.TIA_CITY_TEST.keys.has('KeyW'));
+    const state = await simulatePlayerFrames(90);
     await page.keyboard.up('w');
-    const end = await page.evaluate(() => window.TIA_CITY_TEST.player.position.clone().toArray());
-    const distance = Math.hypot(end[0] - start[0], end[2] - start[2]);
-    assert(distance > 0.8, 'W did not move the first-person player.');
-    return `Player moved ${distance.toFixed(2)}m.`;
+    const distance = Math.hypot(state.position[0] - start[0], state.position[2] - start[2]);
+    assert(inputReceived, 'W keydown was not received by the game input handler.');
+    assert(distance > 2.5, 'W did not move the first-person player along an open road.');
+    return `W event received; deterministic 90-frame movement: ${distance.toFixed(2)}m.`;
   });
 
   await captureScenario('movement-left-right', '06. Left and right strafing', async () => {
-    const start = await page.evaluate(() => window.TIA_CITY_TEST.player.position.x);
+    await setPlayerPose(0, 0, 0, 0);
+    const startLeft = await page.evaluate(() => window.TIA_CITY_TEST.player.position.x);
     await page.keyboard.down('a');
-    await sleep(280);
+    const leftReceived = await page.evaluate(() => window.TIA_CITY_TEST.keys.has('KeyA'));
+    const leftState = await simulatePlayerFrames(45);
     await page.keyboard.up('a');
+    const leftDelta = leftState.position[0] - startLeft;
+
+    await setPlayerPose(0, 0, 0, 0);
+    const startRight = await page.evaluate(() => window.TIA_CITY_TEST.player.position.x);
     await page.keyboard.down('d');
-    await sleep(500);
+    const rightReceived = await page.evaluate(() => window.TIA_CITY_TEST.keys.has('KeyD'));
+    const rightState = await simulatePlayerFrames(45);
     await page.keyboard.up('d');
-    const end = await page.evaluate(() => window.TIA_CITY_TEST.player.position.x);
-    assert(Math.abs(end - start) > 0.2, 'A/D did not strafe the player.');
-    return 'Both lateral movement inputs were sent and player position changed.';
+    const rightDelta = rightState.position[0] - startRight;
+
+    assert(leftReceived && leftDelta < -0.8, 'A did not strafe left on the open road.');
+    assert(rightReceived && rightDelta > 0.8, 'D did not strafe right on the open road.');
+    return `A: ${leftDelta.toFixed(2)}m left · D: ${rightDelta.toFixed(2)}m right.`;
   });
 
   await captureScenario('running', '07. Running with Shift', async () => {
+    await setPlayerPose(0, 0, 0, 0);
     const start = await page.evaluate(() => window.TIA_CITY_TEST.player.position.clone().toArray());
     await page.keyboard.down('Shift');
     await page.keyboard.down('w');
-    await sleep(650);
+    const inputReceived = await page.evaluate(() => window.TIA_CITY_TEST.keys.has('KeyW') && (window.TIA_CITY_TEST.keys.has('ShiftLeft') || window.TIA_CITY_TEST.keys.has('ShiftRight')));
+    const state = await simulatePlayerFrames(90);
     await page.keyboard.up('w');
     await page.keyboard.up('Shift');
-    const end = await page.evaluate(() => window.TIA_CITY_TEST.player.position.clone().toArray());
-    const distance = Math.hypot(end[0] - start[0], end[2] - start[2]);
-    assert(distance > 1.2, 'Shift + W did not run the player.');
-    return `Run displacement ${distance.toFixed(2)}m.`;
+    const distance = Math.hypot(state.position[0] - start[0], state.position[2] - start[2]);
+    assert(inputReceived, 'Shift + W keydown was not received.');
+    assert(distance > 4, 'Shift + W did not run the player along the open road.');
+    return `Shift + W received; deterministic run distance: ${distance.toFixed(2)}m.`;
   });
 
   await captureScenario('crouching', '08. CTRL crouch height', async () => {
     await page.keyboard.down('Control');
-    await sleep(350);
-    const eyeHeight = await page.evaluate(() => window.TIA_CITY_TEST.player.eyeHeight);
+    const crouchInput = await page.evaluate(() => window.TIA_CITY_TEST.player.isCrouching && (window.TIA_CITY_TEST.keys.has('ControlLeft') || window.TIA_CITY_TEST.keys.has('ControlRight')));
+    const state = await simulatePlayerFrames(36);
     await page.keyboard.up('Control');
-    assert(eyeHeight < 1.42, 'CTRL did not lower the player eye height.');
-    return `Crouched eye height ${eyeHeight.toFixed(2)}m.`;
+    assert(crouchInput, 'CTRL keydown did not activate crouching.');
+    assert(state.eyeHeight < 1.25, 'CTRL did not lower the player eye height.');
+    return `CTRL event received; crouched eye height: ${state.eyeHeight.toFixed(2)}m.`;
   });
 
   await captureScenario('jumping', '09. Space jump and landing', async () => {
+    await setPlayerPose(0, 0, 0, 0);
     await page.keyboard.down('Space');
-    await sleep(180);
-    const inAir = await page.evaluate(() => window.TIA_CITY_TEST.player.jumpHeight > 0);
+    const startState = await simulatePlayerFrames(1);
+    const inAir = startState.jumpHeight > 0;
     await page.keyboard.up('Space');
-    await sleep(900);
-    const landed = await page.evaluate(() => window.TIA_CITY_TEST.player.onGround && window.TIA_CITY_TEST.player.jumpHeight === 0);
+    const landedState = await simulatePlayerFrames(90);
+    const landed = landedState.onGround && landedState.jumpHeight === 0;
     assert(inAir, 'Space did not start a jump.');
     assert(landed, 'The player did not land back on the ground.');
-    return 'Jump impulse and grounded landing both passed.';
+    return 'Space event received; deterministic jump and grounded landing both passed.';
   });
 
   await captureScenario('interaction', '10. E interaction with nearby pedestrian', async () => {
@@ -359,14 +409,25 @@ async function run() {
   });
 
   await captureScenario('vehicle-driving', '16. Vehicle movement and controls', async () => {
+    await page.evaluate(() => {
+      const state = window.TIA_CITY_TEST;
+      const vehicle = state.player.inVehicle;
+      vehicle.group.position.set(0, 0, 0);
+      vehicle.group.rotation.y = 0;
+      vehicle.heading = 0;
+      vehicle.driveSpeed = 0;
+      state.player.position.set(0, 0, 0);
+      state.player.yaw = Math.PI;
+    });
     const before = await page.evaluate(() => window.TIA_CITY_TEST.player.inVehicle.group.position.clone().toArray());
     await page.keyboard.down('w');
-    await sleep(650);
+    const inputReceived = await page.evaluate(() => window.TIA_CITY_TEST.keys.has('KeyW'));
+    const after = await simulateVehicleFrames(45);
     await page.keyboard.up('w');
-    const after = await page.evaluate(() => window.TIA_CITY_TEST.player.inVehicle.group.position.clone().toArray());
     const displacement = Math.hypot(after[0] - before[0], after[2] - before[2]);
-    assert(displacement > 0.25, 'W did not move the driven vehicle.');
-    return `Driven vehicle moved ${displacement.toFixed(2)}m.`;
+    assert(inputReceived, 'W keydown was not received while driving.');
+    assert(displacement > 0.8, 'W did not move the driven vehicle along the open road.');
+    return `W event received; deterministic vehicle displacement: ${displacement.toFixed(2)}m.`;
   });
 
   await page.keyboard.press('f');
