@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#101923">
+<title>TIA CITY | شهرگردی اول‌شخص</title>
+<link rel="stylesheet" href="./style.css">
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}
+</script>
+</head>
+<body>
+<div id="game">
+<div id="loading" class="loading"><div class="loader"></div><strong>TIA CITY</strong><span>در حال ساخت شهر...</span></div>
+<div id="hud" class="hud hidden">
+<div class="brand"><span class="brand-mark">T</span><div><strong>TIA CITY</strong><small>شهرگردی اول‌شخص</small></div></div>
+<div class="status"><span class="live-dot"></span><span id="clock">08:30</span><span class="weather-label" id="weatherLabel">آفتابی</span></div>
+<div class="help"><span>W A S D</span> حرکت <i></i><span>موس</span> نگاه <i></i><span>Shift</span> دویدن <i></i><span>Esc</span> آزادسازی موس</div>
+<div class="crosshair"><span></span><span></span></div>
+<div class="bottom-hint" id="bottomHint">برای شروع بازی کلیک کن</div>
+<div class="controls">
+<button id="weatherButton" title="تغییر آب‌وهوا">☀</button>
+<button id="timeButton" title="تغییر زمان">◷</button>
+<button id="soundButton" title="صدای محیط">♫</button>
+</div>
+<div class="toast" id="toast"></div>
+</div>
+<div id="startScreen" class="start-screen">
+<div class="start-card">
+<div class="start-logo">T</div>
+<p class="eyebrow">A WALK THROUGH THE CITY</p>
+<h1>TIA <span>CITY</span></h1>
+<p class="intro">شهر را از نگاه خودت کشف کن.</p>
+<div class="key-guide"><div><b>W</b><b>A</b><b>S</b><b>D</b><span>حرکت</span></div><div><b>鼠</b><span>چرخاندن دید</span></div><div><b>Shift</b><span>دویدن</span></div></div>
+<button id="startButton">ورود به شهر <span>←</span></button>
+<small>برای تجربه بهتر، از رایانه و مرورگر به‌روز استفاده کن.</small>
+</div>
+</div>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
