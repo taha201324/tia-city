@@ -6,6 +6,12 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      refresh_visual_baseline:
+        description: "Replace the saved pixel-comparison baseline with the current screenshots"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -27,6 +33,15 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+
+      - name: Restore visual regression baseline
+        id: visual-baseline
+        uses: actions/cache/restore@v4
+        with:
+          path: tests/visual/baseline
+          key: tia-city-visual-baseline-${{ github.event.pull_request.number || github.ref_name }}-${{ github.sha }}-${{ github.run_id }}
+          restore-keys: |
+            tia-city-visual-baseline-${{ github.event.pull_request.number || github.ref_name }}-
 
       - name: Install QA dependencies
         run: npm install
@@ -56,14 +71,23 @@ jobs:
         run: npm run test:smoke
 
       - name: Run 21-scenario visual QA
+        id: visual
         if: ${{ !cancelled() }}
         env:
           BASE_URL: http://127.0.0.1:8000
           TIA_BUILD_STATUS: ${{ steps.build.outcome }}
           TIA_SMOKE_STATUS: ${{ steps.smoke.outcome }}
+          UPDATE_VISUAL_BASELINE: ${{ github.event.inputs.refresh_visual_baseline == 'true' || steps.visual-baseline.outputs.cache-matched-key == '' }}
         run: |
           set -o pipefail
           npm run test:visual 2>&1 | tee /tmp/tia-city-visual.log
+
+      - name: Save visual regression baseline
+        if: ${{ !cancelled() && steps.visual.outcome == 'success' && hashFiles('tests/visual/baseline/*.png') != '' }}
+        uses: actions/cache/save@v4
+        with:
+          path: tests/visual/baseline
+          key: tia-city-visual-baseline-${{ github.event.pull_request.number || github.ref_name }}-${{ github.sha }}-${{ github.run_id }}
 
       - name: Preserve server and test logs
         if: always()
