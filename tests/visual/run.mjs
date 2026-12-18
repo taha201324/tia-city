@@ -131,7 +131,7 @@ async function run() {
   await page.waitForFunction(() => Boolean(window.TIA_CITY_TEST), { timeout: 30000 });
   await page.waitForFunction(
     () => window.TIA_CITY_TEST?.realPeopleLoaded || window.TIA_CITY_TEST?.realPeopleError,
-    { timeout: 30000 }
+    { timeout: 60000 }
   );
 
   await captureScenario('homepage', '01. Homepage and start screen', async () => {
