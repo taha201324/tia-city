@@ -76,6 +76,7 @@ function applyQuality() {
   camera.far = preset.far;
   camera.updateProjectionMatrix();
   scene.fog.far = preset.far * 0.82;
+  city.setQuality(qualityIndex);
   document.querySelector('#qualityButton').textContent = 'گرافیک: ' + preset.label;
   renderer.setSize(innerWidth, innerHeight);
 }
