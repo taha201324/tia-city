@@ -241,6 +241,60 @@ function startGame() {
   renderer.domElement.requestPointerLock();
 }
 
+function updateControlPanel() {
+  const panel = document.querySelector('#keyPanel');
+  if (!panel) return;
+  if (player.isDriving) {
+    panel.dataset.mode = 'vehicle';
+    panel.innerHTML = '<div class="key-panel-title">رانندگی</div><div class="key-row"><kbd data-code="KeyW">W</kbd><kbd data-code="KeyS">S</kbd><span>گاز / دنده عقب</span></div><div class="key-row"><kbd data-code="KeyA">A</kbd><kbd data-code="KeyD">D</kbd><span>فرمان</span></div><div class="key-row"><kbd data-code="Space">SPACE</kbd><span>ترمز</span></div><div class="key-row"><kbd data-code="KeyF">F</kbd><span>خروج از خودرو</span></div><div class="key-row"><kbd data-code="Escape">ESC</kbd><span>آزادسازی موس</span></div>';
+  } else {
+    panel.dataset.mode = 'on-foot';
+    panel.innerHTML = '<div class="key-panel-title">کنترل شخصیت</div><div class="key-row"><kbd data-code="KeyW">W</kbd><kbd data-code="KeyA">A</kbd><kbd data-code="KeyS">S</kbd><kbd data-code="KeyD">D</kbd><span>حرکت</span></div><div class="key-row"><kbd data-code="ShiftLeft">SHIFT</kbd><span>دویدن</span></div><div class="key-row"><kbd data-code="Space">SPACE</kbd><span>پرش</span></div><div class="key-row"><kbd data-code="ControlLeft">CTRL</kbd><span>خم شدن</span></div><div class="key-row"><kbd data-code="KeyE">E</kbd><span>تعامل</span></div><div class="key-row"><kbd data-code="KeyF">F</kbd><span>ورود / خروج خودرو</span></div><div class="key-row"><kbd data-code="Escape">ESC</kbd><span>آزادسازی موس</span></div><div class="key-row mouse-row"><kbd data-code="Mouse">MOUSE</kbd><span>نگاه کردن</span></div>';
+  }
+  refreshKeyIndicators();
+}
+
+function refreshKeyIndicators() {
+  document.querySelectorAll('#keyPanel [data-code]').forEach(key => {
+    const code = key.dataset.code;
+    const active = code === 'Mouse'
+      ? locked
+      : code === 'Escape'
+        ? !locked
+        : keys.has(code) || (code === 'ShiftLeft' && keys.has('ShiftRight')) || (code === 'ControlLeft' && keys.has('ControlRight'));
+    key.classList.toggle('active', active);
+  });
+}
+
+function toggleVehicle() {
+  if (player.isDriving) {
+    const vehicle = player.inVehicle;
+    life.exitVehicle(vehicle);
+    player.exitVehicle();
+    updateControlPanel();
+    showToast('از خودرو خارج شدی');
+    return;
+  }
+  const nearest = life.getNearestVehicle(player.position, 13);
+  if (!nearest) {
+    showToast('برای ورود، به یک خودروی نزدیک شو');
+    return;
+  }
+  if (life.enterVehicle(nearest.vehicle) && player.enterVehicle(nearest.vehicle)) {
+    updateControlPanel();
+    showToast('خودرو آماده حرکت است');
+  }
+}
+
+function interact() {
+  if (player.isDriving) {
+    showToast('برای تعامل پیاده شو');
+    return;
+  }
+  const result = life.interact(player.position);
+  showToast(result.message);
+}
+
 document.querySelector('#startButton').addEventListener('click', startGame);
 document.querySelector('#weatherButton').addEventListener('click', setWeather);
 document.querySelector('#timeButton').addEventListener('click', setTime);
@@ -252,11 +306,14 @@ document.querySelector('#bottomHint').addEventListener('click', () => {
 
 document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === renderer.domElement;
-  if (!locked) keys.clear();
+  if (!locked) {
+    keys.clear();
+    player.setCrouching(false);
+  }
   if (locked) {
     hasStarted = true;
     document.querySelector('#startScreen').classList.add('hidden');
-    document.querySelector('#bottomHint').textContent = 'WASD حرکت  |  Space پرش  |  Shift دویدن  |  Esc آزادسازی موس';
+    document.querySelector('#bottomHint').textContent = 'WASD حرکت  |  Shift دویدن  |  Space پرش  |  CTRL خم شدن  |  E تعامل  |  F خودرو';
   } else if (hasStarted) {
     document.querySelector('#startScreen').classList.add('hidden');
     document.querySelector('#bottomHint').textContent = 'موس آزاد است: دکمه‌های پایین را بزن، سپس برای ادامه کلیک کن';
@@ -266,8 +323,18 @@ document.addEventListener('pointerlockerror', () => showToast('مرورگر اج
 document.addEventListener('keydown', event => {
   if (event.code === 'Space' || event.code.startsWith('Arrow')) event.preventDefault();
   keys.add(event.code);
+  if (locked && !event.repeat) {
+    if (event.code === 'ControlLeft' || event.code === 'ControlRight') player.setCrouching(true);
+    if (event.code === 'KeyE') interact();
+    if (event.code === 'KeyF') toggleVehicle();
+  }
+  refreshKeyIndicators();
 });
-document.addEventListener('keyup', event => keys.delete(event.code));
+document.addEventListener('keyup', event => {
+  keys.delete(event.code);
+  if (event.code === 'ControlLeft' || event.code === 'ControlRight') player.setCrouching(false);
+  refreshKeyIndicators();
+});
 document.addEventListener('mousemove', event => {
   if (locked) player.look(event.movementX, event.movementY);
 });
@@ -287,25 +354,34 @@ window.addEventListener('resize', () => {
 });
 
 applyQuality();
+updateControlPanel();
 window.TIA_CITY_TEST = {
+  scene,
+  camera,
+  renderer,
+  city,
   player,
   life,
   keys,
   get locked() { return locked; },
-  set locked(value) { locked = value; },
+  set locked(value) { locked = value; refreshKeyIndicators(); },
   setWeather,
   setTime,
   cycleQuality,
+  toggleVehicle,
+  interact,
   get qualityIndex() { return qualityIndex; },
   get realPeopleLoaded() { return life.realPeopleLoaded; },
   get realPeopleError() { return life.realPeopleError; },
-  get renderMode() { return composer ? 'postprocessed' : 'standard'; }
+  get renderMode() { return composer ? 'postprocessed' : 'standard'; },
+  get state() { return { rainy, night, locked, driving: player.isDriving, crouching: player.isCrouching }; }
 };
 
 function animate() {
   requestAnimationFrame(animate);
   const delta = Math.min(clock.getDelta(), 0.04);
   elapsed += delta;
+  if (player.inVehicle) life.driveVehicle(player.inVehicle, delta, keys, player);
   player.update(delta, keys, locked);
   life.update(delta, elapsed, player.position);
 
