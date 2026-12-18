@@ -11,7 +11,7 @@ export async function writeVisualReport(report, outputDirectory) {
   const rows = report.scenarios.map(item => {
     const status = item.passed ? 'PASS' : 'FAIL';
     const screenshot = item.screenshot
-      ? `<a href="screenshots/${encodeURIComponent(item.screenshot)}"><img loading="lazy" src="screenshots/${encodeURIComponent(item.screenshot)}" alt="${escapeHtml(item.name)}"></a>`
+      ? `<a href="${encodeURIComponent(item.screenshot)}"><img loading="lazy" src="${encodeURIComponent(item.screenshot)}" alt="${escapeHtml(item.name)}"></a>`
       : '<span class="missing">Screenshot unavailable</span>';
     const diff = item.regression
       ? `<div>Pixel difference: ${(item.regression.changedPixelRatio * 100).toFixed(2)}%</div>`
