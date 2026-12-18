@@ -218,14 +218,14 @@ async function run() {
   });
 
   await captureScenario('running', '06. Running with Shift', async () => {
-    const start = await page.evaluate(() => window.TIA_CITY_TEST.player.position.z);
+    const start = await page.evaluate(() => window.TIA_CITY_TEST.player.position.clone().toArray());
     await page.keyboard.down('Shift');
     await page.keyboard.down('w');
     await sleep(650);
     await page.keyboard.up('w');
     await page.keyboard.up('Shift');
-    const end = await page.evaluate(() => window.TIA_CITY_TEST.player.position.z);
-    const distance = Math.abs(end - start);
+    const end = await page.evaluate(() => window.TIA_CITY_TEST.player.position.clone().toArray());
+    const distance = Math.hypot(end[0] - start[0], end[2] - start[2]);
     assert(distance > 1.2, 'Shift + W did not run the player.');
     return `Run displacement ${distance.toFixed(2)}m.`;
   });
@@ -240,10 +240,10 @@ async function run() {
   });
 
   await captureScenario('jumping', '08. Space jump and landing', async () => {
-    await page.keyboard.down(' ');
+    await page.keyboard.down('Space');
     await sleep(180);
     const inAir = await page.evaluate(() => window.TIA_CITY_TEST.player.jumpHeight > 0);
-    await page.keyboard.up(' ');
+    await page.keyboard.up('Space');
     await sleep(900);
     const landed = await page.evaluate(() => window.TIA_CITY_TEST.player.onGround && window.TIA_CITY_TEST.player.jumpHeight === 0);
     assert(inAir, 'Space did not start a jump.');
