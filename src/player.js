@@ -178,6 +178,7 @@ export class FirstPersonPlayer {
   enterVehicle(vehicle) {
     if (!vehicle || this.inVehicle) return false;
     this.inVehicle = vehicle;
+    this.yaw = vehicle.group.rotation.y + Math.PI;
     this.velocity.set(0, 0, 0);
     this.verticalVelocity = 0;
     this.jumpHeight = 0;
@@ -200,7 +201,7 @@ export class FirstPersonPlayer {
       this.position.x = vehicle.group.position.x + 2.1;
       this.position.z = vehicle.group.position.z;
     }
-    this.yaw = vehicle.group.rotation.y;
+    this.yaw = vehicle.group.rotation.y + Math.PI;
     this.inVehicle = null;
     this.viewModel.userData.body.visible = true;
     this.viewModel.userData.steering.visible = false;
@@ -219,7 +220,7 @@ export class FirstPersonPlayer {
         offset.y,
         vehicle.group.position.z + offset.z
       );
-      this.yaw = vehicle.group.rotation.y;
+      this.yaw = vehicle.group.rotation.y + Math.PI;
       this.pitch = THREE.MathUtils.clamp(this.pitch, -0.65, 0.65);
       this.applyRotation();
       return;
