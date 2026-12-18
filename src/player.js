@@ -87,21 +87,21 @@ function createViewModel(camera) {
 
   const steering = new THREE.Group();
   const rim = new THREE.Mesh(
-    new THREE.TorusGeometry(0.27, 0.035, 8, 24),
+    new THREE.TorusGeometry(0.19, 0.022, 8, 24),
     new THREE.MeshStandardMaterial({ color: 0x20262c, roughness: 0.36, metalness: 0.45 })
   );
-  rim.position.set(0, -0.49, -0.68);
+  rim.position.set(0, -0.63, -0.84);
   steering.add(rim);
   const hub = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.07, 0.07, 0.07, 16),
+    new THREE.CylinderGeometry(0.052, 0.052, 0.05, 16),
     new THREE.MeshStandardMaterial({ color: 0x7d8588, metalness: 0.65, roughness: 0.38 })
   );
   hub.rotation.x = Math.PI / 2;
-  hub.position.set(0, -0.49, -0.68);
+  hub.position.set(0, -0.63, -0.84);
   steering.add(hub);
   const spokeMaterial = new THREE.MeshStandardMaterial({ color: 0x3c444b, metalness: 0.55, roughness: 0.42 });
-  const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.25, 0.045), spokeMaterial);
-  spoke.position.set(0, -0.49, -0.68);
+  const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.18, 0.035), spokeMaterial);
+  spoke.position.set(0, -0.63, -0.84);
   steering.add(spoke);
   steering.visible = false;
   viewModel.add(steering);
