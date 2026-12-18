@@ -318,6 +318,7 @@ document.addEventListener('pointerlockchange', () => {
     document.querySelector('#startScreen').classList.add('hidden');
     document.querySelector('#bottomHint').textContent = 'موس آزاد است: دکمه‌های پایین را بزن، سپس برای ادامه کلیک کن';
   }
+  refreshKeyIndicators();
 });
 document.addEventListener('pointerlockerror', () => showToast('مرورگر اجازه قفل موس را نداد'));
 document.addEventListener('keydown', event => {
