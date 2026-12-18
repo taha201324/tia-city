@@ -10,7 +10,8 @@ try {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.goto('http://127.0.0.1:8000', { waitUntil: 'domcontentloaded', timeout: 60000 });
-  await page.waitForSelector('canvas', { timeout: 30000 });
+  await page.waitForSelector('canvas', { state: 'attached', timeout: 30000 });
+  await page.waitForFunction(() => { const canvas = document.querySelector('canvas'); const rect = canvas?.getBoundingClientRect(); return Boolean(canvas && canvas.width >= 640 && canvas.height >= 400 && rect && rect.width > 0 && rect.height > 0); }, { timeout: 30000 });
   await page.waitForFunction(() => document.querySelector('#loading')?.classList.contains('hidden'), { timeout: 30000 });
   await page.waitForFunction(() => Boolean(window.TIA_CITY_TEST), { timeout: 30000 });
 
