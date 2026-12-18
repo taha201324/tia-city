@@ -46,7 +46,7 @@ The lower-right key panel highlights pressed keys. When driving, it switches to 
 - Instanced street furniture, lamps and vegetation
 - Park, fountain, benches, bus shelters, parking markings and street bins
 - Moving road traffic, detailed low-poly vehicles, animated wheels, headlights, pedestrians and traffic signals
-- Enterable first-person vehicles with acceleration, steering, braking and a cockpit steering-wheel view model
+- Enterable first-person vehicles with acceleration, steering, braking, animated wheels, cockpit steering-wheel view model and synthesized speed-responsive engine audio
 - Rain toggle, wet surfaces, day/night lighting and ambient sound
 - Four graphics presets, including an RTX 5090 profile with higher render scale, 4K shadow maps, SSAO and subtle bloom
 
@@ -62,7 +62,7 @@ The pedestrian GLB is bundled in `assets/people/quaternius-human.glb` and is dis
 
 The dedicated workflow is `.github/workflows/tia-city-visual-qa.yml`. It runs on pushes to `main`, pull requests to `main`, and manual dispatch.
 
-Playwright runs the browser, exercises first-person movement and vehicle controls, and saves scenario screenshots under `artifacts/screenshots/`. The suite covers the homepage, first-person view, city overview, movement, running, jumping, mouse look, buildings, pedestrians, traffic, vehicle interior/driving, night, rain and the right-side controls.
+Playwright runs the browser, exercises first-person movement and vehicle controls, and saves scenario screenshots under `artifacts/screenshots/`. The 21-scenario suite covers the homepage, first-person view and body, city overview, movement, running, crouching, jumping, mouse look, pedestrian interaction, buildings, rigged pedestrians, traffic, vehicle interior/driving and engine audio, night, rain, right-side controls and the ESC pause menu.
 
 The inspection stage checks image dimensions, near-black coverage, color variation, luminance variance, DOM layout, WebGL context health and console errors. Pixel regression comparison is enabled when reviewed PNG files exist in `tests/visual/baseline/`. On an initial setup, the HTML report explicitly marks the baseline as not established instead of pretending that a comparison took place.
 
