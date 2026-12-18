@@ -185,12 +185,24 @@ export class CityLife {
       const runClip = gltf.animations.find(clip => /run/i.test(clip.name)) || walkClip;
       const tintColors = [0xffffff, 0xe7d8c8, 0xd4dfeb, 0xf1dfd0, 0xd7e2d1, 0xe5d9ef];
       const modelPeople = this.people.slice(0, 12);
+      const sourceBounds = new THREE.Box3().setFromObject(gltf.scene);
+      const sourceSize = sourceBounds.getSize(new THREE.Vector3());
+      const sourceCenter = sourceBounds.getCenter(new THREE.Vector3());
+      const sourceHeight = sourceSize.y;
+      if (!Number.isFinite(sourceHeight) || sourceHeight < 0.1) {
+        throw new Error('The rigged human GLB has invalid model bounds.');
+      }
+      const humanScale = 1.72 / sourceHeight;
 
       for (let index = 0; index < modelPeople.length; index++) {
         const person = modelPeople[index];
         const model = cloneSkinnedModel(gltf.scene);
-        model.scale.setScalar(1);
-        model.position.set(person.baseX, 0.05, person.baseZ);
+        model.scale.multiplyScalar(humanScale);
+        model.position.set(
+          person.baseX - sourceCenter.x * humanScale,
+          0.05 - sourceBounds.min.y * humanScale,
+          person.baseZ - sourceCenter.z * humanScale
+        );
         model.rotation.y = Math.PI;
         model.traverse(object => {
           if (!object.isMesh) return;
