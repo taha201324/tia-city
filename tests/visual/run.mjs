@@ -360,18 +360,25 @@ async function run() {
   });
 
   await captureScenario('pedestrians', '13. Rigged pedestrians', async () => {
-    const ped = await page.evaluate(() => ({
-      loaded: window.TIA_CITY_TEST.realPeopleLoaded,
-      modeled: window.TIA_CITY_TEST.life.people.filter(person => person.model).length,
-      fallback: window.TIA_CITY_TEST.life.people.filter(person => !person.model).length
-    }));
+    const ped = await page.evaluate(() => {
+      const models = window.TIA_CITY_TEST.life.people.filter(person => person.model);
+      const heights = models.map(person => person.modelHeight).filter(Number.isFinite);
+      return {
+        loaded: window.TIA_CITY_TEST.realPeopleLoaded,
+        modeled: models.length,
+        fallback: window.TIA_CITY_TEST.life.people.filter(person => !person.model).length,
+        minHeight: heights.length ? Math.min(...heights) : 0,
+        maxHeight: heights.length ? Math.max(...heights) : 0
+      };
+    });
     assert(ped.loaded && ped.modeled >= 12, 'The local rigged human model did not load for the crowd.');
+    assert(ped.minHeight >= 1.5 && ped.maxHeight <= 1.95, 'Rigged pedestrian models are not normalized to human scale.');
     const nearest = await page.evaluate(() => {
       const person = window.TIA_CITY_TEST.life.people.find(item => item.model);
       return { x: person.model.position.x, z: person.model.position.z };
     });
     await setPlayerPose(nearest.x, nearest.z - 3.2, Math.PI, 0);
-    return `${ped.modeled} rigged pedestrians active; ${ped.fallback} fallback pedestrians available.`;
+    return `${ped.modeled} rigged pedestrians active at ${ped.minHeight.toFixed(2)}–${ped.maxHeight.toFixed(2)}m; ${ped.fallback} fallback pedestrians available.`;
   });
 
   await captureScenario('traffic', '14. Moving traffic and traffic lights', async () => {
