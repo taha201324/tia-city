@@ -29,11 +29,11 @@ function makeBuilding(scene, x, z, width, depth, height, index, colliders) {
   const bodyMat = new THREE.MeshStandardMaterial({ color: base, roughness: 0.88 });
   addBox(scene, bodyMat, x, height / 2, z, width, height, depth, colliders);
   const floorCount = Math.max(2, Math.floor(height / 3.2));
+  const columns = Math.max(2, Math.floor(width / 2.15));
   const windowMat = new THREE.MeshStandardMaterial({ color: 0x344c5a, roughness: 0.28, metalness: 0.12 });
   const trimMat = new THREE.MeshStandardMaterial({ color: 0xe3ded3, roughness: 0.8 });
   for (let floor = 0; floor < floorCount; floor++) {
     const y = 1.35 + floor * (height - 1.8) / floorCount;
-    const columns = Math.max(2, Math.floor(width / 2.15));
     for (let col = 0; col < columns; col++) {
       const wx = x - width / 2 + (col + 0.5) * width / columns;
       addBox(scene, windowMat, wx, y, z + depth / 2 + 0.012, width / columns * 0.58, 1.05, 0.035);
