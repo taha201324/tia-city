@@ -1,69 +1,135 @@
 import * as THREE from 'three';
+import { Sky } from 'three/addons/objects/Sky.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { SSAOPass } from 'three/addons/postprocessing/SSAOPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { buildCity } from './world.js';
-import { ThirdPersonPlayer } from './player.js';
+import { FirstPersonPlayer } from './player.js';
 import { CityLife } from './life.js';
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x9fc3df);
-scene.fog = new THREE.Fog(0x9fc3df, 80, 340);
-const camera = new THREE.PerspectiveCamera(64, innerWidth / innerHeight, 0.1, 520);
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.15));
+scene.fog = new THREE.Fog(0xc8d7e2, 110, 560);
+const camera = new THREE.PerspectiveCamera(76, innerWidth / innerHeight, 0.08, 1000);
+const renderer = new THREE.WebGLRenderer({
+  antialias: true,
+  alpha: false,
+  powerPreference: 'high-performance',
+  logarithmicDepthBuffer: false
+});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.08;
-renderer.domElement.style.position = 'absolute';
-renderer.domElement.style.inset = '0';
+renderer.toneMappingExposure = 1.15;
+renderer.info.autoReset = true;
 document.querySelector('#game').prepend(renderer.domElement);
 
-const ambient = new THREE.HemisphereLight(0xdcecff, 0x64705c, 1.45);
+const sky = new Sky();
+sky.scale.setScalar(8000);
+sky.material.uniforms.turbidity.value = 5.2;
+sky.material.uniforms.rayleigh.value = 2.2;
+sky.material.uniforms.mieCoefficient.value = 0.0048;
+sky.material.uniforms.mieDirectionalG.value = 0.82;
+scene.add(sky);
+
+const sunVector = new THREE.Vector3();
+function updateSky(isNight = false) {
+  const elevation = isNight ? -7 : 31;
+  const azimuth = isNight ? 215 : 205;
+  sunVector.setFromSphericalCoords(
+    1,
+    THREE.MathUtils.degToRad(90 - elevation),
+    THREE.MathUtils.degToRad(azimuth)
+  );
+  sky.material.uniforms.sunPosition.value.copy(sunVector);
+}
+updateSky(false);
+
+const ambient = new THREE.HemisphereLight(0xdcecff, 0x58574b, 1.65);
 scene.add(ambient);
-const sun = new THREE.DirectionalLight(0xffedcf, 2.25);
+const sun = new THREE.DirectionalLight(0xffedcf, 3.2);
 sun.position.set(-85, 125, 75);
 sun.castShadow = true;
-sun.shadow.mapSize.set(1024, 1024);
-sun.shadow.camera.left = -165;
-sun.shadow.camera.right = 165;
-sun.shadow.camera.top = 165;
-sun.shadow.camera.bottom = -165;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left = -110;
+sun.shadow.camera.right = 110;
+sun.shadow.camera.top = 110;
+sun.shadow.camera.bottom = -110;
 sun.shadow.camera.near = 1;
-sun.shadow.camera.far = 330;
-sun.shadow.bias = -0.00025;
-sun.shadow.normalBias = 0.025;
+sun.shadow.camera.far = 280;
+sun.shadow.bias = -0.00018;
+sun.shadow.normalBias = 0.018;
+sun.shadow.radius = 3;
 scene.add(sun);
 scene.add(sun.target);
 
+const pmremGenerator = new THREE.PMREMGenerator(renderer);
+pmremGenerator.compileEquirectangularShader();
+const environmentScene = new THREE.Scene();
+const environmentSky = sky.clone();
+environmentSky.scale.setScalar(400);
+environmentScene.add(environmentSky);
+scene.environment = pmremGenerator.fromScene(environmentScene, 0.04, 0.1, 1000).texture;
+environmentSky.material.dispose();
+pmremGenerator.dispose();
+
 const city = buildCity(scene);
-const player = new ThirdPersonPlayer(camera, city.colliders);
-scene.add(player.object3D);
+const player = new FirstPersonPlayer(camera, city.colliders);
 const life = new CityLife(scene);
 const clock = new THREE.Clock();
 const keys = new Set();
+
 const qualityPresets = [
-  { label: 'اقتصادی', pixelRatio: 0.85, shadows: false, shadowSize: 512, far: 250 },
-  { label: 'متعادل', pixelRatio: 1.15, shadows: true, shadowSize: 1024, far: 360 },
-  { label: 'بالاتر', pixelRatio: 1.45, shadows: true, shadowSize: 1536, far: 480 }
+  { label: 'اقتصادی', pixelRatio: 0.85, shadows: false, shadowSize: 512, far: 280, post: false, ao: 0 },
+  { label: 'متعادل', pixelRatio: 1.25, shadows: true, shadowSize: 1536, far: 480, post: false, ao: 0 },
+  { label: 'فوق‌العاده', pixelRatio: 1.65, shadows: true, shadowSize: 3072, far: 720, post: true, ao: 0.75 },
+  { label: 'RTX 5090', pixelRatio: 2.0, shadows: true, shadowSize: 4096, far: 1000, post: true, ao: 1.0 }
 ];
 let qualityIndex = 1;
 let locked = false;
+let hasStarted = false;
 let rainy = false;
 let night = false;
 let soundOn = false;
 let audioContext = null;
 let ambientSource = null;
-let ambientGain = null;
 let rainDrops = null;
 let elapsed = 0;
+let composer = null;
+let ssaoPass = null;
+let bloomPass = null;
 
 function showToast(message) {
   const toast = document.querySelector('#toast');
   toast.textContent = message;
   toast.classList.add('show');
   clearTimeout(showToast.timer);
-  showToast.timer = setTimeout(() => toast.classList.remove('show'), 1900);
+  showToast.timer = setTimeout(() => toast.classList.remove('show'), 2200);
+}
+
+function createPostProcessing() {
+  if (composer) return;
+  try {
+    composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    ssaoPass = new SSAOPass(scene, camera, innerWidth, innerHeight);
+    ssaoPass.kernelRadius = 16;
+    ssaoPass.minDistance = 0.002;
+    ssaoPass.maxDistance = 0.13;
+    composer.addPass(ssaoPass);
+    bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.12, 0.38, 0.92);
+    composer.addPass(bloomPass);
+    composer.addPass(new OutputPass());
+  } catch (error) {
+    console.warn('Post-processing could not be initialized:', error);
+    composer = null;
+    ssaoPass = null;
+    bloomPass = null;
+  }
 }
 
 function applyQuality() {
@@ -73,10 +139,22 @@ function applyQuality() {
   sun.castShadow = preset.shadows;
   sun.shadow.mapSize.set(preset.shadowSize, preset.shadowSize);
   sun.shadow.needsUpdate = true;
+  sun.shadow.camera.left = -Math.min(150, preset.far * 0.16);
+  sun.shadow.camera.right = Math.min(150, preset.far * 0.16);
+  sun.shadow.camera.top = Math.min(150, preset.far * 0.16);
+  sun.shadow.camera.bottom = -Math.min(150, preset.far * 0.16);
+  sun.shadow.camera.updateProjectionMatrix();
   camera.far = preset.far;
   camera.updateProjectionMatrix();
-  scene.fog.far = preset.far * 0.82;
+  scene.fog.far = preset.far * 0.78;
   city.setQuality(qualityIndex);
+  if (preset.post) createPostProcessing();
+  if (composer) {
+    composer.setSize(innerWidth, innerHeight);
+    composer.setPixelRatio(Math.min(devicePixelRatio, preset.pixelRatio));
+    if (ssaoPass) ssaoPass.kernelRadius = preset.ao > 0.9 ? 21 : 15;
+    if (bloomPass) bloomPass.strength = preset.ao > 0.9 ? 0.15 : 0.1;
+  }
   document.querySelector('#qualityButton').textContent = 'گرافیک: ' + preset.label;
   renderer.setSize(innerWidth, innerHeight);
 }
@@ -91,7 +169,7 @@ function setWeather() {
   rainy = !rainy;
   city.setWet(rainy);
   if (rainy && !rainDrops) {
-    const count = 1100;
+    const count = qualityIndex > 1 ? 3000 : 1100;
     const positions = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) {
       positions[i * 3] = (Math.random() - 0.5) * 90;
@@ -113,14 +191,13 @@ function setWeather() {
 
 function setTime() {
   night = !night;
-  const target = night ? 0x101b31 : 0x9fc3df;
-  scene.background.setHex(target);
-  scene.fog.color.setHex(target);
-  ambient.intensity = night ? 0.48 : 1.45;
-  ambient.color.setHex(night ? 0x6379b8 : 0xdcecff);
-  sun.intensity = night ? 0.12 : 2.25;
+  updateSky(night);
+  ambient.intensity = night ? 0.52 : 1.65;
+  ambient.color.setHex(night ? 0x647bb4 : 0xdcecff);
+  sun.intensity = night ? 0.04 : 3.2;
   sun.color.setHex(night ? 0x8199ff : 0xffedcf);
   city.setNight(night);
+  scene.fog.color.setHex(night ? 0x111a2b : 0xc8d7e2);
   document.querySelector('#clock').textContent = night ? '21:15' : '08:30';
   document.querySelector('#weatherLabel').textContent = rainy ? 'بارانی' : night ? 'شب صاف' : 'آفتابی';
   showToast(night ? 'شب فرا رسید' : 'صبح شد');
@@ -142,11 +219,11 @@ function toggleSound() {
     const filter = audioContext.createBiquadFilter();
     filter.type = 'lowpass';
     filter.frequency.value = 380;
-    ambientGain = audioContext.createGain();
-    ambientGain.gain.value = 0.035;
+    const gain = audioContext.createGain();
+    gain.gain.value = 0.035;
     ambientSource.connect(filter);
-    filter.connect(ambientGain);
-    ambientGain.connect(audioContext.destination);
+    filter.connect(gain);
+    gain.connect(audioContext.destination);
     ambientSource.start();
     showToast('صدای ملایم محیط فعال شد');
   } else {
@@ -160,6 +237,7 @@ function toggleSound() {
 }
 
 function startGame() {
+  hasStarted = true;
   renderer.domElement.requestPointerLock();
 }
 
@@ -168,11 +246,21 @@ document.querySelector('#weatherButton').addEventListener('click', setWeather);
 document.querySelector('#timeButton').addEventListener('click', setTime);
 document.querySelector('#soundButton').addEventListener('click', toggleSound);
 document.querySelector('#qualityButton').addEventListener('click', cycleQuality);
+document.querySelector('#bottomHint').addEventListener('click', () => {
+  if (hasStarted && !locked) renderer.domElement.requestPointerLock();
+});
+
 document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === renderer.domElement;
   if (!locked) keys.clear();
-  document.querySelector('#startScreen').classList.toggle('hidden', locked);
-  document.querySelector('#bottomHint').textContent = locked ? 'WASD حرکت  |  Space پرش  |  Shift دویدن' : 'برای ادامه بازی کلیک کن';
+  if (locked) {
+    hasStarted = true;
+    document.querySelector('#startScreen').classList.add('hidden');
+    document.querySelector('#bottomHint').textContent = 'WASD حرکت  |  Space پرش  |  Shift دویدن  |  Esc آزادسازی موس';
+  } else if (hasStarted) {
+    document.querySelector('#startScreen').classList.add('hidden');
+    document.querySelector('#bottomHint').textContent = 'موس آزاد است: دکمه‌های پایین را بزن، سپس برای ادامه کلیک کن';
+  }
 });
 document.addEventListener('pointerlockerror', () => showToast('مرورگر اجازه قفل موس را نداد'));
 document.addEventListener('keydown', event => {
@@ -184,25 +272,34 @@ document.addEventListener('mousemove', event => {
   if (locked) player.look(event.movementX, event.movementY);
 });
 renderer.domElement.addEventListener('click', () => {
-  if (!locked && document.querySelector('#startScreen').classList.contains('hidden')) startGame();
+  if (hasStarted && !locked) renderer.domElement.requestPointerLock();
 });
+
 window.addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
+  if (composer) {
+    composer.setSize(innerWidth, innerHeight);
+    composer.setPixelRatio(Math.min(devicePixelRatio, qualityPresets[qualityIndex].pixelRatio));
+  }
   applyQuality();
 });
 
 applyQuality();
 window.TIA_CITY_TEST = {
   player,
+  life,
   keys,
   get locked() { return locked; },
   set locked(value) { locked = value; },
   setWeather,
   setTime,
   cycleQuality,
-  get qualityIndex() { return qualityIndex; }
+  get qualityIndex() { return qualityIndex; },
+  get realPeopleLoaded() { return life.realPeopleLoaded; },
+  get realPeopleError() { return life.realPeopleError; },
+  get renderMode() { return composer ? 'postprocessed' : 'standard'; }
 };
 
 function animate() {
@@ -211,6 +308,12 @@ function animate() {
   elapsed += delta;
   player.update(delta, keys, locked);
   life.update(delta, elapsed, player.position);
+
+  const activeSunRadius = qualityPresets[qualityIndex].far * 0.15;
+  sun.position.set(player.position.x - activeSunRadius * 0.42, 105, player.position.z + activeSunRadius * 0.48);
+  sun.target.position.set(player.position.x, 0, player.position.z);
+  sun.target.updateMatrixWorld();
+
   if (rainy && rainDrops) {
     const attribute = rainDrops.geometry.attributes.position;
     for (let i = 0; i < attribute.count; i++) {
@@ -222,7 +325,9 @@ function animate() {
     rainDrops.position.z = player.position.z;
     attribute.needsUpdate = true;
   }
-  renderer.render(scene, camera);
+
+  if (composer && qualityPresets[qualityIndex].post) composer.render();
+  else renderer.render(scene, camera);
 }
 
 try {

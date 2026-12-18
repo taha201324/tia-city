@@ -13,32 +13,48 @@ try {
   await page.waitForSelector('canvas', { timeout: 30000 });
   await page.waitForFunction(() => document.querySelector('#loading')?.classList.contains('hidden'), { timeout: 30000 });
   await page.waitForFunction(() => Boolean(window.TIA_CITY_TEST), { timeout: 30000 });
-  await page.waitForTimeout(500);
 
   const initial = await page.evaluate(() => {
     const game = window.TIA_CITY_TEST;
+    const player = game.player;
     return {
       title: document.title,
       canvas: {
         width: document.querySelector('canvas').width,
         height: document.querySelector('canvas').height
       },
-      characterParts: game.player.object3D.children.length,
-      cameraDistance: game.player.camera.position.distanceTo(game.player.position),
-      qualityButton: document.querySelector('#qualityButton')?.textContent
+      cameraHeight: player.camera.position.y,
+      cameraDistance: player.camera.position.distanceTo(player.position),
+      handModels: player.object3D.children.length,
+      qualityButton: document.querySelector('#qualityButton')?.textContent,
+      startVisible: !document.querySelector('#startScreen')?.classList.contains('hidden')
     };
   });
 
   if (!initial.title.includes('TIA CITY')) throw new Error('Unexpected page title');
   if (initial.canvas.width < 640 || initial.canvas.height < 400) throw new Error('3D canvas has an invalid size');
-  if (initial.characterParts < 1) throw new Error('Third-person character was not attached');
-  if (initial.cameraDistance < 2) throw new Error('Third-person camera is too close to the player');
+  if (initial.cameraHeight < 1.5 || initial.cameraHeight > 2.0) throw new Error('Camera is not positioned at human eye height');
+  if (initial.cameraDistance > 2.2) throw new Error('Camera is not in first-person mode');
+  if (initial.handModels < 2) throw new Error('First-person hands were not attached to the camera');
   if (!initial.qualityButton) throw new Error('Graphics quality control is missing');
+  if (!initial.startVisible) throw new Error('Initial start screen is missing');
+
+  await page.waitForFunction(() => window.TIA_CITY_TEST?.realPeopleLoaded || window.TIA_CITY_TEST?.realPeopleError, { timeout: 60000 });
+  const pedestrianStatus = await page.evaluate(() => ({
+    loaded: window.TIA_CITY_TEST.realPeopleLoaded,
+    error: window.TIA_CITY_TEST.realPeopleError,
+    modeled: window.TIA_CITY_TEST.life.people.filter(person => person.model).length
+  }));
+  if (!pedestrianStatus.loaded || pedestrianStatus.modeled < 8) {
+    throw new Error('Real rigged pedestrians were not loaded: ' + (pedestrianStatus.error || 'unknown error'));
+  }
 
   const movement = await page.evaluate(() => {
     const game = window.TIA_CITY_TEST;
     const player = game.player;
+
     const startZ = player.position.z;
+    player.velocity.set(0, 0, 0);
     game.locked = true;
     game.keys.add('KeyW');
     for (let i = 0; i < 45; i++) player.update(1 / 60, game.keys, true);
@@ -46,6 +62,7 @@ try {
     const walked = player.position.z - startZ;
 
     const runStart = player.position.z;
+    player.velocity.set(0, 0, 0);
     game.keys.add('KeyW');
     game.keys.add('ShiftLeft');
     for (let i = 0; i < 45; i++) player.update(1 / 60, game.keys, true);
@@ -54,14 +71,15 @@ try {
 
     const oldYaw = player.yaw;
     player.look(120, -20);
+    player.update(1 / 60, game.keys, true);
     const cameraRotated = Math.abs(player.yaw - oldYaw) > 0.1;
 
     game.keys.add('Space');
     player.update(1 / 60, game.keys, true);
-    const jumpStarted = !player.onGround && player.velocity.y > 0;
+    const jumpStarted = !player.onGround && player.verticalVelocity > 0 && player.jumpHeight > 0;
     game.keys.clear();
     for (let i = 0; i < 150; i++) player.update(1 / 60, game.keys, true);
-    const landed = player.onGround && player.position.y === 0;
+    const landed = player.onGround && player.jumpHeight === 0;
 
     const wall = player.colliders[0];
     const wallStart = wall.minX - 0.7;
@@ -77,16 +95,27 @@ try {
     return { walked, ran, cameraRotated, jumpStarted, landed, wallStopped };
   });
 
-  if (movement.walked < 0.8) throw new Error('WASD movement did not move the character');
+  if (movement.walked < 0.8) throw new Error('WASD movement did not move the first-person player');
   if (movement.ran <= movement.walked) throw new Error('Shift did not increase movement speed');
-  if (!movement.cameraRotated) throw new Error('Mouse input did not rotate the camera');
+  if (!movement.cameraRotated) throw new Error('Mouse input did not rotate the first-person camera');
   if (!movement.jumpStarted) throw new Error('Space did not start a jump');
   if (!movement.landed) throw new Error('Player did not return to the ground');
   if (!movement.wallStopped) throw new Error('Building collision did not stop the player');
 
-  await page.waitForTimeout(250);
+  await page.locator('#qualityButton').click();
+  const quality = await page.evaluate(() => ({
+    index: window.TIA_CITY_TEST.qualityIndex,
+    text: document.querySelector('#qualityButton').textContent
+  }));
+  if (quality.index !== 2 || !quality.text.includes('فوق')) throw new Error('High graphics preset did not activate');
+
+  await page.locator('#weatherButton').click();
+  await page.locator('#timeButton').click();
+  await page.locator('#soundButton').click();
+
+  await page.waitForTimeout(500);
   if (errors.length) throw new Error(errors.join('\n'));
-  console.log('Third-person browser test passed:', initial, movement);
+  console.log('First-person cinematic browser test passed:', initial, pedestrianStatus, movement, quality);
 } finally {
   await browser.close();
 }

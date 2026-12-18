@@ -1,6 +1,6 @@
 # TIA CITY
 
-TIA CITY is a browser-based third-person 3D city exploration project built with JavaScript and Three.js. This repository contains a scalable procedural city prototype and a lightweight character controller designed to be tested on mid-range desktop hardware.
+TIA CITY is a browser-based first-person city exploration project built with JavaScript and Three.js.
 
 ## Run locally
 
@@ -9,40 +9,44 @@ The project uses native JavaScript modules. Start a static server from the repos
 - Python: `python -m http.server 8000`
 - Node: `npx serve .`
 
-Then open `http://localhost:8000`.
-
-Opening `index.html` directly as a file may be blocked by browser module security rules.
+Then open `http://localhost:8000`. Opening `index.html` directly as a file may be blocked by browser module security rules.
 
 ## Controls
 
-- **W A S D** or arrow keys: move
-- **Mouse**: orbit the third-person camera
+- **W A S D** or arrow keys: walk
+- **Mouse**: look around from eye level
 - **Shift**: run
 - **Space**: jump
-- **Esc**: release the mouse
+- **Esc**: release the mouse so the HUD buttons can be clicked
+- **Click the 3D view**: capture the mouse again
 
-The HUD also provides working controls for weather, day/night, ambient sound and three graphics presets.
+The lower-right HUD buttons control graphics quality, weather, day/night and ambient sound. Press **Esc**, click the desired button, then click the game view to continue.
 
 ## Current systems
 
-- Third-person camera with smoothed follow and basic camera obstruction avoidance
-- Procedural human character with walk/run cycle and jump motion
-- Grounded movement, gravity, jump and axis-separated building collision
+- First-person camera at human eye height with visible forearms and hands
+- Smooth walking/running acceleration, jump gravity and building collision
+- High-detail rigged pedestrian asset with walk animation, plus local fallback people while it loads
 - Connected multi-road city layout with sidewalks, lane markings and crossings
-- Procedural building facades, glass, shop signs, roof details and distance-based building LOD
+- Procedural building facades with glass, shop signs, roof details and distance-based building LOD
+- Physically based materials, procedural surface maps, environment reflections and atmospheric sky
 - Instanced street furniture, lamps and vegetation
 - Park, fountain, benches, bus shelters, parking markings and street bins
-- Moving road traffic, a bus, pedestrians and traffic signals
-- Procedural asphalt, concrete and grass surface textures
+- Moving road traffic, pedestrians and traffic signals
 - Rain toggle, wet surfaces, day/night lighting and ambient sound
-- Graphics presets that adjust render resolution, shadows and view distance
+- Four graphics presets, including an RTX 5090 preset with higher render scale, 4K shadow maps, SSAO and subtle bloom
 
 ## Performance notes
 
-The city uses instancing for repeated environment details, frustum culling, building LOD and fog to limit rendering cost. The graphics presets are provided for tuning. Actual frame rate depends on browser, drivers, resolution and hardware.
+The high-end preset is aimed at powerful desktop GPUs. Actual frame rate depends on monitor resolution, browser, drivers, scene visibility and GPU. The RTX 5090 preset is a graphics profile, not a guarantee of any specific frame rate. The game uses WebGL and does not implement hardware ray tracing.
+
+## Third-party asset
+
+The realistic rigged pedestrian model is sourced from Grab3D's CC0 model library. The source asset is the *Man in T-Shirt and Jeans* rigged GLB, with PBR textures and walk/run clips:
+https://grab3d.com/models/characters/man-in-t-shirt/
+
+The model is loaded from its published download endpoint at runtime, so the first load requires an internet connection and availability of that host.
 
 ## Validation
 
-GitHub Actions runs JavaScript syntax checks and a Playwright browser test covering scene startup, character presence, walking, jumping, landing and building collision.
-
-Three.js is loaded from jsDelivr, so an internet connection is required.
+GitHub Actions runs JavaScript syntax checks and Playwright browser tests for scene startup, first-person camera height, walking, running, mouse look, jumping, landing and wall collision. The real pedestrian asset is also checked in the browser test.
