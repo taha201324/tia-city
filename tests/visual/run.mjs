@@ -373,14 +373,15 @@ async function run() {
         maxHeight: heights.length ? Math.max(...heights) : 0
       };
     });
-    assert(ped.loaded && ped.modeled >= 12, 'The local rigged human model did not load for the crowd.');
+    assert(ped.loaded && ped.modeled === 22, 'All 22 pedestrians must use the rigged human GLB model.');
     assert(ped.minHeight >= 1.5 && ped.maxHeight <= 1.95, 'Rigged pedestrian models are not normalized to human scale.');
+    assert(ped.fallback === 0, 'Procedural mannequin fallback pedestrians must never be shown.');
     const nearest = await page.evaluate(() => {
       const person = window.TIA_CITY_TEST.life.people.find(item => item.model);
       return { x: person.model.position.x, z: person.model.position.z };
     });
     await setPlayerPose(nearest.x, nearest.z - 3.2, Math.PI, 0);
-    return `${ped.modeled} rigged pedestrians active at ${ped.minHeight.toFixed(2)}–${ped.maxHeight.toFixed(2)}m; ${ped.fallback} fallback pedestrians available.`;
+    return `${ped.modeled} rigged human pedestrians active at ${ped.minHeight.toFixed(2)}–${ped.maxHeight.toFixed(2)}m; no mannequin fallbacks.`;
   });
 
   await captureScenario('traffic', '14. Moving traffic and traffic lights', async () => {
@@ -407,12 +408,12 @@ async function run() {
     const data = await page.evaluate(() => ({
       driving: window.TIA_CITY_TEST.player.isDriving,
       panelMode: document.querySelector('#keyPanel')?.dataset.mode,
-      wheelVisible: window.TIA_CITY_TEST.player.viewModel.userData.steering.visible,
+      viewModelVisible: window.TIA_CITY_TEST.player.viewModel.visible,
       engineAudioActive: window.TIA_CITY_TEST.engineAudioActive
     }));
     assert(data.driving, 'F did not enter the vehicle.');
     assert(data.panelMode === 'vehicle', 'The right-side panel did not switch to vehicle controls.');
-    assert(data.wheelVisible, 'The first-person steering wheel view model is missing.');
+    assert(!data.viewModelVisible, 'First-person hands or body view model must remain hidden.');
     assert(data.engineAudioActive, 'The synthesized vehicle engine sound did not start.');
     return 'F entered a drivable vehicle; the camera stayed first-person, the control panel changed mode and engine audio started.';
   });
@@ -511,7 +512,12 @@ async function run() {
     await page.locator('#resumeButton').click();
     const resumeRequested = await page.evaluate(() => Boolean(window.__tiaResumeRequested));
     assert(resumeRequested, 'Resume button did not request pointer lock.');
-    return 'Escape opened the pause menu and the Resume button requested a return to first-person control.';
+    const controlsRemainUsable = await page.locator('#weatherButton').isVisible() && await page.locator('#timeButton').isVisible() && await page.locator('#qualityButton').isVisible();
+    assert(controlsRemainUsable, 'Weather, time and graphics controls must remain visible while paused.');
+    await page.locator('#qualityButton').click();
+    const qualityChanged = await page.locator('#qualityButton').textContent();
+    assert(qualityChanged && qualityChanged !== 'گرافیک: متعادل', 'Graphics control was not clickable while paused.');
+    return 'ESC opened pause; weather, time and graphics controls remained visible and graphics remained clickable.';
   });
 
   const performance = await page.evaluate(async () => {
