@@ -472,6 +472,7 @@ window.TIA_CITY_TEST = {
   pauseGame,
   resumeGame,
   get paused() { return paused; },
+  get engineAudioActive() { return Boolean(engineOscillator && engineGain); },
   get qualityIndex() { return qualityIndex; },
   get realPeopleLoaded() { return life.realPeopleLoaded; },
   get realPeopleError() { return life.realPeopleError; },
