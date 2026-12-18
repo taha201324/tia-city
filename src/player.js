@@ -106,6 +106,18 @@ function createViewModel(camera) {
   steering.visible = false;
   viewModel.add(steering);
 
+  viewModel.traverse(object => {
+    if (!object.isMesh) return;
+    object.frustumCulled = false;
+    object.renderOrder = 1000;
+    const materials = Array.isArray(object.material) ? object.material : [object.material];
+    for (const material of materials) {
+      if (!material) continue;
+      material.depthTest = false;
+      material.depthWrite = false;
+    }
+  });
+
   viewModel.userData.hands = [left, right];
   viewModel.userData.body = body;
   viewModel.userData.steering = steering;
@@ -304,6 +316,11 @@ export class FirstPersonPlayer {
     hands[0].rotation.z = -0.24 - sway * 0.8;
     hands[1].rotation.z = 0.24 + sway * 0.8;
 
-    this.viewModel.userData.body.position.y = this.isCrouching ? 0.08 : 0;
+    const lookDown = Math.max(0, -this.pitch);
+    this.viewModel.userData.body.position.set(
+      0,
+      (this.isCrouching ? 0.08 : 0) + lookDown * 0.42,
+      -lookDown * 0.16
+    );
   }
 }
