@@ -346,9 +346,7 @@ function refreshKeyIndicators() {
     const code = key.dataset.code;
     const active = code === 'Mouse'
       ? locked
-      : code === 'Escape'
-        ? !locked
-        : keys.has(code) || (code === 'ShiftLeft' && keys.has('ShiftRight')) || (code === 'ControlLeft' && keys.has('ControlRight'));
+      : keys.has(code) || (code === 'ShiftLeft' && keys.has('ShiftRight')) || (code === 'ControlLeft' && keys.has('ControlRight'));
     key.classList.toggle('active', active);
   });
 }
@@ -478,7 +476,7 @@ window.TIA_CITY_TEST = {
   get realPeopleLoaded() { return life.realPeopleLoaded; },
   get realPeopleError() { return life.realPeopleError; },
   get renderMode() { return composer ? 'postprocessed' : 'standard'; },
-  get state() { return { rainy, night, locked, driving: player.isDriving, crouching: player.isCrouching }; }
+  get state() { return { rainy, night, locked, paused, driving: player.isDriving, crouching: player.isCrouching }; }
 };
 
 function animate() {
