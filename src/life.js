@@ -203,6 +203,8 @@ export class CityLife {
           0.05 - sourceBounds.min.y * humanScale,
           person.baseZ - sourceCenter.z * humanScale
         );
+        model.updateMatrixWorld(true);
+        person.modelHeight = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3()).y;
         model.rotation.y = Math.PI;
         model.traverse(object => {
           if (!object.isMesh) return;
