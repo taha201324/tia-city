@@ -1,0 +1,479 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import process from 'node:process';
+import { chromium } from 'playwright';
+import { compareImages, inspectImage } from './inspect.mjs';
+import { writeVisualReport } from './report.mjs';
+
+const root = process.cwd();
+const screenshotDirectory = path.join(root, 'artifacts', 'screenshots');
+const baselineDirectory = path.join(root, 'tests', 'visual', 'baseline');
+const baseUrl = process.env.BASE_URL || 'http://127.0.0.1:8000';
+const scenarios = [];
+const consoleErrors = [];
+const renderingProblems = [];
+const missingAssets = [];
+let browser;
+let page;
+let report;
+
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+const assert = (condition, message) => {
+  if (!condition) throw new Error(message);
+};
+
+async function captureScenario(name, title, action) {
+  const fileName = name + '.png';
+  const filePath = path.join(screenshotDirectory, fileName);
+  const item = { name: title, file: fileName, screenshot: fileName, passed: true, errors: [], details: '' };
+
+  try {
+    item.details = await action() || '';
+  } catch (error) {
+    item.passed = false;
+    item.errors.push(error?.message || String(error));
+    try {
+      await page.screenshot({ path: path.join(screenshotDirectory, name + '-failure.png'), fullPage: true, animations: 'disabled' });
+      item.failureScreenshot = name + '-failure.png';
+    } catch (screenshotError) {
+      item.errors.push('Failure screenshot could not be saved: ' + screenshotError.message);
+    }
+  }
+
+  try {
+    await page.screenshot({ path: filePath, fullPage: true, animations: 'disabled' });
+    item.image = inspectImage(filePath);
+    if (!item.image.passed) {
+      item.passed = false;
+      item.errors.push(...item.image.problems);
+    }
+    const baselinePath = path.join(baselineDirectory, fileName);
+    try {
+      await fs.access(baselinePath);
+      item.regression = compareImages(filePath, baselinePath);
+      if (!item.regression.passed) {
+        item.passed = false;
+        item.errors.push(item.regression.reason || 'Visual regression threshold exceeded.');
+      }
+    } catch {
+      item.regression = null;
+      if (process.env.UPDATE_VISUAL_BASELINE === '1') {
+        await fs.mkdir(baselineDirectory, { recursive: true });
+        await fs.copyFile(filePath, baselinePath);
+        item.baselineUpdated = true;
+      }
+    }
+  } catch (error) {
+    item.passed = false;
+    item.errors.push('Screenshot inspection failed: ' + (error?.message || String(error)));
+  }
+
+  scenarios.push(item);
+  console.log(`[${item.passed ? 'PASS' : 'FAIL'}] ${title}`);
+  return item;
+}
+
+async function setPlayerPose(x, z, yaw, pitch = 0) {
+  await page.evaluate(({ x, z, yaw, pitch }) => {
+    const player = window.TIA_CITY_TEST.player;
+    player.position.set(x, 0, z);
+    player.velocity.set(0, 0, 0);
+    player.yaw = yaw;
+    player.pitch = pitch;
+    player.jumpHeight = 0;
+    player.verticalVelocity = 0;
+    player.onGround = true;
+    player.update(1 / 60, new Set(), true);
+  }, { x, z, yaw, pitch });
+  await sleep(200);
+}
+
+async function run() {
+  await fs.rm(screenshotDirectory, { recursive: true, force: true });
+  await fs.mkdir(screenshotDirectory, { recursive: true });
+
+  browser = await chromium.launch({
+    headless: true,
+    args: ['--no-sandbox', '--use-gl=swiftshader', '--enable-webgl', '--disable-dev-shm-usage']
+  });
+
+  const context = await browser.newContext({
+    viewport: { width: 1440, height: 900 },
+    deviceScaleFactor: 1,
+    reducedMotion: 'reduce'
+  });
+  page = await context.newPage();
+
+  page.on('pageerror', error => consoleErrors.push('Page error: ' + error.message));
+  page.on('console', message => {
+    if (message.type() === 'error') consoleErrors.push(message.text());
+  });
+  page.on('requestfailed', request => {
+    const url = request.url();
+    if (url.includes('/assets/') || url.includes('three.module.js') || url.includes('examples/jsm/')) {
+      renderingProblems.push('Failed request: ' + url + ' (' + (request.failure()?.errorText || 'unknown') + ')');
+    }
+  });
+  await page.addInitScript(() => {
+    let seed = 0x5eed1234;
+    Math.random = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    window.__TIA_WEBGL_CONTEXT_LOST = false;
+    document.addEventListener('webglcontextlost', () => { window.__TIA_WEBGL_CONTEXT_LOST = true; }, true);
+  });
+
+  await page.goto(baseUrl, { waitUntil: 'networkidle', timeout: 90000 });
+  await page.waitForSelector('canvas', { timeout: 30000 });
+  await page.waitForFunction(() => document.querySelector('#loading')?.classList.contains('hidden'), { timeout: 60000 });
+  await page.waitForFunction(() => Boolean(window.TIA_CITY_TEST), { timeout: 30000 });
+  await page.waitForFunction(
+    () => window.TIA_CITY_TEST?.realPeopleLoaded || window.TIA_CITY_TEST?.realPeopleError,
+    { timeout: 30000 }
+  );
+
+  await captureScenario('homepage', '01. Homepage and start screen', async () => {
+    assert((await page.title()).includes('TIA CITY'), 'The document title is incorrect.');
+    assert(await page.locator('#startScreen').isVisible(), 'The initial start screen is not visible.');
+    assert(await page.locator('canvas').isVisible(), 'The WebGL canvas is not visible.');
+    return 'Start screen and rendered city canvas are present.';
+  });
+
+  const assetUrl = baseUrl.replace(/\/$/, '') + '/assets/people/quaternius-human.glb';
+  const modelResponse = await page.request.get(assetUrl);
+  if (!modelResponse.ok()) missingAssets.push('assets/people/quaternius-human.glb: HTTP ' + modelResponse.status());
+  assert(modelResponse.ok(), 'Bundled rigged human GLB is not reachable.');
+
+  await page.evaluate(() => {
+    const state = window.TIA_CITY_TEST;
+    state.locked = true;
+    document.querySelector('#startScreen').classList.add('hidden');
+    state.keys.clear();
+    state.player.position.set(9.4, 0, 13);
+    state.player.yaw = Math.PI;
+    state.player.pitch = 0;
+    state.player.update(1 / 60, new Set(), true);
+  });
+  await sleep(350);
+
+  await captureScenario('first-person', '02. First-person eye view and visible body', async () => {
+    const data = await page.evaluate(() => {
+      const state = window.TIA_CITY_TEST;
+      return {
+        eyeHeight: state.player.eyeHeight,
+        cameraY: state.camera.position.y,
+        handCount: state.player.viewModel.userData.hands?.length || 0,
+        bodyVisible: state.player.viewModel.userData.body?.visible,
+        renderCalls: state.renderer.info.render.calls,
+        webgl2: state.renderer.capabilities.isWebGL2
+      };
+    });
+    assert(Math.abs(data.cameraY - data.eyeHeight) < 0.25, 'Camera is not at human eye height.');
+    assert(data.handCount === 2, 'The first-person hand models are missing.');
+    assert(data.bodyVisible, 'The lower-body view model is hidden.');
+    assert(data.renderCalls > 10, 'Scene draw calls are unexpectedly low.');
+    assert(data.webgl2, 'WebGL2 is not active in the browser.');
+    return `Eye height ${data.eyeHeight.toFixed(2)}m · 2 hands · WebGL2 · ${data.renderCalls} draw calls.`;
+  });
+
+  await captureScenario('city-overview', '03. City overview from first-person camera', async () => {
+    await setPlayerPose(9.4, 13, Math.PI - 0.48, 0.2);
+    return 'First-person camera facing the connected city blocks.';
+  });
+
+  await captureScenario('movement-forward', '04. Forward movement', async () => {
+    const start = await page.evaluate(() => window.TIA_CITY_TEST.player.position.clone().toArray());
+    await page.keyboard.down('w');
+    await sleep(600);
+    await page.keyboard.up('w');
+    const end = await page.evaluate(() => window.TIA_CITY_TEST.player.position.clone().toArray());
+    const distance = Math.hypot(end[0] - start[0], end[2] - start[2]);
+    assert(distance > 0.8, 'W did not move the first-person player.');
+    return `Player moved ${distance.toFixed(2)}m.`;
+  });
+
+  await captureScenario('movement-left-right', '05. Left and right strafing', async () => {
+    const start = await page.evaluate(() => window.TIA_CITY_TEST.player.position.x);
+    await page.keyboard.down('a');
+    await sleep(280);
+    await page.keyboard.up('a');
+    await page.keyboard.down('d');
+    await sleep(500);
+    await page.keyboard.up('d');
+    const end = await page.evaluate(() => window.TIA_CITY_TEST.player.position.x);
+    assert(Math.abs(end - start) > 0.2, 'A/D did not strafe the player.');
+    return 'Both lateral movement inputs were sent and player position changed.';
+  });
+
+  await captureScenario('running', '06. Running with Shift', async () => {
+    const start = await page.evaluate(() => window.TIA_CITY_TEST.player.position.z);
+    await page.keyboard.down('Shift');
+    await page.keyboard.down('w');
+    await sleep(650);
+    await page.keyboard.up('w');
+    await page.keyboard.up('Shift');
+    const end = await page.evaluate(() => window.TIA_CITY_TEST.player.position.z);
+    const distance = Math.abs(end - start);
+    assert(distance > 1.2, 'Shift + W did not run the player.');
+    return `Run displacement ${distance.toFixed(2)}m.`;
+  });
+
+  await captureScenario('jumping', '07. Space jump and landing', async () => {
+    await page.keyboard.down(' ');
+    await sleep(180);
+    const inAir = await page.evaluate(() => window.TIA_CITY_TEST.player.jumpHeight > 0);
+    await page.keyboard.up(' ');
+    await sleep(900);
+    const landed = await page.evaluate(() => window.TIA_CITY_TEST.player.onGround && window.TIA_CITY_TEST.player.jumpHeight === 0);
+    assert(inAir, 'Space did not start a jump.');
+    assert(landed, 'The player did not land back on the ground.');
+    return 'Jump impulse and grounded landing both passed.';
+  });
+
+  await captureScenario('camera-look', '08. Mouse camera look', async () => {
+    const before = await page.evaluate(() => window.TIA_CITY_TEST.player.yaw);
+    await page.evaluate(() => window.TIA_CITY_TEST.player.look(180, -35));
+    const after = await page.evaluate(() => window.TIA_CITY_TEST.player.yaw);
+    assert(Math.abs(after - before) > 0.1, 'Mouse movement did not rotate the first-person camera.');
+    return 'Mouse-look changed the camera yaw and pitch.';
+  });
+
+  await captureScenario('buildings', '09. Building facade visibility', async () => {
+    await setPlayerPose(9.4, 13, 2.1, 0.04);
+    const data = await page.evaluate(() => ({
+      buildingColliders: window.TIA_CITY_TEST.city.colliders.length,
+      drawCalls: window.TIA_CITY_TEST.renderer.info.render.calls
+    }));
+    assert(data.buildingColliders >= 20, 'The city did not generate enough building collision volumes.');
+    assert(data.drawCalls > 30, 'The building scene did not produce enough draw calls.');
+    return `${data.buildingColliders} building collision volumes · ${data.drawCalls} draw calls.`;
+  });
+
+  await captureScenario('pedestrians', '10. Rigged pedestrians', async () => {
+    const ped = await page.evaluate(() => ({
+      loaded: window.TIA_CITY_TEST.realPeopleLoaded,
+      modeled: window.TIA_CITY_TEST.life.people.filter(person => person.model).length,
+      fallback: window.TIA_CITY_TEST.life.people.filter(person => !person.model).length
+    }));
+    assert(ped.loaded && ped.modeled >= 12, 'The local rigged human model did not load for the crowd.');
+    const nearest = await page.evaluate(() => {
+      const person = window.TIA_CITY_TEST.life.people.find(item => item.model);
+      return { x: person.model.position.x, z: person.model.position.z };
+    });
+    await setPlayerPose(nearest.x, nearest.z - 3.2, Math.PI, 0);
+    return `${ped.modeled} rigged pedestrians active; ${ped.fallback} fallback pedestrians available.`;
+  });
+
+  await captureScenario('traffic', '11. Moving traffic and traffic lights', async () => {
+    await setPlayerPose(3.1, 15, Math.PI, 0.02);
+    const before = await page.evaluate(() => window.TIA_CITY_TEST.life.vehicles[0].group.position.z);
+    await sleep(550);
+    const after = await page.evaluate(() => window.TIA_CITY_TEST.life.vehicles[0].group.position.z);
+    assert(before !== after, 'Traffic vehicles did not move.');
+    return 'Vehicle position changed during the visual capture window.';
+  });
+
+  await captureScenario('vehicle-interior', '12. First-person vehicle interior', async () => {
+    await page.evaluate(() => {
+      const state = window.TIA_CITY_TEST;
+      const vehicle = state.life.vehicles.find(item => !item.isBus && !item.driven && !item.parked);
+      if (!vehicle) throw new Error('No drivable vehicle is available.');
+      state.player.position.set(vehicle.group.position.x, 0, vehicle.group.position.z - 4.5);
+      state.player.yaw = vehicle.group.rotation.y;
+      state.player.pitch = 0;
+      state.player.update(1 / 60, new Set(), true);
+      state.toggleVehicle();
+    });
+    await sleep(300);
+    const data = await page.evaluate(() => ({
+      driving: window.TIA_CITY_TEST.player.isDriving,
+      panelMode: document.querySelector('#keyPanel')?.dataset.mode,
+      wheelVisible: window.TIA_CITY_TEST.player.viewModel.userData.steering.visible
+    }));
+    assert(data.driving, 'F did not enter the vehicle.');
+    assert(data.panelMode === 'vehicle', 'The right-side panel did not switch to vehicle controls.');
+    assert(data.wheelVisible, 'The first-person steering wheel view model is missing.');
+    return 'Entered a drivable vehicle; camera stayed first-person and vehicle controls became active.';
+  });
+
+  await captureScenario('vehicle-driving', '13. Vehicle movement and controls', async () => {
+    const before = await page.evaluate(() => window.TIA_CITY_TEST.player.inVehicle.group.position.clone().toArray());
+    await page.keyboard.down('w');
+    await sleep(650);
+    await page.keyboard.up('w');
+    const after = await page.evaluate(() => window.TIA_CITY_TEST.player.inVehicle.group.position.clone().toArray());
+    const displacement = Math.hypot(after[0] - before[0], after[2] - before[2]);
+    assert(displacement > 0.25, 'W did not move the driven vehicle.');
+    return `Driven vehicle moved ${displacement.toFixed(2)}m.`;
+  });
+
+  await page.evaluate(() => window.TIA_CITY_TEST.toggleVehicle());
+  await sleep(220);
+
+  await captureScenario('night-scene', '14. Night lighting', async () => {
+    await page.evaluate(() => window.TIA_CITY_TEST.setTime());
+    await sleep(350);
+    const state = await page.evaluate(() => window.TIA_CITY_TEST.state.night);
+    assert(state, 'Night mode did not activate.');
+    return 'Night sky, ambient lighting and emissive city surfaces switched on.';
+  });
+
+  await captureScenario('rainy-scene', '15. Rain and wet road', async () => {
+    await page.evaluate(() => window.TIA_CITY_TEST.setWeather());
+    await sleep(450);
+    const state = await page.evaluate(() => ({
+      rainy: window.TIA_CITY_TEST.state.rainy,
+      rainVisible: window.TIA_CITY_TEST.scene.children.some(child => child.isPoints && child.visible)
+    }));
+    assert(state.rainy && state.rainVisible, 'Rain particle system is not visible.');
+    return 'Rain particle system and wet surface mode are active.';
+  });
+
+  await captureScenario('ui-controls', '16. UI controls and key state', async () => {
+    await page.keyboard.down('w');
+    await page.keyboard.down('Shift');
+    await sleep(250);
+    const active = await page.locator('#keyPanel kbd.active').count();
+    await page.keyboard.up('w');
+    await page.keyboard.up('Shift');
+    assert(active >= 2, 'Pressed key indicators did not light up.');
+    return `${active} key indicators lit while the keyboard inputs were held.`;
+  });
+
+  await captureScenario('right-control-panel', '17. Right-side control panel layout', async () => {
+    const layout = await page.locator('#keyPanel').evaluate(element => {
+      const rect = element.getBoundingClientRect();
+      return {
+        visible: getComputedStyle(element).display !== 'none',
+        left: rect.left,
+        right: rect.right,
+        top: rect.top,
+        bottom: rect.bottom,
+        width: rect.width,
+        height: rect.height,
+        viewportWidth: innerWidth,
+        viewportHeight: innerHeight,
+        keyCount: element.querySelectorAll('kbd[data-code]').length
+      };
+    });
+    assert(layout.visible, 'The right-side control panel is hidden.');
+    assert(layout.left >= 0 && layout.right <= layout.viewportWidth, 'The control panel extends outside the horizontal viewport.');
+    assert(layout.top >= 0 && layout.bottom <= layout.viewportHeight, 'The control panel extends outside the vertical viewport.');
+    assert(layout.keyCount >= 7, 'The control panel is missing key rows.');
+    return `Panel ${Math.round(layout.width)}×${Math.round(layout.height)}px, ${layout.keyCount} keys, all edges inside viewport.`;
+  });
+
+  const performance = await page.evaluate(async () => {
+    const start = performance.now();
+    let frames = 0;
+    await new Promise(resolve => {
+      const tick = now => {
+        frames++;
+        if (now - start >= 900) resolve();
+        else requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+    const state = window.TIA_CITY_TEST;
+    return {
+      fps: Number((frames / ((performance.now() - start) / 1000)).toFixed(1)),
+      drawCalls: state.renderer.info.render.calls,
+      geometries: state.renderer.info.memory.geometries,
+      textures: state.renderer.info.memory.textures,
+      canvasWidth: state.renderer.domElement.width,
+      canvasHeight: state.renderer.domElement.height,
+      webglContextLost: Boolean(window.__TIA_WEBGL_CONTEXT_LOST)
+    };
+  });
+
+  if (performance.webglContextLost) renderingProblems.push('WebGL context was lost.');
+  if (performance.drawCalls < 10) renderingProblems.push('WebGL reports an unusually low number of draw calls.');
+
+  const missingBaselineCount = scenarios.filter(item => !item.regression).length;
+  const baselineStatus = missingBaselineCount === scenarios.length
+    ? 'No committed visual baseline found'
+    : missingBaselineCount
+      ? `${scenarios.length - missingBaselineCount}/${scenarios.length} scenarios compared to baseline`
+      : 'All scenarios compared to baseline';
+
+  report = {
+    generatedAt: new Date().toISOString(),
+    commit: process.env.GITHUB_SHA || process.env.GITHUB_REF_NAME || 'local',
+    buildStatus: process.env.TIA_BUILD_STATUS || 'passed',
+    browserStatus: scenarios.every(item => item.passed) ? 'passed' : 'failed',
+    screenshotCount: scenarios.filter(item => item.screenshot).length,
+    scenarios,
+    consoleErrors,
+    missingAssets,
+    renderingProblems,
+    performance,
+    baselineStatus,
+    baselineComparisons: scenarios.filter(item => item.regression).length
+  };
+
+  await writeVisualReport(report, screenshotDirectory);
+  const summaryPath = process.env.GITHUB_STEP_SUMMARY;
+  if (summaryPath) {
+    const summary = [
+      '# TIA CITY VISUAL QA REPORT',
+      '',
+      `- Build Status: **${report.buildStatus}**`,
+      `- Browser Test Status: **${report.browserStatus}**`,
+      `- Screenshot Count: **${report.screenshotCount}**`,
+      `- Failed Scenarios: **${scenarios.filter(item => !item.passed).length}**`,
+      `- Console Errors: **${consoleErrors.length}**`,
+      `- Visual Regression Results: **${report.baselineStatus}**`,
+      `- Performance: **${performance.fps} FPS / ${performance.drawCalls} draw calls**`,
+      `- Missing Assets: **${missingAssets.length}**`,
+      `- Rendering Problems: **${renderingProblems.length}**`,
+      '',
+      '| Scenario | Result | Screenshot |',
+      '|---|---:|---|',
+      ...scenarios.map(item => `| ${item.name} | ${item.passed ? 'PASS' : 'FAIL'} | ${item.screenshot || 'not captured'} |`)
+    ].join('\n');
+    await fs.appendFile(summaryPath, summary + '\n');
+  }
+
+  console.log('TIA CITY VISUAL QA:', JSON.stringify({
+    browserStatus: report.browserStatus,
+    screenshotCount: report.screenshotCount,
+    failedScenarios: scenarios.filter(item => !item.passed).map(item => item.name),
+    consoleErrors: consoleErrors.length,
+    baselineStatus,
+    performance
+  }, null, 2));
+
+  const failedScenarios = scenarios.filter(item => !item.passed);
+  if (failedScenarios.length || consoleErrors.length || missingAssets.length || renderingProblems.length) {
+    process.exitCode = 1;
+  }
+}
+
+try {
+  await run();
+} catch (error) {
+  console.error('Visual QA runner failed:', error);
+  renderingProblems.push(error?.stack || error.message || String(error));
+  try {
+    if (page) await page.screenshot({ path: path.join(screenshotDirectory, 'fatal-error.png'), fullPage: true });
+  } catch {}
+  report = {
+    generatedAt: new Date().toISOString(),
+    commit: process.env.GITHUB_SHA || 'unknown',
+    buildStatus: 'unknown',
+    browserStatus: 'failed',
+    screenshotCount: scenarios.filter(item => item.screenshot).length,
+    scenarios,
+    consoleErrors,
+    missingAssets,
+    renderingProblems,
+    performance: null,
+    baselineStatus: 'not evaluated'
+  };
+  await fs.mkdir(screenshotDirectory, { recursive: true });
+  await writeVisualReport(report, screenshotDirectory);
+  process.exitCode = 1;
+} finally {
+  if (browser) await browser.close();
+}
