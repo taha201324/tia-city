@@ -400,7 +400,7 @@ async function run() {
   });
 
   await captureScenario('pause-menu', '21. ESC pause menu and resume control', async () => {
-    await page.evaluate(() => window.TIA_CITY_TEST.pauseGame());
+    await page.keyboard.press('Escape');
     const menu = await page.evaluate(() => ({
       paused: window.TIA_CITY_TEST.paused,
       visible: getComputedStyle(document.querySelector('#pauseScreen')).display !== 'none',
@@ -408,7 +408,14 @@ async function run() {
     }));
     assert(menu.paused && menu.visible, 'ESC pause menu did not open.');
     assert(menu.resumeButton, 'Resume button is missing.');
-    return 'Pause menu opened, simulation paused and a working resume action is available.';
+    await page.evaluate(() => {
+      const canvas = window.TIA_CITY_TEST.renderer.domElement;
+      canvas.requestPointerLock = () => { window.__tiaResumeRequested = true; };
+    });
+    await page.locator('#resumeButton').click();
+    const resumeRequested = await page.evaluate(() => Boolean(window.__tiaResumeRequested));
+    assert(resumeRequested, 'Resume button did not request pointer lock.');
+    return 'Escape opened the pause menu and the Resume button requested a return to first-person control.';
   });
 
   const performance = await page.evaluate(async () => {
