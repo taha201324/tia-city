@@ -288,9 +288,9 @@ function makePark(scene, x, z, props) {
   for (let tx = -18; tx <= 18; tx += 12) {
     for (let tz = -18; tz <= 18; tz += 12) {
       if (Math.abs(tx) < 7 || Math.abs(tz) < 7) continue;
-      props.trees.push({ p: [tx, 1.2, tz], s: [0.18, 2.4, 0.18] });
-      props.crowns.push({ p: [tx, 3.0, tz], s: [1.25, 1.45, 1.2] });
-      props.crowns.push({ p: [tx + 0.55, 2.65, tz - 0.28], s: [0.78, 0.92, 0.78] });
+      props.trees.push({ p: [x + tx, 1.2, z + tz], s: [0.18, 2.4, 0.18] });
+      props.crowns.push({ p: [x + tx, 3.0, z + tz], s: [1.25, 1.45, 1.2] });
+      props.crowns.push({ p: [x + tx + 0.55, 2.65, z + tz - 0.28], s: [0.78, 0.92, 0.78] });
     }
   }
 
