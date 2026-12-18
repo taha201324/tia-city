@@ -52,13 +52,18 @@ jobs:
           exit 1
 
       - name: Run existing gameplay smoke test
+        id: smoke
         run: npm run test:smoke
 
       - name: Run 20-scenario visual QA
+        if: always()
         env:
           BASE_URL: http://127.0.0.1:8000
-          TIA_BUILD_STATUS: passed
-        run: npm run test:visual
+          TIA_BUILD_STATUS: ${{ steps.build.outcome }}
+          TIA_SMOKE_STATUS: ${{ steps.smoke.outcome }}
+        run: |
+          set -o pipefail
+          npm run test:visual 2>&1 | tee /tmp/tia-city-visual.log
 
       - name: Preserve server and test logs
         if: always()
