@@ -18,8 +18,18 @@ jobs:
           node --check src/player.js
           node --check src/world.js
           node --check src/life.js
+          node --check tests/smoke.mjs
       - name: Verify required files
         run: |
           test -s index.html
           test -s style.css
           test -s README.md
+      - name: Install browser test dependencies
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Start local server
+        run: |
+          python3 -m http.server 8000 > /tmp/tia-city-server.log 2>&1 &
+      - name: Run browser smoke test
+        run: node tests/smoke.mjs
