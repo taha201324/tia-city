@@ -29,10 +29,10 @@ npm run test:visual
 - **Ctrl**: crouch
 - **E**: interact with a nearby pedestrian or vehicle
 - **F**: enter or exit a nearby car
-- **Esc**: release the mouse so the HUD can be used
-- **Click the 3D view**: capture the mouse again
+- **Esc**: open the pause menu
+- **Resume**: click "ادامه شهر" or press Esc again to return to first-person control
 
-The lower-right key panel highlights pressed keys. When driving, it switches to vehicle controls: **W/S** accelerate/reverse, **A/D** steer, **Space** brake and **F** exit.
+The lower-right key panel highlights pressed keys. The pause menu freezes movement and traffic until resumed. When driving, the panel switches to vehicle controls: **W/S** accelerate/reverse, **A/D** steer, **Space** brake and **F** exit.
 
 ## Current systems
 
