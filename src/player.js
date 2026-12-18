@@ -1,14 +1,5 @@
 import * as THREE from 'three';
 
-function makeSkin() {
-  return new THREE.MeshStandardMaterial({
-    color: 0xc98d70,
-    roughness: 0.74,
-    metalness: 0,
-    skinning: true
-  });
-}
-
 function createHand(side) {
   const root = new THREE.Group();
   const skin = new THREE.MeshStandardMaterial({ color: side < 0 ? 0xb77b5f : 0xc98d70, roughness: 0.72 });
@@ -18,7 +9,6 @@ function createHand(side) {
   const forearm = new THREE.Mesh(new THREE.CapsuleGeometry(0.105, 0.52, 6, 12), sleeve);
   forearm.position.set(0, -0.02, 0.12);
   forearm.rotation.z = side * -0.18;
-  forearm.castShadow = false;
   root.add(forearm);
 
   const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.108, 0.108, 0.12, 16), seam);
@@ -28,7 +18,6 @@ function createHand(side) {
 
   const wrist = new THREE.Mesh(new THREE.CapsuleGeometry(0.07, 0.13, 5, 10), skin);
   wrist.position.set(0, 0.24, -0.17);
-  wrist.castShadow = false;
   root.add(wrist);
 
   const palm = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.22, 0.1), skin);
@@ -36,7 +25,6 @@ function createHand(side) {
   palm.rotation.x = -0.16;
   root.add(palm);
 
-  const fingers = [];
   for (let finger = 0; finger < 4; finger++) {
     const x = (finger - 1.5) * 0.043;
     const length = finger === 0 || finger === 3 ? 0.115 : 0.14;
@@ -50,7 +38,6 @@ function createHand(side) {
     tip.position.z = -length - 0.03;
     digit.add(tip);
     root.add(digit);
-    fingers.push(digit);
   }
 
   const thumb = new THREE.Group();
@@ -66,10 +53,6 @@ function createHand(side) {
   const knuckles = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.045, 0.035), skin);
   knuckles.position.set(0, 0.415, -0.32);
   root.add(knuckles);
-
-  root.userData.fingers = fingers;
-  root.userData.thumb = thumb;
-  root.userData.side = side;
   return root;
 }
 
@@ -83,8 +66,61 @@ function createViewModel(camera) {
   right.position.set(0.49, -0.61, -0.7);
   right.rotation.set(-0.14, -0.12, 0.24);
 
-  viewModel.add(left, right);
+  const torsoMaterial = new THREE.MeshStandardMaterial({ color: 0x283a49, roughness: 0.9 });
+  const pantsMaterial = new THREE.MeshStandardMaterial({ color: 0x252c34, roughness: 0.94 });
+  const shoeMaterial = new THREE.MeshStandardMaterial({ color: 0x15191e, roughness: 0.85 });
+  const body = new THREE.Group();
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 0.52, 5, 10), torsoMaterial);
+  torso.position.set(0, -0.88, -0.48);
+  body.add(torso);
+
+  for (const side of [-1, 1]) {
+    const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.13, 0.48, 5, 9), pantsMaterial);
+    thigh.position.set(side * 0.18, -1.35, -0.42);
+    thigh.rotation.x = -0.08;
+    body.add(thigh);
+    const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.12, 0.36), shoeMaterial);
+    shoe.position.set(side * 0.18, -1.72, -0.22);
+    body.add(shoe);
+  }
+  viewModel.add(body, left, right);
+
+  const steering = new THREE.Group();
+  const rim = new THREE.Mesh(
+    new THREE.TorusGeometry(0.19, 0.022, 8, 24),
+    new THREE.MeshStandardMaterial({ color: 0x20262c, roughness: 0.36, metalness: 0.45 })
+  );
+  rim.position.set(0, -0.63, -0.84);
+  steering.add(rim);
+  const hub = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.052, 0.052, 0.05, 16),
+    new THREE.MeshStandardMaterial({ color: 0x7d8588, metalness: 0.65, roughness: 0.38 })
+  );
+  hub.rotation.x = Math.PI / 2;
+  hub.position.set(0, -0.63, -0.84);
+  steering.add(hub);
+  const spokeMaterial = new THREE.MeshStandardMaterial({ color: 0x3c444b, metalness: 0.55, roughness: 0.42 });
+  const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.18, 0.035), spokeMaterial);
+  spoke.position.set(0, -0.63, -0.84);
+  steering.add(spoke);
+  steering.visible = false;
+  viewModel.add(steering);
+
+  viewModel.traverse(object => {
+    if (!object.isMesh) return;
+    object.frustumCulled = false;
+    object.renderOrder = 1000;
+    const materials = Array.isArray(object.material) ? object.material : [object.material];
+    for (const material of materials) {
+      if (!material) continue;
+      material.depthTest = false;
+      material.depthWrite = false;
+    }
+  });
+
   viewModel.userData.hands = [left, right];
+  viewModel.userData.body = body;
+  viewModel.userData.steering = steering;
   camera.add(viewModel);
   return viewModel;
 }
@@ -102,13 +138,17 @@ export class FirstPersonPlayer {
     this.runSpeed = 7.7;
     this.gravity = 23.5;
     this.jumpSpeed = 7.3;
-    this.eyeHeight = 1.68;
+    this.standingEyeHeight = 1.68;
+    this.crouchedEyeHeight = 1.08;
+    this.eyeHeight = this.standingEyeHeight;
     this.jumpHeight = 0;
     this.verticalVelocity = 0;
     this.onGround = true;
     this.jumpHeld = false;
     this.gait = 0;
     this.cameraBob = 0;
+    this.isCrouching = false;
+    this.inVehicle = null;
     this.viewModel = createViewModel(camera);
     this.camera.rotation.order = 'YXZ';
     this.camera.position.set(this.position.x, this.eyeHeight, this.position.z);
@@ -117,6 +157,10 @@ export class FirstPersonPlayer {
 
   get object3D() {
     return this.viewModel;
+  }
+
+  get isDriving() {
+    return Boolean(this.inVehicle);
   }
 
   look(dx, dy) {
@@ -138,16 +182,71 @@ export class FirstPersonPlayer {
     return false;
   }
 
+  setCrouching(value) {
+    if (this.inVehicle) return;
+    this.isCrouching = Boolean(value);
+  }
+
+  enterVehicle(vehicle) {
+    if (!vehicle || this.inVehicle) return false;
+    this.inVehicle = vehicle;
+    this.yaw = vehicle.group.rotation.y + Math.PI;
+    this.velocity.set(0, 0, 0);
+    this.verticalVelocity = 0;
+    this.jumpHeight = 0;
+    this.isCrouching = false;
+    this.viewModel.userData.body.visible = false;
+    this.viewModel.userData.steering.visible = true;
+    this.viewModel.visible = true;
+    return true;
+  }
+
+  exitVehicle() {
+    if (!this.inVehicle) return false;
+    const vehicle = this.inVehicle;
+    const side = new THREE.Vector3(-1.7, 0, -0.2).applyAxisAngle(
+      new THREE.Vector3(0, 1, 0),
+      vehicle.group.rotation.y
+    );
+    this.position.set(vehicle.group.position.x + side.x, 0, vehicle.group.position.z + side.z);
+    if (this.collides(this.position.x, this.position.z, 0.42)) {
+      this.position.x = vehicle.group.position.x + 2.1;
+      this.position.z = vehicle.group.position.z;
+    }
+    this.yaw = vehicle.group.rotation.y + Math.PI;
+    this.inVehicle = null;
+    this.viewModel.userData.body.visible = true;
+    this.viewModel.userData.steering.visible = false;
+    this.applyRotation();
+    return true;
+  }
+
   update(delta, keys, locked) {
+    if (this.inVehicle) {
+      const vehicle = this.inVehicle;
+      const offset = new THREE.Vector3(-0.42, 1.42, -0.05)
+        .applyAxisAngle(new THREE.Vector3(0, 1, 0), vehicle.group.rotation.y);
+      this.position.set(vehicle.group.position.x, 0, vehicle.group.position.z);
+      this.camera.position.set(
+        vehicle.group.position.x + offset.x,
+        offset.y,
+        vehicle.group.position.z + offset.z
+      );
+      this.yaw = vehicle.group.rotation.y + Math.PI;
+      this.pitch = THREE.MathUtils.clamp(this.pitch, -0.65, 0.65);
+      this.applyRotation();
+      return;
+    }
+
     const forwardInput = locked ? Number(keys.has('KeyW') || keys.has('ArrowUp')) - Number(keys.has('KeyS') || keys.has('ArrowDown')) : 0;
     const strafeInput = locked ? Number(keys.has('KeyD') || keys.has('ArrowRight')) - Number(keys.has('KeyA') || keys.has('ArrowLeft')) : 0;
     const direction = new THREE.Vector3(strafeInput, 0, -forwardInput);
     const moving = direction.lengthSq() > 0;
-    const running = locked && moving && (keys.has('ShiftLeft') || keys.has('ShiftRight'));
+    const running = locked && moving && !this.isCrouching && (keys.has('ShiftLeft') || keys.has('ShiftRight'));
 
     if (moving) {
       direction.normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), this.yaw);
-      const targetSpeed = running ? this.runSpeed : this.walkSpeed;
+      const targetSpeed = (running ? this.runSpeed : this.walkSpeed) * (this.isCrouching ? 0.52 : 1);
       this.velocity.x = THREE.MathUtils.damp(this.velocity.x, direction.x * targetSpeed, 12, delta);
       this.velocity.z = THREE.MathUtils.damp(this.velocity.z, direction.z * targetSpeed, 12, delta);
     } else {
@@ -155,7 +254,7 @@ export class FirstPersonPlayer {
       this.velocity.z = THREE.MathUtils.damp(this.velocity.z, 0, 10, delta);
     }
 
-    if (locked && keys.has('Space') && !this.jumpHeld && this.onGround) {
+    if (locked && keys.has('Space') && !this.jumpHeld && this.onGround && !this.isCrouching) {
       this.verticalVelocity = this.jumpSpeed;
       this.onGround = false;
     }
@@ -181,6 +280,13 @@ export class FirstPersonPlayer {
       this.position.x = THREE.MathUtils.clamp(this.position.x, -198, 198);
       this.position.z = THREE.MathUtils.clamp(this.position.z, -198, 198);
     }
+
+    this.eyeHeight = THREE.MathUtils.damp(
+      this.eyeHeight,
+      this.isCrouching ? this.crouchedEyeHeight : this.standingEyeHeight,
+      13,
+      delta
+    );
 
     const speed = Math.hypot(this.velocity.x, this.velocity.z);
     const active = locked && moving && this.onGround;
@@ -209,5 +315,12 @@ export class FirstPersonPlayer {
     hands[1].rotation.x = -0.14 - sway;
     hands[0].rotation.z = -0.24 - sway * 0.8;
     hands[1].rotation.z = 0.24 + sway * 0.8;
+
+    const lookDown = Math.max(0, this.pitch);
+    this.viewModel.userData.body.position.set(
+      0,
+      (this.isCrouching ? 0.08 : 0) + lookDown * 0.28,
+      -lookDown * 0.12
+    );
   }
 }

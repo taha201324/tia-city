@@ -1,0 +1,16 @@
+{
+  "name": "tia-city",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "First-person browser-based 3D city exploration project",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test:smoke": "node tests/smoke.mjs",
+    "test:visual": "node tests/visual/run.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.57.0",
+    "pngjs": "7.0.0"
+  }
+}

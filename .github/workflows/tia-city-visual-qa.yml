@@ -1,0 +1,109 @@
+name: TIA CITY Visual QA
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      refresh_visual_baseline:
+        description: "Replace the saved pixel-comparison baseline with the current screenshots"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tia-city-visual-qa-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  visual-qa:
+    name: Browser, screenshots and visual inspection
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Restore visual regression baseline
+        id: visual-baseline
+        uses: actions/cache/restore@v4
+        with:
+          path: tests/visual/baseline
+          key: tia-city-visual-baseline-${{ github.event.pull_request.number || github.ref_name }}-${{ github.sha }}-${{ github.run_id }}
+          restore-keys: |
+            tia-city-visual-baseline-${{ github.event.pull_request.number || github.ref_name }}-
+
+      - name: Install QA dependencies
+        run: npm install
+
+      - name: Static build verification
+        id: build
+        run: npm run build
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Start local game server
+        run: |
+          python3 -m http.server 8000 > /tmp/tia-city-http.log 2>&1 &
+          echo $! > /tmp/tia-city-http.pid
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:8000/ > /dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          cat /tmp/tia-city-http.log
+          exit 1
+
+      - name: Run existing gameplay smoke test
+        id: smoke
+        run: npm run test:smoke
+
+      - name: Run 21-scenario visual QA
+        id: visual
+        if: ${{ !cancelled() }}
+        env:
+          BASE_URL: http://127.0.0.1:8000
+          TIA_BUILD_STATUS: ${{ steps.build.outcome }}
+          TIA_SMOKE_STATUS: ${{ steps.smoke.outcome }}
+          UPDATE_VISUAL_BASELINE: ${{ (github.event.inputs.refresh_visual_baseline == 'true' || steps.visual-baseline.outputs.cache-matched-key == '') && '1' || '0' }}
+        run: |
+          set -o pipefail
+          npm run test:visual 2>&1 | tee /tmp/tia-city-visual.log
+
+      - name: Save visual regression baseline
+        if: ${{ !cancelled() && steps.visual.outcome == 'success' && hashFiles('tests/visual/baseline/*.png') != '' }}
+        uses: actions/cache/save@v4
+        with:
+          path: tests/visual/baseline
+          key: tia-city-visual-baseline-${{ github.event.pull_request.number || github.ref_name }}-${{ github.sha }}-${{ github.run_id }}
+
+      - name: Preserve server and test logs
+        if: always()
+        run: |
+          mkdir -p artifacts/screenshots
+          if [ -f /tmp/tia-city-http.log ]; then cp /tmp/tia-city-http.log artifacts/screenshots/http-server.log; fi
+          if [ -f /tmp/tia-city-visual.log ]; then cp /tmp/tia-city-visual.log artifacts/screenshots/visual-runner.log; fi
+          if [ "${{ job.status }}" != "success" ]; then
+            printf 'Workflow job result: %s\nCommit: %s\n' "${{ job.status }}" "${{ github.sha }}" > artifacts/screenshots/workflow-failure.txt
+          fi
+
+      - name: Upload screenshots and HTML report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tia-city-visual-qa-${{ github.run_number }}
+          path: artifacts/screenshots/
+          if-no-files-found: warn
+          retention-days: 30

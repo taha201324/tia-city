@@ -9,10 +9,18 @@ try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
-  await page.goto('http://127.0.0.1:8000', { waitUntil: 'networkidle', timeout: 60000 });
-  await page.waitForSelector('canvas', { timeout: 30000 });
+  console.log('[SMOKE] Navigating to local game...');
+  await page.goto('http://127.0.0.1:8000', { waitUntil: 'domcontentloaded', timeout: 60000 });
+  console.log('[SMOKE] DOM content loaded.');
+  await page.waitForSelector('canvas', { state: 'attached', timeout: 30000 });
+  await page.waitForFunction(() => { const canvas = document.querySelector('canvas'); const rect = canvas?.getBoundingClientRect(); return Boolean(canvas && canvas.width >= 640 && canvas.height >= 400 && rect && rect.width > 0 && rect.height > 0); }, { timeout: 30000 });
+  console.log('[SMOKE] WebGL canvas attached.');
   await page.waitForFunction(() => document.querySelector('#loading')?.classList.contains('hidden'), { timeout: 30000 });
+  console.log('[SMOKE] City construction completed.');
   await page.waitForFunction(() => Boolean(window.TIA_CITY_TEST), { timeout: 30000 });
+  console.log('[SMOKE] Game test interface ready.');
+  const assetResponse = await page.request.get('http://127.0.0.1:8000/assets/people/quaternius-human.glb', { timeout: 15000 });
+  console.log('[SMOKE] Local GLB HTTP status:', assetResponse.status(), 'bytes:', (await assetResponse.body()).length);
 
   const initial = await page.evaluate(() => {
     const game = window.TIA_CITY_TEST;
@@ -39,7 +47,11 @@ try {
   if (!initial.qualityButton) throw new Error('Graphics quality control is missing');
   if (!initial.startVisible) throw new Error('Initial start screen is missing');
 
-  await page.waitForFunction(() => window.TIA_CITY_TEST?.realPeopleLoaded || window.TIA_CITY_TEST?.realPeopleError, { timeout: 60000 });
+  await page.evaluate(() => document.querySelector('#startScreen')?.classList.add('hidden'));
+  console.log('[SMOKE] Start overlay dismissed for HUD testing.');
+
+  await page.waitForFunction(() => window.TIA_CITY_TEST?.realPeopleLoaded || window.TIA_CITY_TEST?.realPeopleError, { timeout: 30000 });
+  console.log('[SMOKE] Pedestrian model loading finished.');
   const pedestrianStatus = await page.evaluate(() => ({
     loaded: window.TIA_CITY_TEST.realPeopleLoaded,
     error: window.TIA_CITY_TEST.realPeopleError,
@@ -49,6 +61,7 @@ try {
     throw new Error('Real rigged pedestrians were not loaded: ' + (pedestrianStatus.error || 'unknown error'));
   }
 
+  console.log('[SMOKE] Initial first-person assertions passed.');
   const movement = await page.evaluate(() => {
     const game = window.TIA_CITY_TEST;
     const player = game.player;
@@ -102,7 +115,9 @@ try {
   if (!movement.landed) throw new Error('Player did not return to the ground');
   if (!movement.wallStopped) throw new Error('Building collision did not stop the player');
 
+  console.log('[SMOKE] Movement, jump, mouse-look and collision assertions passed.');
   await page.locator('#qualityButton').click();
+  console.log('[SMOKE] Graphics quality control clicked.');
   const quality = await page.evaluate(() => ({
     index: window.TIA_CITY_TEST.qualityIndex,
     text: document.querySelector('#qualityButton').textContent

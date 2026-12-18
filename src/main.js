@@ -12,6 +12,7 @@ import { CityLife } from './life.js';
 const scene = new THREE.Scene();
 scene.fog = new THREE.Fog(0xc8d7e2, 110, 560);
 const camera = new THREE.PerspectiveCamera(76, innerWidth / innerHeight, 0.08, 1000);
+scene.add(camera);
 const renderer = new THREE.WebGLRenderer({
   antialias: true,
   alpha: false,
@@ -92,11 +93,16 @@ const qualityPresets = [
 let qualityIndex = 1;
 let locked = false;
 let hasStarted = false;
+let paused = false;
 let rainy = false;
 let night = false;
 let soundOn = false;
 let audioContext = null;
 let ambientSource = null;
+let engineOscillator = null;
+let engineOvertone = null;
+let engineGain = null;
+let engineFilter = null;
 let rainDrops = null;
 let elapsed = 0;
 let composer = null;
@@ -203,13 +209,79 @@ function setTime() {
   showToast(night ? 'شب فرا رسید' : 'صبح شد');
 }
 
+function ensureAudioContext() {
+  const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContextClass) return false;
+  audioContext ||= new AudioContextClass();
+  audioContext.resume().catch(() => {});
+  return true;
+}
+
+function startEngineAudio() {
+  if (!ensureAudioContext() || engineOscillator) return;
+  engineOscillator = audioContext.createOscillator();
+  engineOscillator.type = 'sawtooth';
+  engineOscillator.frequency.value = 48;
+  engineOvertone = audioContext.createOscillator();
+  engineOvertone.type = 'triangle';
+  engineOvertone.frequency.value = 96;
+
+  engineFilter = audioContext.createBiquadFilter();
+  engineFilter.type = 'lowpass';
+  engineFilter.frequency.value = 185;
+  engineFilter.Q.value = 0.75;
+  engineGain = audioContext.createGain();
+  engineGain.gain.value = 0;
+
+  const overtoneGain = audioContext.createGain();
+  overtoneGain.gain.value = 0.16;
+  engineOscillator.connect(engineFilter);
+  engineOvertone.connect(overtoneGain);
+  overtoneGain.connect(engineFilter);
+  engineFilter.connect(engineGain);
+  engineGain.connect(audioContext.destination);
+  engineOscillator.start();
+  engineOvertone.start();
+}
+
+function updateEngineAudio() {
+  if (!engineOscillator || !engineGain || !audioContext) return;
+  const vehicle = player.inVehicle;
+  const speed = vehicle ? Math.abs(vehicle.driveSpeed) : 0;
+  const now = audioContext.currentTime;
+  const targetFrequency = vehicle ? 43 + speed * 4.1 : 38;
+  const targetGain = vehicle && !paused ? 0.012 + Math.min(speed / 23, 1) * 0.026 : 0;
+  engineOscillator.frequency.setTargetAtTime(targetFrequency, now, 0.1);
+  engineOvertone.frequency.setTargetAtTime(targetFrequency * 2.03, now, 0.12);
+  engineFilter.frequency.setTargetAtTime(145 + speed * 17, now, 0.15);
+  engineGain.gain.setTargetAtTime(targetGain, now, 0.12);
+}
+
+function stopEngineAudio() {
+  if (engineGain && audioContext) {
+    engineGain.gain.setTargetAtTime(0, audioContext.currentTime, 0.035);
+  }
+  for (const oscillator of [engineOscillator, engineOvertone]) {
+    if (!oscillator) continue;
+    try { oscillator.stop(audioContext.currentTime + 0.12); } catch {}
+    try { oscillator.disconnect(); } catch {}
+  }
+  if (engineGain) {
+    try { engineGain.disconnect(); } catch {}
+  }
+  if (engineFilter) {
+    try { engineFilter.disconnect(); } catch {}
+  }
+  engineOscillator = null;
+  engineOvertone = null;
+  engineGain = null;
+  engineFilter = null;
+}
+
 function toggleSound() {
   soundOn = !soundOn;
   document.querySelector('#soundButton').style.background = soundOn ? '#8b6cff' : '';
-  const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-  if (soundOn && AudioContextClass) {
-    audioContext ||= new AudioContextClass();
-    audioContext.resume();
+  if (soundOn && ensureAudioContext()) {
     const buffer = audioContext.createBuffer(1, audioContext.sampleRate * 3, audioContext.sampleRate);
     const channel = buffer.getChannelData(0);
     for (let i = 0; i < channel.length; i++) channel[i] = (Math.random() * 2 - 1) * 0.22;
@@ -241,33 +313,128 @@ function startGame() {
   renderer.domElement.requestPointerLock();
 }
 
+function pauseGame() {
+  if (!hasStarted || paused) return;
+  paused = true;
+  keys.clear();
+  player.setCrouching(false);
+  document.querySelector('#pauseScreen')?.classList.remove('hidden');
+  document.querySelector('#bottomHint').textContent = 'بازی متوقف است';
+  if (document.pointerLockElement === renderer.domElement) document.exitPointerLock();
+  refreshKeyIndicators();
+}
+
+function resumeGame() {
+  if (!hasStarted || !paused) return;
+  renderer.domElement.requestPointerLock();
+}
+
+function updateControlPanel() {
+  const panel = document.querySelector('#keyPanel');
+  if (!panel) return;
+  if (player.isDriving) {
+    panel.dataset.mode = 'vehicle';
+    panel.innerHTML = '<div class="key-panel-title">رانندگی</div><div class="key-row"><kbd data-code="KeyW">W</kbd><kbd data-code="KeyS">S</kbd><span>گاز / دنده عقب</span></div><div class="key-row"><kbd data-code="KeyA">A</kbd><kbd data-code="KeyD">D</kbd><span>فرمان</span></div><div class="key-row"><kbd data-code="Space">SPACE</kbd><span>ترمز</span></div><div class="key-row"><kbd data-code="KeyF">F</kbd><span>خروج از خودرو</span></div><div class="key-row"><kbd data-code="Escape">ESC</kbd><span>منوی مکث</span></div>';
+  } else {
+    panel.dataset.mode = 'on-foot';
+    panel.innerHTML = '<div class="key-panel-title">کنترل شخصیت</div><div class="key-row"><kbd data-code="KeyW">W</kbd><kbd data-code="KeyA">A</kbd><kbd data-code="KeyS">S</kbd><kbd data-code="KeyD">D</kbd><span>حرکت</span></div><div class="key-row"><kbd data-code="ShiftLeft">SHIFT</kbd><span>دویدن</span></div><div class="key-row"><kbd data-code="Space">SPACE</kbd><span>پرش</span></div><div class="key-row"><kbd data-code="ControlLeft">CTRL</kbd><span>خم شدن</span></div><div class="key-row"><kbd data-code="KeyE">E</kbd><span>تعامل</span></div><div class="key-row"><kbd data-code="KeyF">F</kbd><span>ورود / خروج خودرو</span></div><div class="key-row"><kbd data-code="Escape">ESC</kbd><span>منوی مکث</span></div><div class="key-row mouse-row"><kbd data-code="Mouse">MOUSE</kbd><span>نگاه کردن</span></div>';
+  }
+  refreshKeyIndicators();
+}
+
+function refreshKeyIndicators() {
+  document.querySelectorAll('#keyPanel [data-code]').forEach(key => {
+    const code = key.dataset.code;
+    const active = code === 'Mouse'
+      ? locked
+      : keys.has(code) || (code === 'ShiftLeft' && keys.has('ShiftRight')) || (code === 'ControlLeft' && keys.has('ControlRight'));
+    key.classList.toggle('active', active);
+  });
+}
+
+function toggleVehicle() {
+  if (player.isDriving) {
+    const vehicle = player.inVehicle;
+    life.exitVehicle(vehicle);
+    player.exitVehicle();
+    stopEngineAudio();
+    updateControlPanel();
+    showToast('از خودرو خارج شدی');
+    return;
+  }
+  const nearest = life.getNearestVehicle(player.position, 13);
+  if (!nearest) {
+    showToast('برای ورود، به یک خودروی نزدیک شو');
+    return;
+  }
+  if (life.enterVehicle(nearest.vehicle) && player.enterVehicle(nearest.vehicle)) {
+    startEngineAudio();
+    updateControlPanel();
+    showToast('خودرو آماده حرکت است');
+  }
+}
+
+function interact() {
+  if (player.isDriving) {
+    showToast('برای تعامل پیاده شو');
+    return;
+  }
+  const result = life.interact(player.position);
+  showToast(result.message);
+}
+
 document.querySelector('#startButton').addEventListener('click', startGame);
 document.querySelector('#weatherButton').addEventListener('click', setWeather);
 document.querySelector('#timeButton').addEventListener('click', setTime);
 document.querySelector('#soundButton').addEventListener('click', toggleSound);
 document.querySelector('#qualityButton').addEventListener('click', cycleQuality);
+document.querySelector('#resumeButton').addEventListener('click', resumeGame);
 document.querySelector('#bottomHint').addEventListener('click', () => {
   if (hasStarted && !locked) renderer.domElement.requestPointerLock();
 });
 
 document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === renderer.domElement;
-  if (!locked) keys.clear();
+  if (!locked) {
+    keys.clear();
+    player.setCrouching(false);
+  }
   if (locked) {
     hasStarted = true;
+    paused = false;
+    document.querySelector('#pauseScreen')?.classList.add('hidden');
     document.querySelector('#startScreen').classList.add('hidden');
-    document.querySelector('#bottomHint').textContent = 'WASD حرکت  |  Space پرش  |  Shift دویدن  |  Esc آزادسازی موس';
+    document.querySelector('#bottomHint').textContent = 'WASD حرکت  |  Shift دویدن  |  Space پرش  |  CTRL خم شدن  |  E تعامل  |  F خودرو';
   } else if (hasStarted) {
     document.querySelector('#startScreen').classList.add('hidden');
-    document.querySelector('#bottomHint').textContent = 'موس آزاد است: دکمه‌های پایین را بزن، سپس برای ادامه کلیک کن';
+    if (!paused) pauseGame();
+    document.querySelector('#bottomHint').textContent = paused ? 'بازی متوقف است' : 'برای ادامه به شهر کلیک کن';
   }
+  refreshKeyIndicators();
 });
 document.addEventListener('pointerlockerror', () => showToast('مرورگر اجازه قفل موس را نداد'));
 document.addEventListener('keydown', event => {
+  if (event.code === 'Escape') {
+    event.preventDefault();
+    if (paused) resumeGame();
+    else if (hasStarted) pauseGame();
+    return;
+  }
+  if (paused) return;
   if (event.code === 'Space' || event.code.startsWith('Arrow')) event.preventDefault();
   keys.add(event.code);
+  if (locked && !event.repeat) {
+    if (event.code === 'ControlLeft' || event.code === 'ControlRight') player.setCrouching(true);
+    if (event.code === 'KeyE') interact();
+    if (event.code === 'KeyF') toggleVehicle();
+  }
+  refreshKeyIndicators();
 });
-document.addEventListener('keyup', event => keys.delete(event.code));
+document.addEventListener('keyup', event => {
+  keys.delete(event.code);
+  if (event.code === 'ControlLeft' || event.code === 'ControlRight') player.setCrouching(false);
+  refreshKeyIndicators();
+});
 document.addEventListener('mousemove', event => {
   if (locked) player.look(event.movementX, event.movementY);
 });
@@ -287,34 +454,59 @@ window.addEventListener('resize', () => {
 });
 
 applyQuality();
+updateControlPanel();
+window.__TIA_CAPTURE_MODE = false;
 window.TIA_CITY_TEST = {
+  scene,
+  camera,
+  renderer,
+  city,
   player,
   life,
   keys,
   get locked() { return locked; },
-  set locked(value) { locked = value; },
+  set locked(value) {
+    locked = value;
+    if (value) hasStarted = true;
+    refreshKeyIndicators();
+  },
   setWeather,
   setTime,
   cycleQuality,
+  toggleVehicle,
+  interact,
+  pauseGame,
+  resumeGame,
+  get paused() { return paused; },
+  get engineAudioActive() { return Boolean(engineOscillator && engineGain); },
   get qualityIndex() { return qualityIndex; },
   get realPeopleLoaded() { return life.realPeopleLoaded; },
   get realPeopleError() { return life.realPeopleError; },
-  get renderMode() { return composer ? 'postprocessed' : 'standard'; }
+  get renderMode() { return composer ? 'postprocessed' : 'standard'; },
+  renderOnce() {
+    if (composer && qualityPresets[qualityIndex].post) composer.render();
+    else renderer.render(scene, camera);
+  },
+  get state() { return { rainy, night, locked, paused, driving: player.isDriving, crouching: player.isCrouching }; }
 };
 
 function animate() {
   requestAnimationFrame(animate);
   const delta = Math.min(clock.getDelta(), 0.04);
-  elapsed += delta;
-  player.update(delta, keys, locked);
-  life.update(delta, elapsed, player.position);
+  if (!paused) {
+    elapsed += delta;
+    if (player.inVehicle) life.driveVehicle(player.inVehicle, delta, keys, player);
+    player.update(delta, keys, locked);
+    life.update(delta, elapsed, player.position);
+  }
+  updateEngineAudio();
 
   const activeSunRadius = qualityPresets[qualityIndex].far * 0.15;
   sun.position.set(player.position.x - activeSunRadius * 0.42, 105, player.position.z + activeSunRadius * 0.48);
   sun.target.position.set(player.position.x, 0, player.position.z);
   sun.target.updateMatrixWorld();
 
-  if (rainy && rainDrops) {
+  if (!paused && rainy && rainDrops) {
     const attribute = rainDrops.geometry.attributes.position;
     for (let i = 0; i < attribute.count; i++) {
       let y = attribute.getY(i) - delta * 23;
@@ -326,8 +518,10 @@ function animate() {
     attribute.needsUpdate = true;
   }
 
-  if (composer && qualityPresets[qualityIndex].post) composer.render();
-  else renderer.render(scene, camera);
+  if (!window.__TIA_CAPTURE_MODE) {
+    if (composer && qualityPresets[qualityIndex].post) composer.render();
+    else renderer.render(scene, camera);
+  }
 }
 
 try {

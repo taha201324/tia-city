@@ -17,7 +17,18 @@
 <div id="hud" class="hud hidden">
 <div class="brand"><span class="brand-mark">T</span><div><strong>TIA CITY</strong><small>شهرگردی اول‌شخص</small></div></div>
 <div class="status"><span class="live-dot"></span><span id="clock">08:30</span><span class="weather-label" id="weatherLabel">آفتابی</span></div>
-<div class="help"><span>W A S D</span> حرکت <i></i><span>موس</span> نگاه <i></i><span>Shift</span> دویدن <i></i><span>Space</span> پرش <i></i><span>Esc</span> توقف</div>
+<div class="help"><span>W A S D</span> حرکت <i></i><span>موس</span> نگاه <i></i><span>Shift</span> دویدن <i></i><span>Space</span> پرش <i></i><span>CTRL</span> خم شدن</div>
+<div class="key-panel" id="keyPanel" data-mode="on-foot" aria-label="راهنمای کنترل بازی">
+<div class="key-panel-title">کنترل شخصیت</div>
+<div class="key-row"><kbd data-code="KeyW">W</kbd><kbd data-code="KeyA">A</kbd><kbd data-code="KeyS">S</kbd><kbd data-code="KeyD">D</kbd><span>حرکت</span></div>
+<div class="key-row"><kbd data-code="ShiftLeft">SHIFT</kbd><span>دویدن</span></div>
+<div class="key-row"><kbd data-code="Space">SPACE</kbd><span>پرش</span></div>
+<div class="key-row"><kbd data-code="ControlLeft">CTRL</kbd><span>خم شدن</span></div>
+<div class="key-row"><kbd data-code="KeyE">E</kbd><span>تعامل</span></div>
+<div class="key-row"><kbd data-code="KeyF">F</kbd><span>ورود / خروج خودرو</span></div>
+<div class="key-row"><kbd data-code="Escape">ESC</kbd><span>آزادسازی موس</span></div>
+<div class="key-row mouse-row"><kbd data-code="Mouse">MOUSE</kbd><span>نگاه کردن</span></div>
+</div>
 <div class="crosshair"><span></span><span></span></div>
 <div class="bottom-hint" id="bottomHint">برای شروع بازی کلیک کن</div>
 <div class="controls">
@@ -39,9 +50,22 @@
 <div><b>Mouse</b><span>نگاه با موس</span></div>
 <div><b>Shift</b><span>دویدن</span></div>
 <div><b>Space</b><span>پرش</span></div>
+<div><b>CTRL</b><span>خم شدن</span></div>
+<div><b>E</b><span>تعامل</span></div>
+<div><b>F</b><span>خودرو</span></div>
 </div>
 <button id="startButton">ورود به شهر <span>←</span></button>
 <small>برای تجربه بهتر، از رایانه و مرورگر به‌روز استفاده کن.</small>
+</div>
+</div>
+<div id="pauseScreen" class="pause-screen hidden" role="dialog" aria-modal="true" aria-label="منوی مکث">
+<div class="pause-card">
+<div class="start-logo">T</div>
+<p class="eyebrow">TIA CITY | PAUSED</p>
+<h2>بازی متوقف شد</h2>
+<p class="pause-intro">شهر منتظر ادامهٔ گشت‌وگذار توست.</p>
+<button id="resumeButton">ادامه شهر <span>↖</span></button>
+<small>برای بازگشت به بازی، ESC را دوباره فشار بده.</small>
 </div>
 </div>
 </div>
