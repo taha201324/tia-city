@@ -4,89 +4,233 @@ const CITY_SIZE = 420;
 const ROAD_LINES = [-140, -70, 0, 70, 140];
 const boxGeometry = new THREE.BoxGeometry(1, 1, 1);
 
-function makeTexture(kind) {
+function makeTexture(kind, variant = 0) {
   const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 512;
+  canvas.width = 1024;
+  canvas.height = 1024;
   const context = canvas.getContext('2d');
+
   if (kind === 'asphalt') {
-    context.fillStyle = '#34383d';
-    context.fillRect(0, 0, 512, 512);
-    for (let i = 0; i < 14500; i++) {
-      const shade = 35 + Math.random() * 45;
-      context.fillStyle = 'rgba(' + shade + ',' + shade + ',' + shade + ',0.28)';
-      const size = Math.random() * 2.2 + 0.3;
-      context.fillRect(Math.random() * 512, Math.random() * 512, size, size);
+    context.fillStyle = '#303438';
+    context.fillRect(0, 0, 1024, 1024);
+    for (let i = 0; i < 42000; i++) {
+      const shade = 26 + Math.random() * 62;
+      context.fillStyle = 'rgba(' + shade + ',' + shade + ',' + shade + ',' + (0.12 + Math.random() * 0.22) + ')';
+      const size = Math.random() * 2.5 + 0.25;
+      context.fillRect(Math.random() * 1024, Math.random() * 1024, size, size);
     }
-    context.strokeStyle = 'rgba(18,22,25,.35)';
-    context.lineWidth = 2;
-    for (let i = 0; i < 16; i++) {
-      const x = Math.random() * 512;
-      const y = Math.random() * 512;
+    context.strokeStyle = 'rgba(10,14,18,.4)';
+    context.lineWidth = 2.5;
+    for (let i = 0; i < 28; i++) {
+      const x = Math.random() * 1024;
+      const y = Math.random() * 1024;
       context.beginPath();
       context.moveTo(x, y);
-      context.lineTo(x + Math.random() * 32 - 16, y + Math.random() * 42);
+      context.lineTo(x + Math.random() * 52 - 26, y + Math.random() * 75);
+      context.stroke();
+    }
+    context.strokeStyle = 'rgba(130,132,132,.12)';
+    context.lineWidth = 1;
+    for (let i = 0; i < 16; i++) {
+      const x = Math.random() * 1024;
+      const y = Math.random() * 1024;
+      context.beginPath();
+      context.arc(x, y, 4 + Math.random() * 16, 0, Math.PI * 2);
       context.stroke();
     }
   } else if (kind === 'concrete') {
-    context.fillStyle = '#aaa9a1';
-    context.fillRect(0, 0, 512, 512);
-    context.strokeStyle = 'rgba(55,59,61,.2)';
+    context.fillStyle = '#9b9b94';
+    context.fillRect(0, 0, 1024, 1024);
+    context.strokeStyle = 'rgba(42,46,48,.2)';
     context.lineWidth = 2;
-    for (let x = 0; x <= 512; x += 64) {
+    for (let x = 0; x <= 1024; x += 128) {
       context.beginPath();
       context.moveTo(x, 0);
-      context.lineTo(x, 512);
+      context.lineTo(x, 1024);
       context.stroke();
     }
-    for (let y = 0; y <= 512; y += 64) {
+    for (let y = 0; y <= 1024; y += 128) {
       context.beginPath();
       context.moveTo(0, y);
-      context.lineTo(512, y);
+      context.lineTo(1024, y);
       context.stroke();
     }
-    for (let i = 0; i < 6500; i++) {
-      const shade = 100 + Math.random() * 90;
-      context.fillStyle = 'rgba(' + shade + ',' + shade + ',' + shade + ',.14)';
-      context.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
+    for (let i = 0; i < 23000; i++) {
+      const shade = 92 + Math.random() * 105;
+      context.fillStyle = 'rgba(' + shade + ',' + shade + ',' + shade + ',.13)';
+      const size = Math.random() * 2.5 + 0.4;
+      context.fillRect(Math.random() * 1024, Math.random() * 1024, size, size);
     }
-  } else {
-    context.fillStyle = '#647b58';
-    context.fillRect(0, 0, 512, 512);
-    for (let i = 0; i < 12000; i++) {
-      const green = 75 + Math.random() * 55;
-      context.fillStyle = 'rgba(' + (green * 0.72) + ',' + green + ',' + (green * 0.62) + ',.28)';
-      context.fillRect(Math.random() * 512, Math.random() * 512, 2, 3);
+    context.fillStyle = 'rgba(66,67,62,.07)';
+    for (let i = 0; i < 28; i++) {
+      const x = Math.random() * 1024;
+      const width = 8 + Math.random() * 30;
+      context.fillRect(x, 0, width, 1024);
+    }
+  } else if (kind === 'grass') {
+    context.fillStyle = '#536b49';
+    context.fillRect(0, 0, 1024, 1024);
+    for (let i = 0; i < 34000; i++) {
+      const green = 55 + Math.random() * 75;
+      context.fillStyle = 'rgba(' + (green * 0.68) + ',' + green + ',' + (green * 0.58) + ',.3)';
+      context.fillRect(Math.random() * 1024, Math.random() * 1024, 1 + Math.random() * 2, 2 + Math.random() * 5);
+    }
+  } else if (kind === 'facade') {
+    const bases = ['#9a7561', '#9da2a0', '#b6ad9e', '#807d78'];
+    context.fillStyle = bases[variant % bases.length];
+    context.fillRect(0, 0, 1024, 1024);
+    if (variant === 0) {
+      const brickColors = ['#9b7866', '#a4826d', '#876857', '#b18b75', '#8e6e5f'];
+      for (let row = 0; row < 32; row++) {
+        const offset = row % 2 ? 0 : -48;
+        for (let col = -1; col < 12; col++) {
+          const x = col * 104 + offset;
+          const y = row * 32;
+          context.fillStyle = brickColors[(row * 3 + col * 7 + 45) % brickColors.length];
+          context.fillRect(x + 2, y + 2, 100, 28);
+          context.strokeStyle = 'rgba(46,37,31,.38)';
+          context.lineWidth = 2;
+          context.strokeRect(x + 2, y + 2, 100, 28);
+        }
+      }
+    } else if (variant === 1) {
+      context.fillStyle = '#aeb5b6';
+      context.fillRect(0, 0, 1024, 1024);
+      context.strokeStyle = 'rgba(45,55,60,.32)';
+      context.lineWidth = 5;
+      for (let x = 0; x <= 1024; x += 128) {
+        context.beginPath();
+        context.moveTo(x, 0);
+        context.lineTo(x, 1024);
+        context.stroke();
+      }
+      for (let y = 0; y <= 1024; y += 96) {
+        context.beginPath();
+        context.moveTo(0, y);
+        context.lineTo(1024, y);
+        context.stroke();
+      }
+    } else if (variant === 2) {
+      context.fillStyle = '#c2b8a8';
+      context.fillRect(0, 0, 1024, 1024);
+      context.strokeStyle = 'rgba(82,73,62,.24)';
+      context.lineWidth = 3;
+      for (let y = 0; y < 1024; y += 160) {
+        context.beginPath();
+        context.moveTo(0, y);
+        context.lineTo(1024, y);
+        context.stroke();
+      }
+      for (let i = 0; i < 110; i++) {
+        const x = Math.random() * 1024;
+        const y = Math.random() * 1024;
+        const radius = 4 + Math.random() * 25;
+        context.fillStyle = 'rgba(65,57,49,.05)';
+        context.beginPath();
+        context.ellipse(x, y, radius, radius * 2, 0, 0, Math.PI * 2);
+        context.fill();
+      }
+    } else {
+      context.fillStyle = '#777c80';
+      context.fillRect(0, 0, 1024, 1024);
+      for (let row = 0; row < 24; row++) {
+        for (let col = 0; col < 8; col++) {
+          const x = col * 132 + (row % 2) * 18;
+          const y = row * 44;
+          context.fillStyle = ['#85898a', '#73787a', '#96999a', '#818584'][(row + col) % 4];
+          context.fillRect(x + 2, y + 2, 128, 40);
+          context.strokeStyle = 'rgba(33,38,40,.28)';
+          context.lineWidth = 2;
+          context.strokeRect(x + 2, y + 2, 128, 40);
+        }
+      }
+    }
+    for (let i = 0; i < 22000; i++) {
+      const shade = 80 + Math.random() * 150;
+      context.fillStyle = 'rgba(' + shade + ',' + shade + ',' + shade + ',.1)';
+      context.fillRect(Math.random() * 1024, Math.random() * 1024, 1.4, 1.4);
     }
   }
+
   const texture = new THREE.CanvasTexture(canvas);
   texture.wrapS = THREE.RepeatWrapping;
   texture.wrapT = THREE.RepeatWrapping;
   texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 4;
+  texture.anisotropy = 8;
+  texture.generateMipmaps = true;
   return texture;
 }
 
+function makeNormalMap(texture, strength = 3.5) {
+  const source = texture.image;
+  const sourceContext = source.getContext('2d');
+  const sourceData = sourceContext.getImageData(0, 0, source.width, source.height).data;
+  const canvas = document.createElement('canvas');
+  canvas.width = source.width;
+  canvas.height = source.height;
+  const context = canvas.getContext('2d');
+  const output = context.createImageData(canvas.width, canvas.height);
+  const width = canvas.width;
+  const height = canvas.height;
+
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const left = ((y * width + Math.max(0, x - 1)) * 4);
+      const right = ((y * width + Math.min(width - 1, x + 1)) * 4);
+      const up = ((Math.max(0, y - 1) * width + x) * 4);
+      const down = ((Math.min(height - 1, y + 1) * width + x) * 4);
+      const l = sourceData[left] * 0.299 + sourceData[left + 1] * 0.587 + sourceData[left + 2] * 0.114;
+      const r = sourceData[right] * 0.299 + sourceData[right + 1] * 0.587 + sourceData[right + 2] * 0.114;
+      const u = sourceData[up] * 0.299 + sourceData[up + 1] * 0.587 + sourceData[up + 2] * 0.114;
+      const d = sourceData[down] * 0.299 + sourceData[down + 1] * 0.587 + sourceData[down + 2] * 0.114;
+      const nx = (l - r) * strength / 255;
+      const ny = (u - d) * strength / 255;
+      const length = Math.sqrt(nx * nx + ny * ny + 1);
+      const index = (y * width + x) * 4;
+      output.data[index] = (nx / length * 0.5 + 0.5) * 255;
+      output.data[index + 1] = (ny / length * 0.5 + 0.5) * 255;
+      output.data[index + 2] = (1 / length * 0.5 + 0.5) * 255;
+      output.data[index + 3] = 255;
+    }
+  }
+
+  context.putImageData(output, 0, 0);
+  const normal = new THREE.CanvasTexture(canvas);
+  normal.wrapS = texture.wrapS;
+  normal.wrapT = texture.wrapT;
+  normal.anisotropy = 8;
+  normal.generateMipmaps = true;
+  return normal;
+}
+
 const roadTexture = makeTexture('asphalt');
-roadTexture.repeat.set(2.2, 52);
+roadTexture.repeat.set(3.2, 72);
+const roadNormal = makeNormalMap(roadTexture, 2.4);
 const concreteTexture = makeTexture('concrete');
-concreteTexture.repeat.set(1.8, 36);
+concreteTexture.repeat.set(2.4, 48);
+const concreteNormal = makeNormalMap(concreteTexture, 2.0);
 const grassTexture = makeTexture('grass');
-grassTexture.repeat.set(7, 7);
+grassTexture.repeat.set(8, 8);
+const grassNormal = makeNormalMap(grassTexture, 1.2);
+const facadeMaps = [0, 1, 2, 3].map(index => {
+  const map = makeTexture('facade', index);
+  map.repeat.set(1, 1);
+  return { map, normal: makeNormalMap(map, 1.8) };
+});
 
 const materials = {
-  road: new THREE.MeshStandardMaterial({ color: 0xffffff, map: roadTexture, roughness: 0.96, metalness: 0.02 }),
-  sidewalk: new THREE.MeshStandardMaterial({ color: 0xffffff, map: concreteTexture, roughness: 0.94 }),
-  curb: new THREE.MeshStandardMaterial({ color: 0xb9b7ae, roughness: 0.9 }),
-  grass: new THREE.MeshStandardMaterial({ color: 0xffffff, map: grassTexture, roughness: 1 }),
+  road: new THREE.MeshStandardMaterial({ color: 0xffffff, map: roadTexture, normalMap: roadNormal, normalScale: new THREE.Vector2(0.55, 0.55), roughness: 0.91, metalness: 0.035 }),
+  sidewalk: new THREE.MeshStandardMaterial({ color: 0xffffff, map: concreteTexture, normalMap: concreteNormal, normalScale: new THREE.Vector2(0.38, 0.38), roughness: 0.9 }),
+  curb: new THREE.MeshStandardMaterial({ color: 0xb9b7ae, roughness: 0.88 }),
+  grass: new THREE.MeshStandardMaterial({ color: 0xffffff, map: grassTexture, normalMap: grassNormal, normalScale: new THREE.Vector2(0.22, 0.22), roughness: 1 }),
   foliage: new THREE.MeshStandardMaterial({ color: 0x4c7550, roughness: 0.93 }),
   trunk: new THREE.MeshStandardMaterial({ color: 0x604832, roughness: 1 }),
-  glass: new THREE.MeshStandardMaterial({ color: 0x47616d, roughness: 0.22, metalness: 0.22 }),
-  glassLit: new THREE.MeshStandardMaterial({ color: 0x8d9b91, roughness: 0.3, emissive: 0xffdca2, emissiveIntensity: 0.02 }),
-  trim: new THREE.MeshStandardMaterial({ color: 0xd4d0c5, roughness: 0.78 }),
-  metal: new THREE.MeshStandardMaterial({ color: 0x303b42, roughness: 0.46, metalness: 0.62 }),
+  glass: new THREE.MeshPhysicalMaterial({ color: 0x506875, roughness: 0.13, metalness: 0.42, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 1.45 }),
+  glassLit: new THREE.MeshPhysicalMaterial({ color: 0x9ca99e, roughness: 0.2, metalness: 0.16, emissive: 0xffdca2, emissiveIntensity: 0.02, clearcoat: 0.85 }),
+  trim: new THREE.MeshStandardMaterial({ color: 0xd4d0c5, roughness: 0.76 }),
+  metal: new THREE.MeshStandardMaterial({ color: 0x303b42, roughness: 0.42, metalness: 0.72 }),
   lamp: new THREE.MeshStandardMaterial({ color: 0xffe6ad, emissive: 0xffc66b, emissiveIntensity: 0.15, roughness: 0.4 }),
-  water: new THREE.MeshStandardMaterial({ color: 0x598da0, roughness: 0.18, metalness: 0.3, transparent: true, opacity: 0.82 })
+  water: new THREE.MeshPhysicalMaterial({ color: 0x598da0, roughness: 0.09, metalness: 0.26, clearcoat: 1, transparent: true, opacity: 0.84, envMapIntensity: 1.1 })
 };
 
 const facadeColors = [0xc6b9a7, 0xb8bec0, 0xd0c8b7, 0xaab3b4, 0xc6b19e, 0x9f9b94, 0xd0cec5, 0xb7aa9c];
@@ -153,7 +297,15 @@ function addGroundPlane(scene, geometry, material, x, y, z, rotation = 0) {
 
 function makeBuilding(scene, x, z, width, depth, height, index, colliders) {
   const color = facadeColors[index % facadeColors.length];
-  const bodyMaterial = new THREE.MeshStandardMaterial({ color, roughness: 0.88, metalness: 0.015 });
+  const facade = facadeMaps[index % facadeMaps.length];
+  const bodyMaterial = new THREE.MeshStandardMaterial({
+    color,
+    map: facade.map,
+    normalMap: facade.normal,
+    normalScale: new THREE.Vector2(0.42, 0.42),
+    roughness: 0.84,
+    metalness: index % 4 === 1 ? 0.12 : 0.025
+  });
   const detail = new THREE.Group();
   const body = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), bodyMaterial);
   body.position.y = height / 2;
