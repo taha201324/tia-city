@@ -463,7 +463,11 @@ window.TIA_CITY_TEST = {
   life,
   keys,
   get locked() { return locked; },
-  set locked(value) { locked = value; refreshKeyIndicators(); },
+  set locked(value) {
+    locked = value;
+    if (value) hasStarted = true;
+    refreshKeyIndicators();
+  },
   setWeather,
   setTime,
   cycleQuality,
