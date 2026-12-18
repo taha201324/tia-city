@@ -4,7 +4,7 @@ export class FirstPersonPlayer {
   constructor(camera, colliders) {
     this.camera = camera;
     this.colliders = colliders;
-    this.position = new THREE.Vector3(0, 1.72, 13);
+    this.position = new THREE.Vector3(11.2, 1.72, 13);
     this.velocity = new THREE.Vector3();
     this.yaw = Math.PI;
     this.pitch = 0;
