@@ -39,7 +39,8 @@ footer{max-width:1400px;margin:26px auto;color:#8998a7;font-size:12px}
 <body><header><h1>TIA CITY VISUAL QA REPORT</h1><p>Automated browser run, DOM assertions, WebGL monitoring, image-health inspection and optional pixel regression comparison.</p>
 <div class="summary">
 <div class="metric"><strong>${report.buildStatus}</strong><span>Build Status</span></div>
-<div class="metric"><strong>${report.browserStatus}</strong><span>Browser Test Status</span></div>
+<div class="metric"><strong>${report.browserStatus}</strong><span>Visual Browser Status</span></div>
+<div class="metric"><strong>${report.smokeStatus || 'not-run'}</strong><span>Smoke Test Status</span></div>
 <div class="metric"><strong>${report.screenshotCount}</strong><span>Screenshots</span></div>
 <div class="metric"><strong>${failed}</strong><span>Failed Scenarios</span></div>
 <div class="metric"><strong>${report.consoleErrors.length}</strong><span>Console Errors</span></div>
