@@ -454,6 +454,7 @@ window.addEventListener('resize', () => {
 
 applyQuality();
 updateControlPanel();
+window.__TIA_CAPTURE_MODE = false;
 window.TIA_CITY_TEST = {
   scene,
   camera,
@@ -481,6 +482,10 @@ window.TIA_CITY_TEST = {
   get realPeopleLoaded() { return life.realPeopleLoaded; },
   get realPeopleError() { return life.realPeopleError; },
   get renderMode() { return composer ? 'postprocessed' : 'standard'; },
+  renderOnce() {
+    if (composer && qualityPresets[qualityIndex].post) composer.render();
+    else renderer.render(scene, camera);
+  },
   get state() { return { rainy, night, locked, paused, driving: player.isDriving, crouching: player.isCrouching }; }
 };
 
@@ -512,8 +517,10 @@ function animate() {
     attribute.needsUpdate = true;
   }
 
-  if (composer && qualityPresets[qualityIndex].post) composer.render();
-  else renderer.render(scene, camera);
+  if (!window.__TIA_CAPTURE_MODE) {
+    if (composer && qualityPresets[qualityIndex].post) composer.render();
+    else renderer.render(scene, camera);
+  }
 }
 
 try {
