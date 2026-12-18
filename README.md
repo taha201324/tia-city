@@ -1,6 +1,6 @@
 # TIA CITY
 
-TIA CITY is a browser-based first-person city exploration project built with JavaScript and Three.js.
+TIA CITY is a browser-based first-person 3D city exploration project built with JavaScript and Three.js. The playable camera remains at human eye level. Third-person gameplay is not used.
 
 ## Run locally
 
@@ -11,42 +11,59 @@ The project uses native JavaScript modules. Start a static server from the repos
 
 Then open `http://localhost:8000`. Opening `index.html` directly as a file may be blocked by browser module security rules.
 
-## Controls
+For development and automated QA dependencies:
 
-- **W A S D** or arrow keys: walk
+```bash
+npm install
+npm run build
+npm run test:smoke
+npm run test:visual
+```
+
+## First-person controls
+
+- **W A S D**: move
 - **Mouse**: look around from eye level
 - **Shift**: run
 - **Space**: jump
-- **Esc**: release the mouse so the HUD buttons can be clicked
+- **Ctrl**: crouch
+- **E**: interact with a nearby pedestrian or vehicle
+- **F**: enter or exit a nearby car
+- **Esc**: release the mouse so the HUD can be used
 - **Click the 3D view**: capture the mouse again
 
-The lower-right HUD buttons control graphics quality, weather, day/night and ambient sound. Press **Esc**, click the desired button, then click the game view to continue.
+The lower-right key panel highlights pressed keys. When driving, it switches to vehicle controls: **W/S** accelerate/reverse, **A/D** steer, **Space** brake and **F** exit.
 
 ## Current systems
 
-- First-person camera at human eye height with visible forearms and hands
-- Smooth walking/running acceleration, jump gravity and building collision
-- High-detail rigged pedestrian asset with walk animation, plus local fallback people while it loads
+- First-person camera at human eye height, with visible forearms, hands, torso and legs when looking down
+- Smooth walking/running acceleration, jump gravity, crouch height and building collision
+- Rigged pedestrian crowd with walk/run clips
+- The CC0 rigged GLB model is stored locally under `assets/people/`, so the crowd does not depend on a third-party download endpoint
 - Connected multi-road city layout with sidewalks, lane markings and crossings
 - Procedural building facades with glass, shop signs, roof details and distance-based building LOD
 - Physically based materials, procedural surface maps, environment reflections and atmospheric sky
 - Instanced street furniture, lamps and vegetation
 - Park, fountain, benches, bus shelters, parking markings and street bins
-- Moving road traffic, pedestrians and traffic signals
+- Moving road traffic, detailed low-poly vehicles, animated wheels, headlights, pedestrians and traffic signals
+- Enterable first-person vehicles with acceleration, steering, braking and a cockpit steering-wheel view model
 - Rain toggle, wet surfaces, day/night lighting and ambient sound
-- Four graphics presets, including an RTX 5090 preset with higher render scale, 4K shadow maps, SSAO and subtle bloom
+- Four graphics presets, including an RTX 5090 profile with higher render scale, 4K shadow maps, SSAO and subtle bloom
 
-## Performance notes
+## Rendering and performance
 
-The high-end preset is aimed at powerful desktop GPUs. Actual frame rate depends on monitor resolution, browser, drivers, scene visibility and GPU. The RTX 5090 preset is a graphics profile, not a guarantee of any specific frame rate. The game uses WebGL and does not implement hardware ray tracing.
+The current renderer uses Three.js WebGL2 for broad browser compatibility. The high-end preset increases render resolution, shadow resolution and post-processing cost. Actual frame rate depends on monitor resolution, browser, drivers, scene visibility and GPU. The RTX 5090 preset is a graphics profile, not a guarantee of any specific frame rate. WebGL rendering does not provide hardware ray tracing.
 
 ## Third-party asset
 
-The realistic rigged pedestrian model is sourced from Grab3D's CC0 model library. The source asset is the *Man in T-Shirt and Jeans* rigged GLB, with PBR textures and walk/run clips:
-https://grab3d.com/models/characters/man-in-t-shirt/
+The pedestrian GLB is bundled in `assets/people/quaternius-human.glb` and is distributed under the CC0 license. The accompanying license text is in `assets/people/CC0-1.0.txt`.
 
-The model is loaded from its published download endpoint at runtime, so the first load requires an internet connection and availability of that host.
+## Automated visual QA
 
-## Validation
+The dedicated workflow is `.github/workflows/tia-city-visual-qa.yml`. It runs on pushes to `main`, pull requests to `main`, and manual dispatch.
 
-GitHub Actions runs JavaScript syntax checks and Playwright browser tests for scene startup, first-person camera height, walking, running, mouse look, jumping, landing and wall collision. The real pedestrian asset is also checked in the browser test.
+Playwright runs the browser, exercises first-person movement and vehicle controls, and saves scenario screenshots under `artifacts/screenshots/`. The suite covers the homepage, first-person view, city overview, movement, running, jumping, mouse look, buildings, pedestrians, traffic, vehicle interior/driving, night, rain and the right-side controls.
+
+The inspection stage checks image dimensions, near-black coverage, color variation, luminance variance, DOM layout, WebGL context health and console errors. Pixel regression comparison is enabled when reviewed PNG files exist in `tests/visual/baseline/`. On an initial setup, the HTML report explicitly marks the baseline as not established instead of pretending that a comparison took place.
+
+Every workflow uploads the screenshot folder and HTML/JSON report as the `tia-city-visual-qa` artifact, including failure screenshots when a scenario fails.
