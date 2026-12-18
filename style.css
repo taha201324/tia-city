@@ -99,3 +99,85 @@ button:focus-visible{outline:2px solid #c0b1ff;outline-offset:3px}
   .controls button{width:38px;height:38px}
   .controls #qualityButton{width:auto;height:38px;font-size:10px;padding:0 8px}
 }
+
+.key-panel{
+  position:absolute;
+  right:24px;
+  bottom:82px;
+  width:238px;
+  padding:12px 13px 10px;
+  border:1px solid #ffffff2b;
+  border-radius:14px;
+  background:linear-gradient(155deg,#101d2bdc,#101720c9);
+  box-shadow:0 12px 38px #0005;
+  backdrop-filter:blur(14px);
+  direction:rtl;
+  color:#e7edf4;
+  pointer-events:none;
+  user-select:none;
+}
+.key-panel-title{
+  font-size:11px;
+  font-weight:800;
+  color:#c8baff;
+  padding-bottom:7px;
+  margin-bottom:5px;
+  border-bottom:1px solid #ffffff18;
+}
+.key-row{
+  min-height:27px;
+  display:flex;
+  align-items:center;
+  gap:5px;
+  font-size:10px;
+  color:#c0ccd8;
+}
+.key-row span{margin-right:auto;white-space:nowrap}
+.key-row kbd{
+  min-width:27px;
+  height:22px;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  padding:0 6px;
+  border-radius:6px;
+  border:1px solid #ffffff32;
+  border-bottom-width:2px;
+  background:linear-gradient(180deg,#364655,#202c37);
+  color:#f6f7fa;
+  font-family:inherit;
+  font-size:9px;
+  font-weight:900;
+  letter-spacing:.2px;
+  text-shadow:0 1px 2px #0008;
+  transition:background .12s,border-color .12s,transform .12s,box-shadow .12s;
+}
+.key-row kbd[data-code="Space"],.key-row kbd[data-code="ShiftLeft"],.key-row kbd[data-code="ControlLeft"],.key-row kbd[data-code="Escape"],.key-row kbd[data-code="Mouse"]{
+  min-width:52px;
+  font-size:8px;
+}
+.key-row kbd.active{
+  color:#fff;
+  border-color:#c1b2ff;
+  background:linear-gradient(180deg,#9a80ff,#654bc5);
+  box-shadow:0 0 12px #8b6cff55,inset 0 1px #ffffff45;
+  transform:translateY(1px);
+}
+.key-panel[data-mode="vehicle"] .key-panel-title{color:#ffd69a}
+.key-panel[data-mode="vehicle"] .key-row kbd.active{
+  border-color:#ffd69a;
+  background:linear-gradient(180deg,#d49a4b,#96642d);
+  box-shadow:0 0 12px #d49a4b55;
+}
+#keyPanel[aria-hidden="true"]{display:none}
+@media(max-width:850px){
+  .key-panel{right:14px;bottom:72px;width:220px;padding:9px 10px}
+  .key-row{min-height:25px;font-size:9px}
+}
+@media(max-width:520px){
+  .key-panel{right:10px;bottom:68px;width:188px;padding:8px 9px;border-radius:11px}
+  .key-panel-title{font-size:10px;padding-bottom:5px}
+  .key-row{min-height:23px;font-size:8px;gap:4px}
+  .key-row kbd{min-width:24px;height:20px;font-size:8px}
+  .key-row kbd[data-code="Space"],.key-row kbd[data-code="ShiftLeft"],.key-row kbd[data-code="ControlLeft"],.key-row kbd[data-code="Escape"],.key-row kbd[data-code="Mouse"]{min-width:46px;font-size:7px}
+}
