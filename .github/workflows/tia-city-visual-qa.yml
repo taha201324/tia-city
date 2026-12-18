@@ -66,11 +66,11 @@ jobs:
           cat /tmp/tia-city-http.log
           exit 1
 
-      - name: Run existing gameplay smoke test
+      - name: Run gameplay smoke test
         id: smoke
         run: npm run test:smoke
 
-      - name: Run 21-scenario visual QA
+      - name: Run 34-scenario visual QA
         id: visual
         if: ${{ !cancelled() }}
         env:

@@ -1,136 +1,396 @@
 import { chromium } from 'playwright';
 
+const BASE_URL = process.env.BASE_URL || 'http://127.0.0.1:8000';
 const browser = await chromium.launch({
   headless: true,
-  args: ['--no-sandbox', '--use-gl=swiftshader', '--enable-webgl']
+  args: ['--no-sandbox', '--use-gl=swiftshader', '--enable-webgl', '--enable-unsafe-swiftshader', '--disable-dev-shm-usage']
 });
+const results = [];
+let failed = false;
+
+function check(name, condition, detail = '') {
+  results.push({ name, passed: Boolean(condition), detail });
+  console.log(`[${condition ? 'PASS' : 'FAIL'}] ${name}${detail ? ' — ' + detail : ''}`);
+  if (!condition) failed = true;
+}
+
+async function closeBrowser() {
+  await Promise.race([browser.close().catch(() => {}), new Promise(resolve => setTimeout(resolve, 4000))]);
+}
 
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  page.setDefaultTimeout(60000);
   const errors = [];
-  page.on('pageerror', error => errors.push(error.message));
-  console.log('[SMOKE] Navigating to local game...');
-  await page.goto('http://127.0.0.1:8000', { waitUntil: 'domcontentloaded', timeout: 60000 });
-  console.log('[SMOKE] DOM content loaded.');
-  await page.waitForSelector('canvas', { state: 'attached', timeout: 30000 });
-  await page.waitForFunction(() => { const canvas = document.querySelector('canvas'); const rect = canvas?.getBoundingClientRect(); return Boolean(canvas && canvas.width >= 640 && canvas.height >= 400 && rect && rect.width > 0 && rect.height > 0); }, { timeout: 30000 });
-  console.log('[SMOKE] WebGL canvas attached.');
-  await page.waitForFunction(() => document.querySelector('#loading')?.classList.contains('hidden'), { timeout: 30000 });
-  console.log('[SMOKE] City construction completed.');
-  await page.waitForFunction(() => Boolean(window.TIA_CITY_TEST), { timeout: 30000 });
-  console.log('[SMOKE] Game test interface ready.');
-  const assetResponse = await page.request.get('http://127.0.0.1:8000/assets/people/quaternius-human.glb', { timeout: 15000 });
-  console.log('[SMOKE] Local GLB HTTP status:', assetResponse.status(), 'bytes:', (await assetResponse.body()).length);
+  const failedRequests = [];
+  page.on('pageerror', error => errors.push('Page error: ' + error.message));
+  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+  page.on('requestfailed', request => {
+    const url = request.url();
+    if (url.includes('/assets/') || url.includes('three.module.js') || url.includes('examples/jsm/') || url.startsWith(BASE_URL)) {
+      failedRequests.push(url + ' (' + (request.failure()?.errorText || 'unknown') + ')');
+    }
+  });
+
+  await page.goto(BASE_URL, { waitUntil: 'domcontentloaded', timeout: 90000 });
+  await page.waitForFunction(() => Boolean(window.TIA_CITY_TEST), null, { timeout: 120000, polling: 1000 });
+  check('Game module and WebGL scene start', true);
+  await page.waitForFunction(() => window.TIA_CITY_TEST.realPeopleLoaded || window.TIA_CITY_TEST.realPeopleError, null, { timeout: 60000, polling: 1000 });
 
   const initial = await page.evaluate(() => {
     const game = window.TIA_CITY_TEST;
     const player = game.player;
+    const canvas = document.querySelector('canvas');
     return {
       title: document.title,
-      canvas: {
-        width: document.querySelector('canvas').width,
-        height: document.querySelector('canvas').height
-      },
+      canvas: { width: canvas.width, height: canvas.height, rect: canvas.getBoundingClientRect().width },
       cameraHeight: player.camera.position.y,
       cameraDistance: player.camera.position.distanceTo(player.position),
-      handModels: player.object3D.children.length,
+      cameraChildren: player.camera.children.length,
       qualityButton: document.querySelector('#qualityButton')?.textContent,
-      startVisible: !document.querySelector('#startScreen')?.classList.contains('hidden')
+      startVisible: !document.querySelector('#startScreen')?.classList.contains('hidden'),
+      hudHidden: document.querySelector('#hud')?.classList.contains('hidden'),
+      loadingHidden: document.querySelector('#loading')?.classList.contains('hidden'),
+      startCardOverlap: (() => {
+        const card = document.querySelector('.start-card').getBoundingClientRect();
+        const hud = document.querySelector('#hud');
+        return hud.classList.contains('hidden') ? 0 : 1;
+      })()
     };
   });
+  check('Page title is TIA CITY', initial.title.includes('TIA CITY'));
+  check('3D canvas has a valid size', initial.canvas.width >= 640 && initial.canvas.height >= 400, initial.canvas.width + 'x' + initial.canvas.height);
+  check('Loading screen is hidden after start-up', initial.loadingHidden);
+  check('First-person camera is at human eye height', initial.cameraHeight > 1.5 && initial.cameraHeight < 2.0, initial.cameraHeight.toFixed(2) + 'm');
+  check('First-person camera is attached to the player', initial.cameraDistance < 2.2);
+  check('No hands or body model are shown in front of the camera', initial.cameraChildren === 0);
+  check('Start screen is visible and HUD is hidden on the menu', initial.startVisible && initial.hudHidden && initial.startCardOverlap === 0);
+  check('Graphics quality control is present', Boolean(initial.qualityButton));
 
-  if (!initial.title.includes('TIA CITY')) throw new Error('Unexpected page title');
-  if (initial.canvas.width < 640 || initial.canvas.height < 400) throw new Error('3D canvas has an invalid size');
-  if (initial.cameraHeight < 1.5 || initial.cameraHeight > 2.0) throw new Error('Camera is not positioned at human eye height');
-  if (initial.cameraDistance > 2.2) throw new Error('Camera is not in first-person mode');
-  if (initial.handModels < 2) throw new Error('First-person hands were not attached to the camera');
-  if (!initial.qualityButton) throw new Error('Graphics quality control is missing');
-  if (!initial.startVisible) throw new Error('Initial start screen is missing');
+  const pedestrianStatus = await page.evaluate(() => {
+    const game = window.TIA_CITY_TEST;
+    const people = game.life.people;
+    const models = people.filter(person => person.model);
+    const heights = models.map(person => person.modelHeight).filter(Number.isFinite);
+    let colored = 0;
+    for (const person of models) {
+      let hasColor = false;
+      person.model.traverse(object => { if (object.isMesh && object.geometry.attributes.color) hasColor = true; });
+      if (hasColor) colored++;
+    }
+    const activeWalkers = people.filter(person => person.kind === 'walk' && person.holder && person.index < game.life.activePedestrians);
+    const before = activeWalkers.map(person => ({ x: person.x, z: person.z }));
+    for (let i = 0; i < 120; i++) game.life.update(1 / 60, i / 60, game.player.position);
+    const after = activeWalkers.map(person => ({ x: person.x, z: person.z }));
+    let moved = 0;
+    for (let i = 0; i < before.length; i++) {
+      if (Math.hypot(after[i].x - before[i].x, after[i].z - before[i].z) > 0.4) moved++;
+    }
+    const visiblePeople = people.filter(person => person.holder && person.holder.visible).length;
+    const onSidewalk = activeWalkers.every(person => {
+      const along = person.axis === 'z' ? person.z : person.x;
+      const coord = person.axis === 'z' ? person.x : person.z;
+      let offset = Infinity;
+      for (const line of [0, 70]) offset = Math.min(offset, Math.abs(Math.abs(coord - line) - 8.55));
+      return offset < 0.5 && Math.abs(along) > 7 && Math.abs(along) < 63;
+    });
+    return {
+      loaded: game.realPeopleLoaded,
+      error: game.realPeopleError,
+      modeled: models.length,
+      minHeight: heights.length ? Math.min(...heights) : 0,
+      maxHeight: heights.length ? Math.max(...heights) : 0,
+      colored,
+      moved,
+      walkers: before.length,
+      activeLimit: game.life.activePedestrians,
+      visiblePeople,
+      onSidewalk
+    };
+  });
+  check('All 22 pedestrians use the bundled rigged human GLB', pedestrianStatus.loaded && pedestrianStatus.modeled === 22, JSON.stringify({ modeled: pedestrianStatus.modeled, error: pedestrianStatus.error }));
+  check('Pedestrian models are human scale', pedestrianStatus.minHeight >= 1.45 && pedestrianStatus.maxHeight <= 2.0, pedestrianStatus.minHeight.toFixed(2) + '–' + pedestrianStatus.maxHeight.toFixed(2) + 'm');
+  check('Pedestrians have painted skin/clothing vertex colors', pedestrianStatus.colored === 22, pedestrianStatus.colored + '/22');
+  check('Walking pedestrians move along sidewalks', pedestrianStatus.moved >= Math.max(1, Math.floor(pedestrianStatus.walkers * 0.8)) && pedestrianStatus.onSidewalk, pedestrianStatus.moved + '/' + pedestrianStatus.walkers + ' active walkers moved; ' + pedestrianStatus.visiblePeople + ' people visible');
 
-  await page.evaluate(() => document.querySelector('#startScreen')?.classList.add('hidden'));
-  console.log('[SMOKE] Start overlay dismissed for HUD testing.');
+  const traffic = await page.evaluate(() => {
+    const game = window.TIA_CITY_TEST;
+    const car = game.life.vehicles.find(vehicle => !vehicle.isBus && !vehicle.parked && vehicle.active);
+    const before = car.group.position.clone();
+    for (let i = 0; i < 90; i++) game.life.update(1 / 60, 10 + i / 60, game.player.position);
+    const moved = Math.hypot(car.group.position.x - before.x, car.group.position.z - before.z);
+    const states = new Set();
+    for (let t = 0; t < 18; t += 1.5) {
+      game.life.elapsed = t;
+      states.add(game.life.signalState('z') + '/' + game.life.signalState('x'));
+    }
+    return { moved, states: [...states], vehicles: game.life.vehicles.length };
+  });
+  check('Traffic vehicles drive on the roads', traffic.moved > 2, traffic.moved.toFixed(2) + 'm');
+  check('Traffic signals alternate between road directions', traffic.states.length >= 3, traffic.states.join(', '));
 
-  await page.waitForFunction(() => window.TIA_CITY_TEST?.realPeopleLoaded || window.TIA_CITY_TEST?.realPeopleError, { timeout: 30000 });
-  console.log('[SMOKE] Pedestrian model loading finished.');
-  const pedestrianStatus = await page.evaluate(() => ({
-    loaded: window.TIA_CITY_TEST.realPeopleLoaded,
-    error: window.TIA_CITY_TEST.realPeopleError,
-    modeled: window.TIA_CITY_TEST.life.people.filter(person => person.model).length
-  }));
-  if (!pedestrianStatus.loaded || pedestrianStatus.modeled < 8) {
-    throw new Error('Real rigged pedestrians were not loaded: ' + (pedestrianStatus.error || 'unknown error'));
-  }
-
-  console.log('[SMOKE] Initial first-person assertions passed.');
   const movement = await page.evaluate(() => {
     const game = window.TIA_CITY_TEST;
     const player = game.player;
-
+    player.position.set(0, 0, 0);
     const startZ = player.position.z;
+    player.yaw = 0;
     player.velocity.set(0, 0, 0);
-    game.locked = true;
+    game.keys.clear();
     game.keys.add('KeyW');
     for (let i = 0; i < 45; i++) player.update(1 / 60, game.keys, true);
     game.keys.clear();
-    const walked = player.position.z - startZ;
-
+    const walked = Math.abs(player.position.z - startZ);
     const runStart = player.position.z;
     player.velocity.set(0, 0, 0);
     game.keys.add('KeyW');
     game.keys.add('ShiftLeft');
     for (let i = 0; i < 45; i++) player.update(1 / 60, game.keys, true);
     game.keys.clear();
-    const ran = player.position.z - runStart;
-
+    const ran = Math.abs(player.position.z - runStart);
     const oldYaw = player.yaw;
     player.look(120, -20);
-    player.update(1 / 60, game.keys, true);
     const cameraRotated = Math.abs(player.yaw - oldYaw) > 0.1;
-
+    const oldSensitivity = player.sensitivity;
+    player.sensitivity = 2;
+    const beforeSensitive = player.yaw;
+    player.look(100, 0);
+    const sensitiveDelta = Math.abs(player.yaw - beforeSensitive);
+    player.look(-100, 0);
+    player.sensitivity = oldSensitivity;
     game.keys.add('Space');
     player.update(1 / 60, game.keys, true);
     const jumpStarted = !player.onGround && player.verticalVelocity > 0 && player.jumpHeight > 0;
     game.keys.clear();
     for (let i = 0; i < 150; i++) player.update(1 / 60, game.keys, true);
     const landed = player.onGround && player.jumpHeight === 0;
-
     const wall = player.colliders[0];
-    const wallStart = wall.minX - 0.7;
-    player.position.set(wallStart, 0, (wall.minZ + wall.maxZ) / 2);
+    player.position.set(wall.minX - 0.7, 0, (wall.minZ + wall.maxZ) / 2);
     player.velocity.set(0, 0, 0);
     player.yaw = 0;
     game.keys.add('KeyD');
     for (let i = 0; i < 150; i++) player.update(1 / 60, game.keys, true);
     game.keys.clear();
     const wallStopped = player.position.x <= wall.minX - player.radius + 0.06;
-    game.locked = false;
-
-    return { walked, ran, cameraRotated, jumpStarted, landed, wallStopped };
+    return { walked, ran, cameraRotated, sensitiveDelta, jumpStarted, landed, wallStopped, sensitivityApplied: sensitiveDelta > 0.15 };
   });
+  check('WASD moves the player', movement.walked > 0.8, movement.walked.toFixed(2) + 'm');
+  check('Shift increases movement speed', movement.ran > movement.walked, movement.ran.toFixed(2) + 'm');
+  check('Mouse input rotates the camera', movement.cameraRotated);
+  check('Mouse sensitivity setting affects look speed', movement.sensitivityApplied, movement.sensitiveDelta.toFixed(3));
+  check('Space jump starts and lands', movement.jumpStarted && movement.landed);
+  check('Building collision stops the player', movement.wallStopped);
 
-  if (movement.walked < 0.8) throw new Error('WASD movement did not move the first-person player');
-  if (movement.ran <= movement.walked) throw new Error('Shift did not increase movement speed');
-  if (!movement.cameraRotated) throw new Error('Mouse input did not rotate the first-person camera');
-  if (!movement.jumpStarted) throw new Error('Space did not start a jump');
-  if (!movement.landed) throw new Error('Player did not return to the ground');
-  if (!movement.wallStopped) throw new Error('Building collision did not stop the player');
+  await page.locator('#startButton').click({ force: true });
+  await page.waitForFunction(() => window.TIA_CITY_TEST.state.locked || window.TIA_CITY_TEST.state.paused, null, { timeout: 10000, polling: 200 });
+  const started = await page.evaluate(() => {
+    const game = window.TIA_CITY_TEST;
+    return {
+      locked: game.state.locked,
+      fallback: game.state.fallbackMode,
+      hudVisible: !document.querySelector('#hud').classList.contains('hidden'),
+      startHidden: document.querySelector('#startScreen').classList.contains('hidden'),
+      hint: document.querySelector('#bottomHint').textContent
+    };
+  });
+  check('Start button enters the city and shows the HUD', started.hudVisible && started.startHidden && started.locked, started.fallback ? 'drag-look fallback active' : 'pointer lock active');
+  check('Bottom hint reflects the active control mode', started.hint.length > 0);
 
-  console.log('[SMOKE] Movement, jump, mouse-look and collision assertions passed.');
-  await page.locator('#qualityButton').click();
-  console.log('[SMOKE] Graphics quality control clicked.');
-  const quality = await page.evaluate(() => ({
-    index: window.TIA_CITY_TEST.qualityIndex,
-    text: document.querySelector('#qualityButton').textContent
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => window.TIA_CITY_TEST.state.paused, null, { timeout: 15000, polling: 150 });
+  const pausedState = await page.evaluate(() => ({
+    paused: window.TIA_CITY_TEST.state.paused,
+    pauseVisible: !document.querySelector('#pauseScreen').classList.contains('hidden'),
+    position: window.TIA_CITY_TEST.player.position.clone().toArray()
   }));
-  if (quality.index !== 2 || !quality.text.includes('فوق')) throw new Error('High graphics preset did not activate');
+  check('ESC opens the pause menu', pausedState.paused && pausedState.pauseVisible);
 
-  await page.locator('#weatherButton').click();
-  await page.locator('#timeButton').click();
-  await page.locator('#soundButton').click();
+  // Game time must stand still while paused.
+  const frozen = await page.evaluate(async () => {
+    const game = window.TIA_CITY_TEST;
+    const before = game.player.position.clone();
+    const car = game.life.vehicles.find(vehicle => !vehicle.parked && !vehicle.driven && vehicle.active);
+    const carBefore = car.group.position.clone();
+    await new Promise(resolve => setTimeout(resolve, 900));
+    return {
+      playerDelta: before.distanceTo(game.player.position),
+      carDelta: carBefore.distanceTo(car.group.position)
+    };
+  });
+  check('Pause menu freezes player and traffic', frozen.playerDelta < 0.001 && frozen.carDelta < 0.001, JSON.stringify(frozen));
 
-  await page.waitForTimeout(500);
-  if (errors.length) throw new Error(errors.join('\n'));
-  console.log('First-person cinematic browser test passed:', initial, pedestrianStatus, movement, quality);
+  await page.locator('#pauseSettingsButton').click({ force: true });
+  await page.waitForFunction(() => window.TIA_CITY_TEST.state.settingsOpen, null, { timeout: 5000, polling: 100 });
+  check('Pause menu opens the settings screen', await page.locator('#settingsScreen').isVisible());
+
+  const settingsResult = await page.evaluate(async () => {
+    const game = window.TIA_CITY_TEST;
+    const result = {};
+    window.__TIA_CAPTURE_MODE = true;
+    document.querySelector('.quality-options button[data-quality="1"]').click();
+    result.mediumIndex = game.qualityIndex;
+    result.mediumShadows = game.renderer.shadowMap.enabled;
+    result.mediumLabel = document.querySelector('#qualityButton').textContent;
+    document.querySelector('.quality-options button[data-quality="2"]').click();
+    result.highIndex = game.qualityIndex;
+    result.highMode = game.renderMode;
+    document.querySelector('.quality-options button[data-quality="3"]').click();
+    result.ultraIndex = game.qualityIndex;
+    document.querySelector('.quality-options button[data-quality="0"]').click();
+    result.economyIndex = game.qualityIndex;
+    result.economyShadows = game.renderer.shadowMap.enabled;
+
+    const sensitivity = document.querySelector('#sensitivity');
+    sensitivity.value = '1.5';
+    sensitivity.dispatchEvent(new Event('input', { bubbles: true }));
+    result.sensitivity = game.player.sensitivity;
+
+    const soundToggle = document.querySelector('#soundToggle');
+    soundToggle.click();
+    result.soundOff = !game.audio.soundOn;
+    soundToggle.click();
+    result.soundOn = game.audio.soundOn;
+
+    document.querySelector('#settingsTabs button[data-tab="environment"]').click();
+    document.querySelector('#timePresets button[data-time="22.5"]').click();
+    result.night = game.state.night;
+    result.clock = document.querySelector('#clock').textContent;
+    document.querySelector('#weatherOptions button[data-weather="rain"]').click();
+    result.rainy = game.state.rainy;
+    const rain = game.scene.getObjectByName('rain');
+    result.rainVisible = Boolean(rain && rain.visible && rain.geometry.attributes.position.count > 500);
+    result.wetRoad = game.city.materials.road.roughness < 0.4;
+    document.querySelector('#timePresets button[data-time="12.5"]').click();
+    document.querySelector('#weatherOptions button[data-weather="clear"]').click();
+    result.day = !game.state.night;
+    window.__TIA_CAPTURE_MODE = false;
+    return result;
+  });
+  check('Settings quality buttons switch presets', settingsResult.mediumIndex === 1 && settingsResult.mediumShadows && settingsResult.highIndex === 2 && settingsResult.highMode === 'postprocessed' && settingsResult.ultraIndex === 3 && settingsResult.economyIndex === 0 && !settingsResult.economyShadows, JSON.stringify({ medium: settingsResult.mediumLabel, highMode: settingsResult.highMode }));
+  check('Mouse sensitivity setting applies live', Math.abs(settingsResult.sensitivity - 1.5) < 0.001);
+  check('Sound toggle switches ambient audio off and on', settingsResult.soundOff && settingsResult.soundOn);
+  check('Time presets change day and night', settingsResult.night && settingsResult.day && settingsResult.clock === '22:30', settingsResult.clock);
+  check('Weather setting activates rain and wet road', settingsResult.rainy && settingsResult.rainVisible && settingsResult.wetRoad);
+
+  await page.waitForTimeout(600);
+  await page.locator('#closeSettingsButton').click({ force: true });
+  await page.waitForFunction(() => !window.TIA_CITY_TEST.state.settingsOpen, null, { timeout: 15000, polling: 150 });
+  check('Closing settings returns to the pause menu', await page.locator('#pauseScreen').isVisible());
+
+  await page.locator('#resumeButton').click({ force: true });
+  await page.waitForFunction(() => !window.TIA_CITY_TEST.state.paused, null, { timeout: 20000, polling: 150 });
+  check('Resume returns to active gameplay', await page.evaluate(() => window.TIA_CITY_TEST.state.locked && !window.TIA_CITY_TEST.state.paused && document.querySelector('#pauseScreen').classList.contains('hidden')));
+
+  const vehicleResult = await page.evaluate(() => {
+    const game = window.TIA_CITY_TEST;
+    const vehicle = game.life.vehicles.find(item => item.parked && !item.isBus);
+    game.player.position.set(vehicle.group.position.x, 0, vehicle.group.position.z - 4);
+    game.player.update(1 / 60, new Set(), true);
+  });
+  void vehicleResult;
+  await page.keyboard.press('f');
+  await page.waitForFunction(() => window.TIA_CITY_TEST.player.isDriving, null, { timeout: 20000, polling: 150 });
+  const driving = await page.evaluate(() => {
+    const game = window.TIA_CITY_TEST;
+    const vehicle = game.player.inVehicle;
+    const panelMode = document.querySelector('#keyPanel')?.dataset.mode;
+    game.life.trafficVehicles.forEach(item => { item.active = false; item.group.visible = false; });
+    vehicle.group.position.set(0, 0, -40);
+    vehicle.group.rotation.y = 0;
+    vehicle.heading = 0;
+    vehicle.driveSpeed = 0;
+    const start = vehicle.group.position.clone();
+    game.keys.add('KeyW');
+    for (let i = 0; i < 90; i++) {
+      game.life.driveVehicle(vehicle, 1 / 60, game.keys, game.player);
+      game.player.update(1 / 60, game.keys, true);
+    }
+    game.keys.clear();
+    const moved = vehicle.group.position.distanceTo(start);
+    const forwardSpeed = vehicle.driveSpeed;
+    game.keys.add('KeyW');
+    game.keys.add('KeyD');
+    for (let i = 0; i < 40; i++) {
+      game.life.driveVehicle(vehicle, 1 / 60, game.keys, game.player);
+      game.player.update(1 / 60, game.keys, true);
+    }
+    game.keys.clear();
+    const steeredHeading = vehicle.heading;
+    game.keys.add('Space');
+    for (let i = 0; i < 90; i++) {
+      game.life.driveVehicle(vehicle, 1 / 60, game.keys, game.player);
+      game.player.update(1 / 60, game.keys, true);
+    }
+    game.keys.clear();
+    game.life.setDensity(0.5, 0.55);
+    return {
+      driving: game.player.isDriving,
+      panelMode,
+      cameraHeight: game.player.camera.position.y,
+      cameraDistance: Math.hypot(game.player.camera.position.x - vehicle.group.position.x, game.player.camera.position.z - vehicle.group.position.z),
+      moved,
+      forwardSpeed,
+      steeredHeading,
+      brakedSpeed: vehicle.driveSpeed,
+      engineAudio: game.engineAudioActive
+    };
+  });
+  check('F enters a parked vehicle and switches the control panel', driving.driving && driving.panelMode === 'vehicle');
+  check('Driving camera stays first-person inside the vehicle', driving.cameraHeight > 1.0 && driving.cameraHeight < 2.2 && driving.cameraDistance < 1.0, driving.cameraHeight.toFixed(2) + 'm');
+  check('W accelerates and moves the vehicle', driving.moved > 1.5 && driving.forwardSpeed > 3, driving.moved.toFixed(2) + 'm, ' + driving.forwardSpeed.toFixed(1) + ' m/s');
+  check('D steers the vehicle', Math.abs(driving.steeredHeading) > 0.08, driving.steeredHeading.toFixed(3) + ' rad');
+  check('Space brakes the vehicle', Math.abs(driving.brakedSpeed) < Math.abs(driving.forwardSpeed) * 0.4, driving.brakedSpeed.toFixed(2) + ' m/s');
+  check('Engine audio starts while driving', driving.engineAudio);
+
+  await page.keyboard.press('f');
+  await page.waitForFunction(() => !window.TIA_CITY_TEST.player.isDriving, null, { timeout: 20000, polling: 150 });
+  const exitState = await page.evaluate(() => {
+    const game = window.TIA_CITY_TEST;
+    const vehicle = game.life.vehicles.find(item => item.parked && !item.isBus && Math.hypot(item.group.position.x - game.player.position.x, item.group.position.z - game.player.position.z) < 6);
+    return {
+      driving: game.player.isDriving,
+      panelMode: document.querySelector('#keyPanel')?.dataset.mode,
+      engineAudio: game.engineAudioActive,
+      position: game.player.position.toArray(),
+      reenterable: Boolean(game.life.getNearestVehicle(game.player.position, 5.5)?.vehicle)
+    };
+  });
+  check('F exits the vehicle and restores on-foot controls', !exitState.driving && exitState.panelMode === 'on-foot' && !exitState.engineAudio);
+  check('Exited vehicle stays enterable again', exitState.reenterable);
+
+  const perf = await page.evaluate(async () => {
+    const game = window.TIA_CITY_TEST;
+    await new Promise(resolve => setTimeout(resolve, 400));
+    let meshes = 0;
+    let skinned = 0;
+    let shadowCasters = 0;
+    game.scene.traverse(object => {
+      if (object.isMesh) meshes++;
+      if (object.isSkinnedMesh) skinned++;
+      if (object.castShadow) shadowCasters++;
+    });
+    return {
+      drawCalls: game.renderer.info.render.calls,
+      meshes,
+      skinned,
+      shadowCasters,
+      geometries: game.renderer.info.memory.geometries,
+      textures: game.renderer.info.memory.textures,
+      webgl2: game.renderer.capabilities.isWebGL2
+    };
+  });
+  check('Renderer uses WebGL2', perf.webgl2);
+  check('Economy preset keeps draw calls low', perf.drawCalls < 250, perf.drawCalls + ' draw calls, ' + perf.meshes + ' meshes');
+
+  check('No console or page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
+  check('No failed asset or module requests', failedRequests.length === 0, failedRequests.slice(0, 3).join(' | '));
+
+  console.log('\nSmoke summary:', JSON.stringify({ passed: results.filter(item => item.passed).length, failed: results.filter(item => !item.passed).length }));
+  if (failed) console.log('Failed checks:', results.filter(item => !item.passed).map(item => item.name + ' (' + item.detail + ')').join('; '));
+} catch (error) {
+  failed = true;
+  console.error('Smoke test crashed:', error?.message || error);
 } finally {
-  await browser.close();
+  await closeBrowser();
 }
+process.exit(failed ? 1 : 0);

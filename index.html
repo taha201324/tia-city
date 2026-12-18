@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#101923">
 <meta name="description" content="TIA CITY یک تجربه سه‌بعدی شهرگردی آزاد با دوربین اول‌شخص است.">
 <title>TIA CITY | شهرگردی سه‌بعدی</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%238b6cff'/%3E%3Ctext x='32' y='45' font-size='40' font-family='Arial' font-weight='900' text-anchor='middle' fill='white'%3ET%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="./style.css">
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
@@ -14,59 +15,141 @@
 <body>
 <div id="game">
 <div id="loading" class="loading"><div class="loader"></div><strong>TIA CITY</strong><span>در حال ساخت شهر...</span></div>
+
 <div id="hud" class="hud hidden">
-<div class="brand"><span class="brand-mark">T</span><div><strong>TIA CITY</strong><small>شهرگردی اول‌شخص</small></div></div>
-<div class="status"><span class="live-dot"></span><span id="clock">08:30</span><span class="weather-label" id="weatherLabel">آفتابی</span></div>
-<div class="help"><span>W A S D</span> حرکت <i></i><span>موس</span> نگاه <i></i><span>Shift</span> دویدن <i></i><span>Space</span> پرش <i></i><span>CTRL</span> خم شدن</div>
-<div class="key-panel" id="keyPanel" data-mode="on-foot" aria-label="راهنمای کنترل بازی">
-<div class="key-panel-title">کنترل شخصیت</div>
-<div class="key-row"><kbd data-code="KeyW">W</kbd><kbd data-code="KeyA">A</kbd><kbd data-code="KeyS">S</kbd><kbd data-code="KeyD">D</kbd><span>حرکت</span></div>
-<div class="key-row"><kbd data-code="ShiftLeft">SHIFT</kbd><span>دویدن</span></div>
-<div class="key-row"><kbd data-code="Space">SPACE</kbd><span>پرش</span></div>
-<div class="key-row"><kbd data-code="ControlLeft">CTRL</kbd><span>خم شدن</span></div>
-<div class="key-row"><kbd data-code="KeyE">E</kbd><span>تعامل</span></div>
-<div class="key-row"><kbd data-code="KeyF">F</kbd><span>ورود / خروج خودرو</span></div>
-<div class="key-row"><kbd data-code="Escape">ESC</kbd><span>آزادسازی موس</span></div>
-<div class="key-row mouse-row"><kbd data-code="Mouse">MOUSE</kbd><span>نگاه کردن</span></div>
+  <div class="brand"><span class="brand-mark">T</span><div><strong>TIA CITY</strong><small>شهرگردی اول‌شخص</small></div></div>
+  <div class="status"><span class="live-dot"></span><span id="clock">07:30</span><span class="weather-label" id="weatherLabel">آفتابی</span></div>
+  <div class="help"><span>W A S D</span> حرکت <i></i><span>موس</span> نگاه <i></i><span>Shift</span> دویدن <i></i><span>Space</span> پرش <i></i><span>CTRL</span> خم شدن</div>
+  <div class="key-panel" id="keyPanel" data-mode="on-foot" aria-label="راهنمای کنترل بازی"></div>
+  <div class="bottom-hint" id="bottomHint">برای شروع بازی کلیک کن</div>
+  <div class="controls">
+    <button id="qualityButton" title="تغییر کیفیت گرافیک">گرافیک: متعادل</button>
+    <button id="weatherButton" title="تغییر آب‌وهوا">☀</button>
+    <button id="timeButton" title="تغییر زمان">◷</button>
+    <button id="soundButton" title="صدای محیط">♫</button>
+    <button id="menuButton" title="منوی مکث">☰</button>
+  </div>
+  <div class="toast" id="toast"></div>
 </div>
-<div class="crosshair"><span></span><span></span></div>
-<div class="bottom-hint" id="bottomHint">برای شروع بازی کلیک کن</div>
-<div class="controls">
-<button id="qualityButton" title="تغییر کیفیت گرافیک">گرافیک: متعادل</button>
-<button id="weatherButton" title="تغییر آب‌وهوا">☀</button>
-<button id="timeButton" title="تغییر زمان">◷</button>
-<button id="soundButton" title="صدای محیط">♫</button>
-</div>
-<div class="toast" id="toast"></div>
-</div>
+
 <div id="startScreen" class="start-screen">
-<div class="start-card">
-<div class="start-logo">T</div>
-<p class="eyebrow">A WALK THROUGH THE CITY</p>
-<h1>TIA <span>CITY</span></h1>
-<p class="intro">در خیابان‌ها قدم بزن، بدو و شهر را از نزدیک کشف کن.</p>
-<div class="key-guide">
-<div><b>W</b><b>A</b><b>S</b><b>D</b><span>حرکت</span></div>
-<div><b>Mouse</b><span>نگاه با موس</span></div>
-<div><b>Shift</b><span>دویدن</span></div>
-<div><b>Space</b><span>پرش</span></div>
-<div><b>CTRL</b><span>خم شدن</span></div>
-<div><b>E</b><span>تعامل</span></div>
-<div><b>F</b><span>خودرو</span></div>
+  <div class="start-card">
+    <div class="start-logo">T</div>
+    <p class="eyebrow">A WALK THROUGH THE CITY</p>
+    <h1>TIA <span>CITY</span></h1>
+    <p class="intro">در خیابان‌های شهر قدم بزن، سوار خودرو شو و شهر را از نزدیک کشف کن.</p>
+    <div class="key-guide">
+      <div><b>W</b><b>A</b><b>S</b><b>D</b><span>حرکت</span></div>
+      <div><b>Mouse</b><span>نگاه با موس</span></div>
+      <div><b>Shift</b><span>دویدن</span></div>
+      <div><b>Space</b><span>پرش</span></div>
+      <div><b>CTRL</b><span>خم شدن</span></div>
+      <div><b>E</b><span>تعامل</span></div>
+      <div><b>F</b><span>خودرو</span></div>
+      <div><b>ESC</b><span>منوی مکث</span></div>
+    </div>
+    <button id="startButton">ورود به شهر <span>←</span></button>
+    <button id="startSettingsButton" class="secondary-button">تنظیمات بازی</button>
+    <small>برای تجربه بهتر، از رایانه و مرورگر به‌روز استفاده کن.</small>
+  </div>
 </div>
-<button id="startButton">ورود به شهر <span>←</span></button>
-<small>برای تجربه بهتر، از رایانه و مرورگر به‌روز استفاده کن.</small>
-</div>
-</div>
+
 <div id="pauseScreen" class="pause-screen hidden" role="dialog" aria-modal="true" aria-label="منوی مکث">
-<div class="pause-card">
-<div class="start-logo">T</div>
-<p class="eyebrow">TIA CITY | PAUSED</p>
-<h2>بازی متوقف شد</h2>
-<p class="pause-intro">شهر منتظر ادامهٔ گشت‌وگذار توست.</p>
-<button id="resumeButton">ادامه شهر <span>↖</span></button>
-<small>برای بازگشت به بازی، ESC را دوباره فشار بده.</small>
+  <div class="pause-card">
+    <div class="start-logo">T</div>
+    <p class="eyebrow">TIA CITY | PAUSED</p>
+    <h2>بازی متوقف شد</h2>
+    <p class="pause-intro">شهر منتظر ادامهٔ گشت‌وگذار توست.</p>
+    <button id="resumeButton">ادامه شهر <span>↖</span></button>
+    <button id="pauseSettingsButton" class="secondary-button">تنظیمات، صدا و محیط</button>
+    <small>برای بازگشت به بازی، ESC را دوباره فشار بده.</small>
+  </div>
 </div>
+
+<div id="settingsScreen" class="settings-screen hidden" role="dialog" aria-modal="true" aria-label="تنظیمات بازی">
+  <div class="settings-card">
+    <div class="settings-head">
+      <div>
+        <p class="eyebrow">TIA CITY | SETTINGS</p>
+        <h2>تنظیمات</h2>
+      </div>
+      <button id="closeSettingsButton" class="icon-button" title="بستن">✕</button>
+    </div>
+    <div class="settings-tabs" id="settingsTabs" role="tablist">
+      <button data-tab="graphics" class="active">گرافیک</button>
+      <button data-tab="audio">صدا</button>
+      <button data-tab="controls">کنترل</button>
+      <button data-tab="environment">محیط</button>
+      <button data-tab="guide">راهنما</button>
+    </div>
+
+    <section class="settings-panel" data-panel="graphics">
+      <div class="quality-options">
+        <button data-quality="0">اقتصادی<small>Low</small></button>
+        <button data-quality="1">متعادل<small>Medium</small></button>
+        <button data-quality="2">فوق‌العاده<small>High</small></button>
+        <button data-quality="3">حداکثر<small>Ultra</small></button>
+      </div>
+      <p class="settings-note" id="qualityDescription"></p>
+    </section>
+
+    <section class="settings-panel hidden" data-panel="audio">
+      <div class="setting-row">
+        <label>صدای محیط و خودرو</label>
+        <button id="soundToggle" class="toggle-button active">روشن</button>
+      </div>
+      <div class="setting-row">
+        <label for="masterVolume">بلندی صدا</label>
+        <div class="slider-field"><input id="masterVolume" type="range" min="0" max="100" step="1" value="80"><span id="volumeValue">80٪</span></div>
+      </div>
+      <p class="settings-note">صداهای شهر، باد، باران، قدم‌ها، موتور و ترمز به‌صورت زنده تولید می‌شوند.</p>
+    </section>
+
+    <section class="settings-panel hidden" data-panel="controls">
+      <div class="setting-row">
+        <label for="sensitivity">حساسیت موس</label>
+        <div class="slider-field"><input id="sensitivity" type="range" min="0.3" max="2.5" step="0.05" value="1"><span id="sensitivityValue">1.00×</span></div>
+      </div>
+      <p class="settings-note">حساسیت روی نگاه پیاده و نگاه داخل خودرو اثر می‌گذارد.</p>
+    </section>
+
+    <section class="settings-panel hidden" data-panel="environment">
+      <div class="setting-row">
+        <label for="timeSlider">ساعت روز</label>
+        <div class="slider-field"><input id="timeSlider" type="range" min="0" max="24" step="0.25" value="7.5"><span id="timeValue">07:30</span></div>
+      </div>
+      <div class="option-row" id="timePresets">
+        <button data-time="7.5">صبح</button>
+        <button data-time="12.5">ظهر</button>
+        <button data-time="18.5">غروب</button>
+        <button data-time="22.5">شب</button>
+      </div>
+      <div class="setting-row">
+        <label>گذر خودکار زمان</label>
+        <button id="autoTime" class="toggle-button">خاموش</button>
+      </div>
+      <div class="option-row" id="weatherOptions">
+        <button data-weather="clear">آفتابی</button>
+        <button data-weather="cloudy">ابری</button>
+        <button data-weather="rain">بارانی</button>
+        <button data-weather="fog">مه‌آلود</button>
+      </div>
+    </section>
+
+    <section class="settings-panel hidden" data-panel="guide">
+      <div class="guide-grid">
+        <div><b>W A S D</b><span>حرکت / رانندگی</span></div>
+        <div><b>Mouse</b><span>چرخش دوربین</span></div>
+        <div><b>Shift</b><span>دویدن</span></div>
+        <div><b>Space</b><span>پرش / ترمز خودرو</span></div>
+        <div><b>Ctrl</b><span>خم شدن</span></div>
+        <div><b>E</b><span>تعامل با عابر و خودرو</span></div>
+        <div><b>F</b><span>ورود و خروج خودرو</span></div>
+        <div><b>Esc</b><span>منوی مکث و بستن تنظیمات</span></div>
+      </div>
+      <p class="settings-note">اگر مرورگر قفل موس را نپذیرد، بازی با نگه‌داشتن و کشیدن موس ادامه پیدا می‌کند.</p>
+    </section>
+  </div>
 </div>
 </div>
 <script type="module" src="./src/main.js"></script>

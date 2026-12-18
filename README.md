@@ -1,6 +1,6 @@
 # TIA CITY
 
-TIA CITY is a browser-based first-person 3D city exploration project built with JavaScript and Three.js. The playable camera remains at human eye level. Third-person gameplay is not used.
+TIA CITY is a browser-based first-person 3D city exploration project built with JavaScript and Three.js. The playable camera stays at human eye level. Hands and a body model are not shown.
 
 ## Run locally
 
@@ -20,52 +20,61 @@ npm run test:smoke
 npm run test:visual
 ```
 
-## First-person controls
+## Controls
+
+On foot:
 
 - **W A S D**: move
 - **Mouse**: look around from eye level
 - **Shift**: run
 - **Space**: jump
 - **Ctrl**: crouch
-- **E**: interact with a nearby pedestrian or vehicle
+- **E**: greet a nearby pedestrian or flash a nearby car's lights
 - **F**: enter or exit a nearby car
-- **Esc**: open the pause menu
-- **Resume**: click "ادامه شهر" or press Esc again to return to first-person control
+- **Esc**: pause, or close settings when settings are open
 
-The lower-right key panel highlights pressed keys. The pause menu freezes movement and traffic until resumed. When driving, the panel switches to vehicle controls: **W/S** accelerate/reverse, **A/D** steer, **Space** brake and **F** exit.
+Driving:
 
-## Current systems
+- **W / S**: accelerate / reverse
+- **A / D**: steer
+- **Space**: brake
+- **Mouse**: look around inside the cabin
+- **F**: exit the car on foot
+- **Esc**: pause
 
-- First-person camera at human eye height, with foreground-rendered hands, torso and legs when looking down
-- Smooth walking/running acceleration, jump gravity, crouch height and building collision
-- Rigged pedestrian crowd with walk/run clips, normalized to human-scale height from the bundled GLB bounds
-- The CC0 rigged GLB model is stored locally under `assets/people/`, so the crowd does not depend on a third-party download endpoint
-- Connected multi-road city layout with sidewalks, lane markings and crossings
-- Procedural building facades with glass, shop signs, roof details and distance-based building LOD
-- Physically based materials, procedural surface maps, environment reflections and atmospheric sky
-- Instanced street furniture, lamps and vegetation
-- Park, fountain, benches, bus shelters, parking markings and street bins
-- Moving road traffic, detailed low-poly vehicles, animated wheels, headlights, pedestrians and traffic signals
-- Enterable first-person vehicles with acceleration, steering, braking, animated wheels, cockpit steering-wheel view model and synthesized speed-responsive engine audio
-- Rain toggle, wet surfaces, day/night lighting and ambient sound
-- Four graphics presets, including an RTX 5090 profile with higher render scale, 4K shadow maps, SSAO and subtle bloom
+The pause menu freezes the player, traffic and pedestrians. The mouse-look uses pointer lock. If the browser refuses pointer lock, the game falls back to drag-look with the mouse and tells the player in the bottom hint. Both modes are available from the start screen and from the pause menu.
 
-## Rendering and performance
+## Systems
 
-The current renderer uses Three.js WebGL2 for broad browser compatibility. The high-end preset increases render resolution, shadow resolution and post-processing cost. Actual frame rate depends on monitor resolution, browser, drivers, scene visibility and GPU. The RTX 5090 preset is a graphics profile, not a guarantee of any specific frame rate. WebGL rendering does not provide hardware ray tracing.
+- **First-person player**: eye-height camera, acceleration, walk/run, jump, crouch, head bob, building collision and a mouse sensitivity setting.
+- **City**: two multi-lane avenues with sidewalks, curbs, crosswalks, lane markings, a park with paths and benches, bus stops, street lamps with light pools, bins, trees, parking bays, alleys and a distant skyline ring. Road and sidewalk segments stop at intersections.
+- **Buildings**: four facade materials, tiled windows (some lit at night), storefront glass, signboards, awnings, balconies, air-conditioning units, parapets, roof clutter and per-cell LOD that hides far building detail.
+- **Rendering**: WebGL2, PBR materials, procedural textures, PMREM environment maps for morning and noon, sunset and night, soft shadows, tone mapping, fog, sky shader, drifting clouds, stars and controlled SSAO/bloom at the two top presets. Geometry is merged per city cell and props are instanced, so each car takes about six draw calls and the economy preset stays well below 200 road-view draw calls.
+- **Day/night cycle**: continuous time of day with morning, noon, sunset and night presets, a time slider, an optional automatic time flow, sun/moon lighting, lit windows, lamp color and night environment reflections.
+- **Weather**: clear, cloudy, rain and fog. Rain adds streak particles, wet reflective roads and sidewalks, and hides stars. Fog adds near distance fog. Weather can change from the HUD button or the settings screen.
+- **Pedestrians**: 22 real rigged human models from the bundled CC0 GLB (`assets/people/quaternius-human.glb`, one skinned mesh, walk and idle animation clips). Skin, hair, shirt, pants and shoes are painted per person with vertex colors. Walkers use sidewalk lanes between intersections; idle people stand near shops and stops. Density depends on the graphics preset.
+- **Traffic**: sedans, hatchbacks, vans and one bus, built from an extruded side profile with glass cabin, pillars, roof, dashboard, steering wheel, plates and lamps. Each car uses merged meshes plus one instanced wheel mesh. Cars follow lane direction, keep distance, stop at red lights and loop. Six parked cars and the bus can be entered.
+- **Driving**: first-person seat inside the cabin, steering wheel, acceleration, reverse, braking, steering, wheel spin, body roll and pitch, collision with buildings and other cars, free look with the mouse, headlight spotlight at night and re-enterable parked cars.
+- **Audio**: synthesized Web Audio for city hum, wind, rain, nearby traffic, footsteps, brake squeal, engine and menu clicks, with a sound toggle and volume slider.
+- **Interface**: start screen, loading screen, HUD with clock, weather and quality buttons, right-side control panel that highlights pressed keys and switches to vehicle controls while driving, pause menu, settings screen with five tabs (graphics, audio, controls, environment, guide), settings saved in `localStorage` under `tia-city-settings-v1`, and responsive layouts down to narrow phone-width viewports.
+- **Quality presets** (settings → گرافیک):
+  - **اقتصادی (Low)**: 0.75 render scale, no shadows, 320 m fog distance, no post effects, lower traffic and pedestrian density. Automatically selected on software renderers (SwiftShader/llvmpipe).
+  - **متعادل (Medium)**: native render scale, 1536 shadow maps, 520 m view distance. Default on Intel integrated graphics and the initial preset for other GPUs.
+  - **فوق‌العاده (High)**: 1.5 render scale, 3072 shadow maps, 800 m view distance, SSAO and bloom, full density.
+  - **حداکثر (Ultra)**: 2.0 render scale, 4096 shadow maps, 1000 m view distance, SSAO, bloom and full rain density.
 
 ## Third-party asset
 
-The pedestrian GLB is bundled in `assets/people/quaternius-human.glb` and is distributed under the CC0 license. The accompanying license text is in `assets/people/CC0-1.0.txt`.
+The pedestrian GLB is bundled in `assets/people/quaternius-human.glb` and is distributed under the CC0 license. The license text is in `assets/people/CC0-1.0.txt`.
 
-## Automated visual QA
+## Real browser tests
 
-The dedicated workflow is `.github/workflows/tia-city-visual-qa.yml`. It runs on pushes to `main`, pull requests to `main`, and manual dispatch.
+`npm run test:smoke` runs 45 gameplay checks in Chromium: start-up, HUD state, rigged pedestrians and their movement, traffic and signals, walking, running, jumping, crouching, camera look and sensitivity, wall collision, the start button and pointer lock/fallback, pause freezing, all settings tabs, time and weather, resume, entering a car, driving, steering, braking, engine audio, exiting and re-entering, and draw-call budget.
 
-Playwright runs the browser, exercises first-person movement and vehicle controls, and saves scenario screenshots under `artifacts/screenshots/`. The 21-scenario suite covers the homepage, first-person view and body, city overview, movement, running, crouching, jumping, mouse look, pedestrian interaction, buildings, rigged pedestrians, traffic, vehicle interior/driving and engine audio, night, rain, right-side controls and the ESC pause menu.
+`npm run test:visual` runs 34 screenshot scenarios and writes them, with `report.json` and `index.html`, to `artifacts/screenshots/`. Each screenshot is checked for image health (size, color variation, luminance variance, black coverage). Scenarios cover the start screen, first-person views, movement keys, interactions, storefronts, park, building facades, rigged pedestrians and a close-up, traffic, vehicle cockpit, driving, exit, night, rain day/night, fog, noon, sunset, HUD key highlighting, the control panel, pause menu, settings tabs and quality switching, guide, resume, and a narrow mobile layout. Gameplay movement and driving use fixed-step simulation after real key events, because software rendering is slow in CI.
 
-The inspection stage checks image dimensions, near-black coverage, color variation, luminance variance, DOM layout, WebGL context health and console errors. Gameplay movement and vehicle scenarios use fixed-step simulation after real Playwright key events so slow software rendering does not invalidate movement assertions.
+Both test scripts and the QA workflow use `.github/workflows/ci.yml` and `.github/workflows/tia-city-visual-qa.yml`. Visual baselines are kept in a branch-scoped GitHub Actions cache. Use **Actions → TIA CITY Visual QA → Run workflow → refresh_visual_baseline** to refresh them after a planned visual change. Every visual run uploads the screenshots and report as the `tia-city-visual-qa-<run>` artifact.
 
-Pixel regression baselines are stored in a branch-scoped GitHub Actions cache. The first successful run captures reviewed scenario images as the reference; later runs compare new screenshots against the previous successful baseline with per-pixel difference thresholds. To intentionally refresh the reference after a planned visual redesign, use **Actions → TIA CITY Visual QA → Run workflow → refresh_visual_baseline**. Baselines are saved only after the visual suite succeeds. The HTML report states whether the baseline was initialized, compared or refreshed.
+## Performance notes
 
-Every workflow uploads the screenshot folder and HTML/JSON report as the `tia-city-visual-qa` artifact, including failure screenshots when a scenario fails.
+The renderer uses Three.js WebGL2 and software rendering in CI is slow (about 1 FPS on SwiftShader), so CI captures with the economy preset. On the target low-end hardware (Intel UHD 630) the game auto-selects the medium preset; the economy preset is available for weaker systems. Actual frame rate depends on resolution, browser, drivers and the visible scene. WebGL has no hardware ray tracing.

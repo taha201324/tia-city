@@ -9,125 +9,500 @@ import { buildCity } from './world.js';
 import { FirstPersonPlayer } from './player.js';
 import { CityLife } from './life.js';
 
+const SETTINGS_KEY = 'tia-city-settings-v1';
+const TIME_PRESETS = [
+  { hours: 7.5, label: 'صبح' },
+  { hours: 12.5, label: 'ظهر' },
+  { hours: 18.5, label: 'غروب' },
+  { hours: 22.5, label: 'شب' }
+];
+const WEATHER_MODES = ['clear', 'cloudy', 'rain', 'fog'];
+const WEATHER_LABELS = { clear: 'آفتابی', cloudy: 'ابری', rain: 'بارانی', fog: 'مه‌آلود' };
+const WEATHER_ICONS = { clear: '☀', cloudy: '⛅', rain: '☂', fog: '≋' };
+const QUALITY_PRESETS = [
+  { label: 'اقتصادی', pixelRatio: 0.75, shadows: false, shadowSize: 512, shadowArea: 45, far: 320, fogScale: 0.74, post: false, traffic: 0.5, peds: 0.55, rain: 900, anisotropy: 2 },
+  { label: 'متعادل', pixelRatio: 1.0, shadows: true, shadowSize: 1536, shadowArea: 58, far: 520, fogScale: 0.74, post: false, traffic: 0.75, peds: 0.8, rain: 1600, anisotropy: 4 },
+  { label: 'فوق‌العاده', pixelRatio: 1.5, shadows: true, shadowSize: 3072, shadowArea: 78, far: 800, fogScale: 0.76, post: true, traffic: 1.0, peds: 1.0, rain: 2800, anisotropy: 8 },
+  { label: 'حداکثر', pixelRatio: 2.0, shadows: true, shadowSize: 4096, shadowArea: 95, far: 1000, fogScale: 0.78, post: true, traffic: 1.0, peds: 1.0, rain: 3600, anisotropy: 16 }
+];
+
+function clamp01(value) { return Math.min(1, Math.max(0, value)); }
+function smoothstep(edge0, edge1, x) {
+  const t = clamp01((x - edge0) / (edge1 - edge0));
+  return t * t * (3 - 2 * t);
+}
+
+// ---------- Renderer & scene ----------
+const canvasHost = document.querySelector('#game');
 const scene = new THREE.Scene();
-scene.fog = new THREE.Fog(0xc8d7e2, 110, 560);
+scene.fog = new THREE.Fog(0xc6d8ea, 110, 420);
 const camera = new THREE.PerspectiveCamera(76, innerWidth / innerHeight, 0.08, 1000);
 scene.add(camera);
-const renderer = new THREE.WebGLRenderer({
-  antialias: true,
-  alpha: false,
-  powerPreference: 'high-performance',
-  logarithmicDepthBuffer: false
-});
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25));
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.15;
-renderer.info.autoReset = true;
-document.querySelector('#game').prepend(renderer.domElement);
+renderer.toneMappingExposure = 1.0;
+canvasHost.prepend(renderer.domElement);
 
+function detectDefaultQuality() {
+  try {
+    const gl = renderer.getContext();
+    const info = gl.getExtension('WEBGL_debug_renderer_info');
+    const name = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL) || '') : '';
+    if (/swiftshader|llvmpipe|software|basic render/i.test(name)) return 0;
+    if (/intel.*(hd|uhd) graphics|mali|adreno|apple gpu/i.test(name)) return 1;
+  } catch {}
+  return 1;
+}
+
+// ---------- Sky, sun, lighting ----------
 const sky = new Sky();
 sky.scale.setScalar(8000);
-sky.material.uniforms.turbidity.value = 5.2;
-sky.material.uniforms.rayleigh.value = 2.2;
-sky.material.uniforms.mieCoefficient.value = 0.0048;
-sky.material.uniforms.mieDirectionalG.value = 0.82;
 scene.add(sky);
 
-const sunVector = new THREE.Vector3();
-function updateSky(isNight = false) {
-  const elevation = isNight ? -7 : 31;
-  const azimuth = isNight ? 215 : 205;
-  sunVector.setFromSphericalCoords(
-    1,
-    THREE.MathUtils.degToRad(90 - elevation),
-    THREE.MathUtils.degToRad(azimuth)
-  );
-  sky.material.uniforms.sunPosition.value.copy(sunVector);
-}
-updateSky(false);
+const sunDirection = new THREE.Vector3(0.4, 0.7, 0.3);
+const moonDirection = new THREE.Vector3(-0.35, 0.72, -0.45).normalize();
 
-const ambient = new THREE.HemisphereLight(0xdcecff, 0x58574b, 1.65);
-scene.add(ambient);
-const sun = new THREE.DirectionalLight(0xffedcf, 3.2);
-sun.position.set(-85, 125, 75);
+function skyParams(hour) {
+  const dayProgress = (hour - 6) / 13.5;
+  const elevation = 62 * Math.sin(dayProgress * Math.PI);
+  const azimuth = 90 + dayProgress * 180;
+  const theta = THREE.MathUtils.degToRad(90 - elevation);
+  const phi = THREE.MathUtils.degToRad(azimuth);
+  sunDirection.setFromSphericalCoords(1, theta, phi);
+  const dayAmount = smoothstep(-4, 10, elevation);
+  const golden = clamp01(1 - Math.abs(elevation - 5) / 14) * (elevation > -6 ? 1 : 0);
+  const nightAmount = 1 - smoothstep(-6, 4, elevation);
+  return { elevation, azimuth, dayAmount, golden, nightAmount };
+}
+
+const envPresets = [
+  { name: 'morning', elevation: 21, azimuth: 110, turbidity: 6, rayleigh: 2.4, mie: 0.006, mieG: 0.82 },
+  { name: 'day', elevation: 60, azimuth: 180, turbidity: 4.2, rayleigh: 1.5, mie: 0.004, mieG: 0.8 },
+  { name: 'sunset', elevation: 7, azimuth: 262, turbidity: 9, rayleigh: 3.2, mie: 0.009, mieG: 0.86 },
+  { name: 'night', elevation: -28, azimuth: 210, turbidity: 1.2, rayleigh: 0.25, mie: 0.002, mieG: 0.7 }
+];
+const envMaps = [];
+let envMapsBuilt = false;
+
+function buildEnvMaps() {
+  if (envMapsBuilt) return;
+  envMapsBuilt = true;
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  pmrem.compileEquirectangularShader();
+  for (const preset of envPresets) {
+    const envSky = new Sky();
+    envSky.scale.setScalar(200);
+    envSky.material.uniforms.turbidity.value = preset.turbidity;
+    envSky.material.uniforms.rayleigh.value = preset.rayleigh;
+    envSky.material.uniforms.mieCoefficient.value = preset.mie;
+    envSky.material.uniforms.mieDirectionalG.value = preset.mieG;
+    envSky.material.uniforms.sunPosition.value.setFromSphericalCoords(
+      1,
+      THREE.MathUtils.degToRad(90 - preset.elevation),
+      THREE.MathUtils.degToRad(preset.azimuth)
+    );
+    const envScene = new THREE.Scene();
+    envScene.add(envSky);
+    const texture = pmrem.fromScene(envScene, 0.04, 0.1, 400).texture;
+    envMaps.push(texture);
+    envSky.material.dispose();
+    envSky.geometry.dispose();
+  }
+  pmrem.dispose();
+  scene.environment = envMaps[1];
+}
+
+function envIndexForHour(hour) {
+  if (hour >= 5 && hour < 10) return 0;
+  if (hour >= 10 && hour < 16) return 1;
+  if (hour >= 16 && hour < 20) return 2;
+  return 3;
+}
+
+const hemisphere = new THREE.HemisphereLight(0xcfe2ff, 0x6b6558, 0.75);
+scene.add(hemisphere);
+const sun = new THREE.DirectionalLight(0xfff1dc, 3.0);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
-sun.shadow.camera.left = -110;
-sun.shadow.camera.right = 110;
-sun.shadow.camera.top = 110;
-sun.shadow.camera.bottom = -110;
-sun.shadow.camera.near = 1;
-sun.shadow.camera.far = 280;
-sun.shadow.bias = -0.00018;
-sun.shadow.normalBias = 0.018;
+sun.shadow.mapSize.set(1536, 1536);
+sun.shadow.bias = -0.0002;
+sun.shadow.normalBias = 0.022;
 sun.shadow.radius = 3;
 scene.add(sun);
 scene.add(sun.target);
 
-const pmremGenerator = new THREE.PMREMGenerator(renderer);
-pmremGenerator.compileEquirectangularShader();
-const environmentScene = new THREE.Scene();
-const environmentSky = sky.clone();
-environmentSky.scale.setScalar(400);
-environmentScene.add(environmentSky);
-scene.environment = pmremGenerator.fromScene(environmentScene, 0.04, 0.1, 1000).texture;
-environmentSky.material.dispose();
-pmremGenerator.dispose();
+const carSpot = new THREE.SpotLight(0xfff0cf, 0, 55, 0.52, 0.6, 1.5);
+carSpot.visible = false;
+scene.add(carSpot);
+scene.add(carSpot.target);
 
+// Stars for the night sky.
+const starGeometry = new THREE.BufferGeometry();
+{
+  const positions = new Float32Array(520 * 3);
+  for (let i = 0; i < 520; i++) {
+    const theta = Math.random() * Math.PI * 2;
+    const elevation = 0.12 + Math.random() * 1.4;
+    const radius = 600;
+    positions[i * 3] = Math.cos(theta) * Math.cos(elevation) * radius;
+    positions[i * 3 + 1] = Math.sin(elevation) * radius;
+    positions[i * 3 + 2] = Math.sin(theta) * Math.cos(elevation) * radius;
+  }
+  starGeometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+}
+const starMaterial = new THREE.PointsMaterial({ color: 0xdfe8ff, size: 1.7, sizeAttenuation: false, transparent: true, opacity: 0, depthWrite: false, fog: false, toneMapped: false });
+const stars = new THREE.Points(starGeometry, starMaterial);
+stars.name = 'stars';
+stars.frustumCulled = false;
+scene.add(stars);
+
+// Drifting cloud layer.
+function makeCloudTexture() {
+  const size = 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const context = canvas.getContext('2d');
+  for (let i = 0; i < 46; i++) {
+    const x = Math.random() * size;
+    const y = Math.random() * size;
+    const radius = 24 + Math.random() * 70;
+    const gradient = context.createRadialGradient(x, y, 0, x, y, radius);
+    const alpha = 0.16 + Math.random() * 0.2;
+    gradient.addColorStop(0, 'rgba(255,255,255,' + alpha + ')');
+    gradient.addColorStop(0.55, 'rgba(240,246,255,' + (alpha * 0.55) + ')');
+    gradient.addColorStop(1, 'rgba(255,255,255,0)');
+    context.fillStyle = gradient;
+    context.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(3, 3);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+const cloudTexture = makeCloudTexture();
+const cloudMaterial = new THREE.MeshBasicMaterial({
+  map: cloudTexture, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide, fog: false, color: 0xffffff
+});
+const clouds = new THREE.Mesh(new THREE.PlaneGeometry(1500, 1500), cloudMaterial);
+clouds.rotation.x = Math.PI / 2;
+clouds.position.y = 210;
+clouds.renderOrder = -1;
+scene.add(clouds);
+
+// ---------- City, player, life ----------
+scene.environmentIntensity = 0.5;
 const city = buildCity(scene);
 const player = new FirstPersonPlayer(camera, city.colliders);
-const life = new CityLife(scene);
-const clock = new THREE.Clock();
-const keys = new Set();
+const life = new CityLife(scene, city.colliders);
 
-const qualityPresets = [
-  { label: 'اقتصادی', pixelRatio: 0.85, shadows: false, shadowSize: 512, far: 280, post: false, ao: 0 },
-  { label: 'متعادل', pixelRatio: 1.25, shadows: true, shadowSize: 1536, far: 480, post: false, ao: 0 },
-  { label: 'فوق‌العاده', pixelRatio: 1.65, shadows: true, shadowSize: 3072, far: 720, post: true, ao: 0.75 },
-  { label: 'RTX 5090', pixelRatio: 2.0, shadows: true, shadowSize: 4096, far: 1000, post: true, ao: 1.0 }
-];
-let qualityIndex = 1;
-let locked = false;
-let hasStarted = false;
-let paused = false;
-let rainy = false;
-let night = false;
-let soundOn = false;
-let audioContext = null;
-let ambientSource = null;
-let engineOscillator = null;
-let engineOvertone = null;
-let engineGain = null;
-let engineFilter = null;
-let rainDrops = null;
+// Rain particle system around the player.
+const MAX_RAIN = 3600;
+let rainPoints = null;
+{
+  const positions = new Float32Array(MAX_RAIN * 3);
+  for (let i = 0; i < MAX_RAIN; i++) {
+    positions[i * 3] = (Math.random() - 0.5) * 76;
+    positions[i * 3 + 1] = Math.random() * 38;
+    positions[i * 3 + 2] = (Math.random() - 0.5) * 76;
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  const streakCanvas = document.createElement('canvas');
+  streakCanvas.width = 16;
+  streakCanvas.height = 64;
+  const streakContext = streakCanvas.getContext('2d');
+  const streakGradient = streakContext.createLinearGradient(0, 0, 0, 64);
+  streakGradient.addColorStop(0, 'rgba(220,236,250,0)');
+  streakGradient.addColorStop(0.45, 'rgba(220,236,250,.85)');
+  streakGradient.addColorStop(1, 'rgba(220,236,250,0)');
+  streakContext.fillStyle = streakGradient;
+  streakContext.fillRect(6, 0, 4, 64);
+  const streakTexture = new THREE.CanvasTexture(streakCanvas);
+  const material = new THREE.PointsMaterial({ color: 0xd7e8f7, map: streakTexture, size: 0.55, transparent: true, opacity: 0.84, depthWrite: false, fog: true, alphaTest: 0.02 });
+  rainPoints = new THREE.Points(geometry, material);
+  rainPoints.name = 'rain';
+  rainPoints.frustumCulled = false;
+  rainPoints.visible = false;
+  scene.add(rainPoints);
+}
+
+// ---------- State ----------
+const settings = {
+  quality: detectDefaultQuality(),
+  sound: true,
+  volume: 0.8,
+  sensitivity: 1,
+  autoTime: false
+};
+try {
+  const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null');
+  if (saved && typeof saved === 'object') {
+    if (Number.isInteger(saved.quality) && saved.quality >= 0 && saved.quality < QUALITY_PRESETS.length) settings.quality = saved.quality;
+    if (typeof saved.sound === 'boolean') settings.sound = saved.sound;
+    if (typeof saved.volume === 'number') settings.volume = Math.min(1, Math.max(0, saved.volume));
+    if (typeof saved.sensitivity === 'number') settings.sensitivity = Math.min(2.5, Math.max(0.3, saved.sensitivity));
+    if (typeof saved.autoTime === 'boolean') settings.autoTime = saved.autoTime;
+  }
+} catch {}
+function saveSettings() {
+  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch {}
+}
+
+const state = {
+  hasStarted: false,
+  paused: false,
+  settingsOpen: false,
+  settingsFromStart: false,
+  locked: false,
+  fallbackMode: false,
+  dragging: false,
+  timeHours: 7.5,
+  autoTime: settings.autoTime,
+  weather: 'clear',
+  night: false,
+  qualityIndex: settings.quality,
+  showHud: false
+};
 let elapsed = 0;
+let lastFrame = performance.now();
+const keys = new Set();
 let composer = null;
 let ssaoPass = null;
 let bloomPass = null;
+let lastEnvIndex = -1;
+let lastHudUpdate = 0;
 
-function showToast(message) {
-  const toast = document.querySelector('#toast');
-  toast.textContent = message;
-  toast.classList.add('show');
-  clearTimeout(showToast.timer);
-  showToast.timer = setTimeout(() => toast.classList.remove('show'), 2200);
+// ---------- Audio ----------
+class AudioSystem {
+  constructor() {
+    this.context = null;
+    this.master = null;
+    this.nodes = null;
+    this.started = false;
+    this.noiseBuffer = null;
+    this.stepTimer = 0;
+    this.brakeCooldown = 0;
+    this.soundOn = settings.sound;
+    this.volume = settings.volume;
+    this.trafficGainTarget = 0;
+    this.engine = null;
+  }
+
+  ensure() {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return false;
+    if (!this.context) {
+      try {
+        this.context = new AudioContextClass();
+        this.master = this.context.createGain();
+        this.master.gain.value = this.soundOn ? this.volume : 0;
+        this.master.connect(this.context.destination);
+        const length = this.context.sampleRate * 2;
+        this.noiseBuffer = this.context.createBuffer(1, length, this.context.sampleRate);
+        const data = this.noiseBuffer.getChannelData(0);
+        for (let i = 0; i < length; i++) data[i] = Math.random() * 2 - 1;
+        this.buildAmbience();
+        this.started = true;
+      } catch (error) {
+        console.warn('Audio could not be started:', error);
+        this.context = null;
+        return false;
+      }
+    }
+    if (this.context.state === 'suspended') this.context.resume().catch(() => {});
+    return true;
+  }
+
+  noiseLoop(filterType, frequency, q) {
+    const source = this.context.createBufferSource();
+    source.buffer = this.noiseBuffer;
+    source.loop = true;
+    const filter = this.context.createBiquadFilter();
+    filter.type = filterType;
+    filter.frequency.value = frequency;
+    filter.Q.value = q;
+    const gain = this.context.createGain();
+    gain.gain.value = 0;
+    source.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.master);
+    source.start();
+    return { source, filter, gain };
+  }
+
+  buildAmbience() {
+    this.nodes = {
+      city: this.noiseLoop('lowpass', 260, 0.6),
+      wind: this.noiseLoop('bandpass', 520, 0.9),
+      rain: this.noiseLoop('highpass', 1600, 0.7),
+      traffic: this.noiseLoop('lowpass', 190, 0.8)
+    };
+  }
+
+  setEnabled(on) {
+    this.soundOn = on;
+    settings.sound = on;
+    saveSettings();
+    if (on) this.ensure();
+    if (this.master) this.master.gain.setTargetAtTime(on ? this.volume : 0, this.context.currentTime, 0.08);
+    updateSoundButton();
+  }
+
+  setVolume(volume) {
+    this.volume = Math.min(1, Math.max(0, volume));
+    settings.volume = this.volume;
+    saveSettings();
+    if (this.master) this.master.gain.setTargetAtTime(this.soundOn ? this.volume : 0, this.context.currentTime, 0.05);
+  }
+
+  uiClick() {
+    if (!this.soundOn || !this.ensure()) return;
+    const now = this.context.currentTime;
+    const osc = this.context.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(760, now);
+    osc.frequency.exponentialRampToValueAtTime(520, now + 0.05);
+    const gain = this.context.createGain();
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.09, now + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.075);
+    osc.connect(gain);
+    gain.connect(this.master);
+    osc.start(now);
+    osc.stop(now + 0.09);
+  }
+
+  footstep(running) {
+    if (!this.soundOn || !this.context || !this.noiseBuffer) return;
+    const now = this.context.currentTime;
+    const source = this.context.createBufferSource();
+    source.buffer = this.noiseBuffer;
+    source.playbackRate.value = 0.8 + Math.random() * 0.5;
+    const filter = this.context.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = running ? 520 : 380;
+    const gain = this.context.createGain();
+    const peak = running ? 0.085 : 0.055;
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(peak, now + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
+    source.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.master);
+    source.start(now, Math.random() * 1.3, 0.2);
+  }
+
+  brake() {
+    if (!this.soundOn || !this.context || this.brakeCooldown > 0) return;
+    this.brakeCooldown = 0.7;
+    const now = this.context.currentTime;
+    const osc = this.context.createOscillator();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(1420, now);
+    osc.frequency.exponentialRampToValueAtTime(880, now + 0.32);
+    const gain = this.context.createGain();
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.025, now + 0.03);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.38);
+    osc.connect(gain);
+    gain.connect(this.master);
+    osc.start(now);
+    osc.stop(now + 0.4);
+  }
+
+  startEngine() {
+    if (this.engine || !this.context) return;
+    const osc = this.context.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.value = 46;
+    const overtone = this.context.createOscillator();
+    overtone.type = 'triangle';
+    overtone.frequency.value = 92;
+    const overtoneGain = this.context.createGain();
+    overtoneGain.gain.value = 0.18;
+    const filter = this.context.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 220;
+    filter.Q.value = 0.8;
+    const gain = this.context.createGain();
+    gain.gain.value = 0;
+    osc.connect(filter);
+    overtone.connect(overtoneGain);
+    overtoneGain.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.master);
+    osc.start();
+    overtone.start();
+    this.engine = { osc, overtone, filter, gain };
+  }
+
+  stopEngine() {
+    if (!this.engine) return;
+    const now = this.context.currentTime;
+    this.engine.gain.gain.setTargetAtTime(0, now, 0.05);
+    const engine = this.engine;
+    this.engine = null;
+    setTimeout(() => {
+      try { engine.osc.stop(); engine.overtone.stop(); } catch {}
+      try { engine.osc.disconnect(); engine.overtone.disconnect(); engine.gain.disconnect(); engine.filter.disconnect(); } catch {}
+    }, 200);
+  }
+
+  update(delta, context) {
+    if (this.brakeCooldown > 0) this.brakeCooldown -= delta;
+    if (!this.context || !this.nodes) return;
+    const now = this.context.currentTime;
+    const { paused, weather, night, playerSpeed, driving, throttle } = context;
+    const calm = paused ? 0.35 : 1;
+    this.nodes.city.gain.gain.setTargetAtTime(0.035 * calm, now, 0.4);
+    this.nodes.wind.gain.gain.setTargetAtTime((0.012 + playerSpeed * 0.0035 + (weather === 'rain' ? 0.02 : 0)) * calm, now, 0.4);
+    this.nodes.rain.gain.gain.setTargetAtTime(weather === 'rain' && !paused ? 0.075 : 0, now, 0.6);
+    this.nodes.traffic.gain.gain.setTargetAtTime((this.trafficGainTarget * (night ? 0.6 : 1) * 0.07) * calm, now, 0.5);
+
+    if (this.engine) {
+      const vehicle = player.inVehicle;
+      const speed = vehicle ? Math.abs(vehicle.driveSpeed) : 0;
+      const gearBand = speed % 9;
+      const frequency = 42 + gearBand * 5.2 + speed * 0.9;
+      this.engine.osc.frequency.setTargetAtTime(frequency, now, 0.08);
+      this.engine.overtone.frequency.setTargetAtTime(frequency * 2.02, now, 0.1);
+      this.engine.filter.frequency.setTargetAtTime(180 + speed * 22 + (throttle ? 130 : 0), now, 0.12);
+      const gain = driving && !paused && this.soundOn ? 0.018 + Math.min(speed / 26, 1) * 0.05 + (throttle ? 0.012 : 0) : 0;
+      this.engine.gain.gain.setTargetAtTime(gain, now, 0.1);
+    }
+    void playerSpeed;
+  }
+}
+const audio = new AudioSystem();
+
+function updateSoundButton() {
+  const button = document.querySelector('#soundButton');
+  if (!button) return;
+  button.style.background = settings.sound ? '#8b6cff' : '';
+  button.textContent = settings.sound ? '♫' : '♪';
+  button.title = settings.sound ? 'صدای محیط: روشن' : 'صدای محیط: خاموش';
 }
 
+// ---------- Quality ----------
 function createPostProcessing() {
   if (composer) return;
   try {
     composer = new EffectComposer(renderer);
     composer.addPass(new RenderPass(scene, camera));
     ssaoPass = new SSAOPass(scene, camera, innerWidth, innerHeight);
-    ssaoPass.kernelRadius = 16;
-    ssaoPass.minDistance = 0.002;
-    ssaoPass.maxDistance = 0.13;
+    ssaoPass.kernelRadius = 14;
+    ssaoPass.minDistance = 0.0015;
+    ssaoPass.maxDistance = 0.09;
     composer.addPass(ssaoPass);
-    bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.12, 0.38, 0.92);
+    bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.1, 0.42, 0.86);
     composer.addPass(bloomPass);
     composer.addPass(new OutputPass());
   } catch (error) {
@@ -139,194 +514,237 @@ function createPostProcessing() {
 }
 
 function applyQuality() {
-  const preset = qualityPresets[qualityIndex];
+  const preset = QUALITY_PRESETS[state.qualityIndex];
   renderer.setPixelRatio(Math.min(devicePixelRatio, preset.pixelRatio));
   renderer.shadowMap.enabled = preset.shadows;
   sun.castShadow = preset.shadows;
   sun.shadow.mapSize.set(preset.shadowSize, preset.shadowSize);
   sun.shadow.needsUpdate = true;
-  sun.shadow.camera.left = -Math.min(150, preset.far * 0.16);
-  sun.shadow.camera.right = Math.min(150, preset.far * 0.16);
-  sun.shadow.camera.top = Math.min(150, preset.far * 0.16);
-  sun.shadow.camera.bottom = -Math.min(150, preset.far * 0.16);
+  sun.shadow.camera.left = -preset.shadowArea;
+  sun.shadow.camera.right = preset.shadowArea;
+  sun.shadow.camera.top = preset.shadowArea;
+  sun.shadow.camera.bottom = -preset.shadowArea;
+  sun.shadow.camera.near = 1;
+  sun.shadow.camera.far = 360;
   sun.shadow.camera.updateProjectionMatrix();
   camera.far = preset.far;
   camera.updateProjectionMatrix();
-  scene.fog.far = preset.far * 0.78;
-  city.setQuality(qualityIndex);
+  city.setQuality(state.qualityIndex);
+  life.setDensity(preset.traffic, preset.peds);
+  if (rainPoints) rainPoints.geometry.setDrawRange(0, preset.rain);
   if (preset.post) createPostProcessing();
   if (composer) {
-    composer.setSize(innerWidth, innerHeight);
     composer.setPixelRatio(Math.min(devicePixelRatio, preset.pixelRatio));
-    if (ssaoPass) ssaoPass.kernelRadius = preset.ao > 0.9 ? 21 : 15;
-    if (bloomPass) bloomPass.strength = preset.ao > 0.9 ? 0.15 : 0.1;
+    composer.setSize(innerWidth, innerHeight);
+    if (ssaoPass) ssaoPass.kernelRadius = state.qualityIndex >= 3 ? 18 : 14;
   }
-  document.querySelector('#qualityButton').textContent = 'گرافیک: ' + preset.label;
   renderer.setSize(innerWidth, innerHeight);
+  applyEnvironment();
+  const qualityButton = document.querySelector('#qualityButton');
+  if (qualityButton) qualityButton.textContent = 'گرافیک: ' + preset.label;
+  document.querySelectorAll('.quality-options button').forEach(button => {
+    button.classList.toggle('active', Number(button.dataset.quality) === state.qualityIndex);
+  });
+  const description = document.querySelector('#qualityDescription');
+  if (description) {
+    description.textContent = {
+      0: 'مناسب سیستم‌های ضعیف و پردازش نرم‌افزاری: بدون سایه، تراکم کمتر عابر و خودرو.',
+      1: 'تعادل کیفیت و سرعت: سایه‌های نرم، ترافیک و عابران کامل‌تر.',
+      2: 'کیفیت بالا: سایه‌های دقیق‌تر، SSAO، بلوم و تراکم کامل شهر.',
+      3: 'حداکثر کیفیت: سایه ۴K، رزولوشن بالاتر، رعد و برق، مه و جزئیات کامل شهر.'
+    }[state.qualityIndex];
+  }
+}
+
+function setQuality(index) {
+  const clamped = Math.min(QUALITY_PRESETS.length - 1, Math.max(0, index));
+  state.qualityIndex = clamped;
+  settings.quality = clamped;
+  saveSettings();
+  applyQuality();
 }
 
 function cycleQuality() {
-  qualityIndex = (qualityIndex + 1) % qualityPresets.length;
-  applyQuality();
-  showToast('کیفیت گرافیک: ' + qualityPresets[qualityIndex].label);
+  setQuality((state.qualityIndex + 1) % QUALITY_PRESETS.length);
+  showToast('کیفیت گرافیک: ' + QUALITY_PRESETS[state.qualityIndex].label);
 }
 
-function setWeather() {
-  rainy = !rainy;
-  city.setWet(rainy);
-  if (rainy && !rainDrops) {
-    const count = qualityIndex > 1 ? 3000 : 1100;
-    const positions = new Float32Array(count * 3);
-    for (let i = 0; i < count; i++) {
-      positions[i * 3] = (Math.random() - 0.5) * 90;
-      positions[i * 3 + 1] = Math.random() * 35;
-      positions[i * 3 + 2] = (Math.random() - 0.5) * 90;
-    }
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    const rainMaterial = new THREE.PointsMaterial({ color: 0xb9d9ed, size: 0.065, transparent: true, opacity: 0.68, depthWrite: false });
-    rainDrops = new THREE.Points(geometry, rainMaterial);
-    rainDrops.frustumCulled = false;
-    scene.add(rainDrops);
-  }
-  if (rainDrops) rainDrops.visible = rainy;
-  document.querySelector('#weatherLabel').textContent = rainy ? 'بارانی' : night ? 'شب صاف' : 'آفتابی';
-  document.querySelector('#weatherButton').textContent = rainy ? '☂' : '☀';
-  showToast(rainy ? 'باران شروع شد' : 'هوا صاف شد');
-}
+// ---------- Environment: time & weather ----------
+function applyTimeLighting() {
+  const hour = state.timeHours;
+  const { elevation, dayAmount, golden, nightAmount } = skyParams(hour);
+  const weather = state.weather;
+  const preset = QUALITY_PRESETS[state.qualityIndex];
 
-function setTime() {
-  night = !night;
-  updateSky(night);
-  ambient.intensity = night ? 0.52 : 1.65;
-  ambient.color.setHex(night ? 0x647bb4 : 0xdcecff);
-  sun.intensity = night ? 0.04 : 3.2;
-  sun.color.setHex(night ? 0x8199ff : 0xffedcf);
-  city.setNight(night);
-  scene.fog.color.setHex(night ? 0x111a2b : 0xc8d7e2);
-  document.querySelector('#clock').textContent = night ? '21:15' : '08:30';
-  document.querySelector('#weatherLabel').textContent = rainy ? 'بارانی' : night ? 'شب صاف' : 'آفتابی';
-  showToast(night ? 'شب فرا رسید' : 'صبح شد');
-}
+  const weatherSun = weather === 'clear' ? 1 : weather === 'cloudy' ? 0.55 : weather === 'rain' ? 0.4 : 0.58;
+  const weatherAmbient = weather === 'clear' ? 1 : weather === 'cloudy' ? 1.06 : 0.97;
 
-function ensureAudioContext() {
-  const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-  if (!AudioContextClass) return false;
-  audioContext ||= new AudioContextClass();
-  audioContext.resume().catch(() => {});
-  return true;
-}
+  sky.material.uniforms.turbidity.value = 4.2 + golden * 4.5 + (weather === 'cloudy' || weather === 'rain' ? 4 : 0) + (weather === 'fog' ? 2 : 0);
+  sky.material.uniforms.rayleigh.value = 1.5 + golden * 1.6 + (weather === 'fog' ? 0.8 : 0);
+  sky.material.uniforms.mieCoefficient.value = 0.004 + golden * 0.005 + (weather === 'fog' ? 0.004 : 0);
+  sky.material.uniforms.mieDirectionalG.value = 0.8;
+  const skyDir = elevation < 0 ? moonDirection.clone() : sunDirection.clone();
+  sky.material.uniforms.sunPosition.value.copy(elevation < -2 ? sunDirection : skyDir);
 
-function startEngineAudio() {
-  if (!ensureAudioContext() || engineOscillator) return;
-  engineOscillator = audioContext.createOscillator();
-  engineOscillator.type = 'sawtooth';
-  engineOscillator.frequency.value = 48;
-  engineOvertone = audioContext.createOscillator();
-  engineOvertone.type = 'triangle';
-  engineOvertone.frequency.value = 96;
-
-  engineFilter = audioContext.createBiquadFilter();
-  engineFilter.type = 'lowpass';
-  engineFilter.frequency.value = 185;
-  engineFilter.Q.value = 0.75;
-  engineGain = audioContext.createGain();
-  engineGain.gain.value = 0;
-
-  const overtoneGain = audioContext.createGain();
-  overtoneGain.gain.value = 0.16;
-  engineOscillator.connect(engineFilter);
-  engineOvertone.connect(overtoneGain);
-  overtoneGain.connect(engineFilter);
-  engineFilter.connect(engineGain);
-  engineGain.connect(audioContext.destination);
-  engineOscillator.start();
-  engineOvertone.start();
-}
-
-function updateEngineAudio() {
-  if (!engineOscillator || !engineGain || !audioContext) return;
-  const vehicle = player.inVehicle;
-  const speed = vehicle ? Math.abs(vehicle.driveSpeed) : 0;
-  const now = audioContext.currentTime;
-  const targetFrequency = vehicle ? 43 + speed * 4.1 : 38;
-  const targetGain = vehicle && !paused ? 0.012 + Math.min(speed / 23, 1) * 0.026 : 0;
-  engineOscillator.frequency.setTargetAtTime(targetFrequency, now, 0.1);
-  engineOvertone.frequency.setTargetAtTime(targetFrequency * 2.03, now, 0.12);
-  engineFilter.frequency.setTargetAtTime(145 + speed * 17, now, 0.15);
-  engineGain.gain.setTargetAtTime(targetGain, now, 0.12);
-}
-
-function stopEngineAudio() {
-  if (engineGain && audioContext) {
-    engineGain.gain.setTargetAtTime(0, audioContext.currentTime, 0.035);
-  }
-  for (const oscillator of [engineOscillator, engineOvertone]) {
-    if (!oscillator) continue;
-    try { oscillator.stop(audioContext.currentTime + 0.12); } catch {}
-    try { oscillator.disconnect(); } catch {}
-  }
-  if (engineGain) {
-    try { engineGain.disconnect(); } catch {}
-  }
-  if (engineFilter) {
-    try { engineFilter.disconnect(); } catch {}
-  }
-  engineOscillator = null;
-  engineOvertone = null;
-  engineGain = null;
-  engineFilter = null;
-}
-
-function toggleSound() {
-  soundOn = !soundOn;
-  document.querySelector('#soundButton').style.background = soundOn ? '#8b6cff' : '';
-  if (soundOn && ensureAudioContext()) {
-    const buffer = audioContext.createBuffer(1, audioContext.sampleRate * 3, audioContext.sampleRate);
-    const channel = buffer.getChannelData(0);
-    for (let i = 0; i < channel.length; i++) channel[i] = (Math.random() * 2 - 1) * 0.22;
-    ambientSource = audioContext.createBufferSource();
-    ambientSource.buffer = buffer;
-    ambientSource.loop = true;
-    const filter = audioContext.createBiquadFilter();
-    filter.type = 'lowpass';
-    filter.frequency.value = 380;
-    const gain = audioContext.createGain();
-    gain.gain.value = 0.035;
-    ambientSource.connect(filter);
-    filter.connect(gain);
-    gain.connect(audioContext.destination);
-    ambientSource.start();
-    showToast('صدای ملایم محیط فعال شد');
+  const sunColorWarm = new THREE.Color(0xff9d5c);
+  const sunColorDay = new THREE.Color(0xfff2de);
+  const moonColor = new THREE.Color(0x8fa9ff);
+  if (elevation > 0) {
+    const warmth = smoothstep(3, 24, elevation);
+    sun.color.copy(sunColorWarm).lerp(sunColorDay, warmth);
+    sun.intensity = (0.45 + 3.0 * smoothstep(0, 32, elevation)) * weatherSun;
   } else {
-    if (ambientSource) {
-      ambientSource.stop();
-      ambientSource.disconnect();
-      ambientSource = null;
-    }
-    showToast('صدای محیط خاموش شد');
+    sun.color.copy(moonColor);
+    sun.intensity = 0.32 * (0.55 + 0.45 * (weather === 'clear' ? 1 : 0.6));
   }
+
+  const daySky = new THREE.Color(0xcfe2ff);
+  const duskSky = new THREE.Color(0xffc59a);
+  const nightSky = new THREE.Color(0x34456f);
+  const skyColor = new THREE.Color().copy(nightSky).lerp(duskSky, smoothstep(0, 0.4, dayAmount)).lerp(daySky, smoothstep(0.35, 1, dayAmount));
+  const dayGround = new THREE.Color(0x6b6558);
+  const nightGround = new THREE.Color(0x131a26);
+  hemisphere.color.copy(skyColor);
+  hemisphere.groundColor.copy(nightGround).lerp(dayGround, dayAmount);
+  hemisphere.intensity = (0.36 + 0.1 * dayAmount + golden * 0.08) * weatherAmbient;
+
+  const fogDay = new THREE.Color(0xc4d6e8);
+  const fogDusk = new THREE.Color(0xe3a071);
+  const fogNight = new THREE.Color(0x0d1524);
+  const fogColor = new THREE.Color().copy(fogNight).lerp(fogDusk, smoothstep(0, 0.32, dayAmount)).lerp(fogDay, smoothstep(0.3, 0.95, dayAmount));
+  if (weather === 'rain') fogColor.lerp(new THREE.Color(dayAmount > 0.4 ? 0x6f7d8a : 0x0c121c), 0.6);
+  if (weather === 'cloudy') fogColor.lerp(new THREE.Color(dayAmount > 0.4 ? 0x9fadb9 : 0x0f1622), 0.35);
+  if (weather === 'fog') fogColor.lerp(new THREE.Color(dayAmount > 0.4 ? 0xb9c2c8 : 0x121a26), 0.55);
+  scene.fog.color.copy(fogColor);
+  renderer.setClearColor(fogColor);
+
+  const baseFogFar = scenarioFogFar(preset, weather);
+  scene.fog.near = weather === 'fog' ? 8 : 110;
+  scene.fog.far = Math.max(40, baseFogFar);
+
+  renderer.toneMappingExposure = 0.94 - nightAmount * 0.01 + golden * 0.05 + (weather === 'rain' || weather === 'fog' ? 0.08 : 0);
+
+  starMaterial.opacity = weather === 'rain' || weather === 'fog' ? 0 : clamp01(nightAmount * 1.15 - 0.15) * (weather === 'clear' ? 0.9 : 0.35);
+  stars.visible = starMaterial.opacity > 0.02;
+
+  cloudMaterial.opacity = (weather === 'clear' ? 0.3 : weather === 'cloudy' ? 0.8 : weather === 'rain' ? 0.92 : 0.68) * (0.4 + 0.6 * dayAmount);
+  cloudMaterial.color.copy(new THREE.Color(0x1d2840).lerp(new THREE.Color(0xffffff), dayAmount));
+  if (weather === 'rain') cloudMaterial.color.multiplyScalar(0.72);
+  if (weather === 'cloudy') cloudMaterial.color.multiplyScalar(0.9);
+  clouds.visible = true;
+
+  const night = nightAmount > 0.55;
+  if (night !== state.night) {
+    state.night = night;
+    city.setNight(night);
+    life.setNight(night);
+  }
+
+  const envIndex = envIndexForHour(hour);
+  if (envIndex !== lastEnvIndex) {
+    lastEnvIndex = envIndex;
+    if (envMaps.length) scene.environment = envMaps[envIndex];
+  }
+
+  if (bloomPass) bloomPass.strength = night ? 0.2 : 0.06;
 }
 
-function startGame() {
-  hasStarted = true;
-  renderer.domElement.requestPointerLock();
+function scenarioFogFar(preset, weather) {
+  const base = preset.far * 0.96;
+  if (weather === 'fog') return Math.min(base, preset.far * 0.3);
+  if (weather === 'rain') return base * 0.7;
+  if (weather === 'cloudy') return base * 0.9;
+  return base;
 }
 
-function pauseGame() {
-  if (!hasStarted || paused) return;
-  paused = true;
-  keys.clear();
-  player.setCrouching(false);
-  document.querySelector('#pauseScreen')?.classList.remove('hidden');
-  document.querySelector('#bottomHint').textContent = 'بازی متوقف است';
-  if (document.pointerLockElement === renderer.domElement) document.exitPointerLock();
-  refreshKeyIndicators();
+function applyEnvironment() {
+  applyTimeLighting();
+  city.setWet(state.weather === 'rain');
+  if (rainPoints) rainPoints.visible = state.weather === 'rain';
+  updateWeatherUi();
 }
 
-function resumeGame() {
-  if (!hasStarted || !paused) return;
-  renderer.domElement.requestPointerLock();
+function updateWeatherUi() {
+  const weatherLabel = document.querySelector('#weatherLabel');
+  const weatherButton = document.querySelector('#weatherButton');
+  if (weatherLabel) weatherLabel.textContent = state.night && state.weather === 'clear' ? 'شب صاف' : WEATHER_LABELS[state.weather];
+  if (weatherButton) {
+    weatherButton.textContent = WEATHER_ICONS[state.weather];
+    weatherButton.title = 'آب‌وهوا: ' + WEATHER_LABELS[state.weather];
+  }
+  document.querySelectorAll('#weatherOptions button').forEach(button => {
+    button.classList.toggle('active', button.dataset.weather === state.weather);
+  });
+}
+
+function setWeather(mode) {
+  if (mode === undefined) {
+    state.weather = WEATHER_MODES[(WEATHER_MODES.indexOf(state.weather) + 1) % WEATHER_MODES.length];
+  } else if (WEATHER_MODES.includes(mode)) {
+    state.weather = mode;
+  } else {
+    return;
+  }
+  applyEnvironment();
+  showToast('آب‌وهوا: ' + WEATHER_LABELS[state.weather]);
+}
+
+function formatClock(hours) {
+  const wrapped = ((hours % 24) + 24) % 24;
+  const h = Math.floor(wrapped);
+  const m = Math.floor((wrapped - h) * 60);
+  return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
+}
+
+function updateClockUi() {
+  const clock = document.querySelector('#clock');
+  if (clock) clock.textContent = formatClock(state.timeHours);
+  const timeSlider = document.querySelector('#timeSlider');
+  if (timeSlider && document.activeElement !== timeSlider) timeSlider.value = String(state.timeHours);
+  const timeValue = document.querySelector('#timeValue');
+  if (timeValue) timeValue.textContent = formatClock(state.timeHours);
+}
+
+function setTime(hours) {
+  if (Number.isFinite(hours)) state.timeHours = ((hours % 24) + 24) % 24;
+  else {
+    const current = state.timeHours;
+    const next = TIME_PRESETS.find(preset => preset.hours > current + 0.4) || TIME_PRESETS[0];
+    state.timeHours = next.hours;
+  }
+  applyEnvironment();
+  updateClockUi();
+  showToast('زمان: ' + formatClock(state.timeHours));
+}
+
+function nearestTimePresetLabel() {
+  let best = TIME_PRESETS[0];
+  let bestDistance = 99;
+  for (const preset of TIME_PRESETS) {
+    const distance = Math.min(Math.abs(state.timeHours - preset.hours), 24 - Math.abs(state.timeHours - preset.hours));
+    if (distance < bestDistance) { bestDistance = distance; best = preset; }
+  }
+  return best.label;
+}
+
+// ---------- UI: toast, HUD, menus, settings ----------
+function showToast(message) {
+  const toast = document.querySelector('#toast');
+  if (!toast) return;
+  toast.textContent = message;
+  toast.classList.add('show');
+  clearTimeout(showToast.timer);
+  showToast.timer = setTimeout(() => toast.classList.remove('show'), 2300);
+}
+
+function refreshKeyIndicators() {
+  document.querySelectorAll('#keyPanel [data-code]').forEach(key => {
+    const code = key.dataset.code;
+    const active = code === 'Mouse'
+      ? state.locked && !state.paused
+      : keys.has(code) || (code === 'ShiftLeft' && keys.has('ShiftRight')) || (code === 'ControlLeft' && keys.has('ControlRight'));
+    key.classList.toggle('active', active);
+  });
 }
 
 function updateControlPanel() {
@@ -334,43 +752,197 @@ function updateControlPanel() {
   if (!panel) return;
   if (player.isDriving) {
     panel.dataset.mode = 'vehicle';
-    panel.innerHTML = '<div class="key-panel-title">رانندگی</div><div class="key-row"><kbd data-code="KeyW">W</kbd><kbd data-code="KeyS">S</kbd><span>گاز / دنده عقب</span></div><div class="key-row"><kbd data-code="KeyA">A</kbd><kbd data-code="KeyD">D</kbd><span>فرمان</span></div><div class="key-row"><kbd data-code="Space">SPACE</kbd><span>ترمز</span></div><div class="key-row"><kbd data-code="KeyF">F</kbd><span>خروج از خودرو</span></div><div class="key-row"><kbd data-code="Escape">ESC</kbd><span>منوی مکث</span></div>';
+    panel.innerHTML = '<div class="key-panel-title">رانندگی</div>'
+      + '<div class="key-row"><kbd data-code="KeyW">W</kbd><kbd data-code="KeyS">S</kbd><span>گاز / ترمز و دنده عقب</span></div>'
+      + '<div class="key-row"><kbd data-code="KeyA">A</kbd><kbd data-code="KeyD">D</kbd><span>فرمان</span></div>'
+      + '<div class="key-row"><kbd data-code="Space">SPACE</kbd><span>ترمز</span></div>'
+      + '<div class="key-row"><kbd data-code="KeyF">F</kbd><span>خروج از خودرو</span></div>'
+      + '<div class="key-row"><kbd data-code="Escape">ESC</kbd><span>منوی مکث</span></div>'
+      + '<div class="key-row mouse-row"><kbd data-code="Mouse">MOUSE</kbd><span>نگاه اطراف</span></div>';
   } else {
     panel.dataset.mode = 'on-foot';
-    panel.innerHTML = '<div class="key-panel-title">کنترل شخصیت</div><div class="key-row"><kbd data-code="KeyW">W</kbd><kbd data-code="KeyA">A</kbd><kbd data-code="KeyS">S</kbd><kbd data-code="KeyD">D</kbd><span>حرکت</span></div><div class="key-row"><kbd data-code="ShiftLeft">SHIFT</kbd><span>دویدن</span></div><div class="key-row"><kbd data-code="Space">SPACE</kbd><span>پرش</span></div><div class="key-row"><kbd data-code="ControlLeft">CTRL</kbd><span>خم شدن</span></div><div class="key-row"><kbd data-code="KeyE">E</kbd><span>تعامل</span></div><div class="key-row"><kbd data-code="KeyF">F</kbd><span>ورود / خروج خودرو</span></div><div class="key-row"><kbd data-code="Escape">ESC</kbd><span>منوی مکث</span></div><div class="key-row mouse-row"><kbd data-code="Mouse">MOUSE</kbd><span>نگاه کردن</span></div>';
+    panel.innerHTML = '<div class="key-panel-title">کنترل شخصیت</div>'
+      + '<div class="key-row"><kbd data-code="KeyW">W</kbd><kbd data-code="KeyA">A</kbd><kbd data-code="KeyS">S</kbd><kbd data-code="KeyD">D</kbd><span>حرکت</span></div>'
+      + '<div class="key-row"><kbd data-code="ShiftLeft">SHIFT</kbd><span>دویدن</span></div>'
+      + '<div class="key-row"><kbd data-code="Space">SPACE</kbd><span>پرش</span></div>'
+      + '<div class="key-row"><kbd data-code="ControlLeft">CTRL</kbd><span>خم شدن</span></div>'
+      + '<div class="key-row"><kbd data-code="KeyE">E</kbd><span>تعامل</span></div>'
+      + '<div class="key-row"><kbd data-code="KeyF">F</kbd><span>ورود / خروج خودرو</span></div>'
+      + '<div class="key-row"><kbd data-code="Escape">ESC</kbd><span>منوی مکث</span></div>'
+      + '<div class="key-row mouse-row"><kbd data-code="Mouse">MOUSE</kbd><span>نگاه کردن</span></div>';
   }
   refreshKeyIndicators();
 }
 
-function refreshKeyIndicators() {
-  document.querySelectorAll('#keyPanel [data-code]').forEach(key => {
-    const code = key.dataset.code;
-    const active = code === 'Mouse'
-      ? locked
-      : keys.has(code) || (code === 'ShiftLeft' && keys.has('ShiftRight')) || (code === 'ControlLeft' && keys.has('ControlRight'));
-    key.classList.toggle('active', active);
-  });
+function setHudVisible(visible) {
+  state.showHud = visible;
+  document.querySelector('#hud')?.classList.toggle('hidden', !visible);
 }
 
+function setStartScreenVisible(visible) {
+  document.querySelector('#startScreen')?.classList.toggle('hidden', !visible);
+}
+
+function updateBottomHint() {
+  const hint = document.querySelector('#bottomHint');
+  if (!hint) return;
+  if (!state.hasStarted) hint.textContent = 'برای شروع بازی کلیک کن';
+  else if (state.paused) hint.textContent = 'بازی متوقف است';
+  else if (state.fallbackMode) hint.textContent = 'برای چرخش دوربین، موس را نگه دار و بکش';
+  else hint.textContent = 'WASD حرکت  |  Shift دویدن  |  Space پرش  |  CTRL خم شدن  |  E تعامل  |  F خودرو  |  ESC منو';
+}
+
+function requestPointerLock() {
+  const canvas = renderer.domElement;
+  try {
+    const result = canvas.requestPointerLock();
+    if (result && typeof result.catch === 'function') result.catch(() => {});
+  } catch {}
+}
+
+function enterFallbackControl() {
+  if (state.fallbackMode) return;
+  state.fallbackMode = true;
+  state.locked = true;
+  state.paused = false;
+  if (state.hasStarted) {
+    setStartScreenVisible(false);
+    setHudVisible(true);
+    document.querySelector('#pauseScreen')?.classList.add('hidden');
+  }
+  updateBottomHint();
+  refreshKeyIndicators();
+}
+
+function startGame() {
+  if (state.hasStarted) return;
+  state.hasStarted = true;
+  audio.ensure();
+  setStartScreenVisible(false);
+  setHudVisible(true);
+  updateControlPanel();
+  updateBottomHint();
+  updateClockUi();
+  requestPointerLock();
+  setTimeout(() => {
+    if (state.hasStarted && !state.locked && !state.fallbackMode && !state.settingsOpen) enterFallbackControl();
+  }, 650);
+}
+
+function openPause() {
+  if (!state.hasStarted || state.paused) return;
+  state.paused = true;
+  keys.clear();
+  player.setCrouching(false);
+  if (state.locked && document.pointerLockElement === renderer.domElement) document.exitPointerLock();
+  state.locked = state.fallbackMode;
+  document.querySelector('#pauseScreen')?.classList.remove('hidden');
+  closeSettings(true);
+  updateBottomHint();
+  refreshKeyIndicators();
+}
+
+function resumeGame() {
+  if (!state.hasStarted || !state.paused) return;
+  if (state.settingsOpen) closeSettings();
+  if (state.fallbackMode) {
+    document.querySelector('#pauseScreen')?.classList.add('hidden');
+    state.paused = false;
+    state.locked = true;
+    updateBottomHint();
+    refreshKeyIndicators();
+    return;
+  }
+  requestPointerLock();
+  setTimeout(() => {
+    if (state.hasStarted && state.paused && !state.settingsOpen && !state.fallbackMode) enterFallbackControl();
+  }, 650);
+}
+
+function openSettings(fromStart = false) {
+  state.settingsOpen = true;
+  state.settingsFromStart = fromStart;
+  document.querySelector('#pauseScreen')?.classList.add('hidden');
+  document.querySelector('#startScreen')?.classList.add('hidden');
+  document.querySelector('#settingsScreen')?.classList.remove('hidden');
+  syncSettingsUi();
+}
+
+function closeSettings(silent = false) {
+  if (!state.settingsOpen) return;
+  state.settingsOpen = false;
+  document.querySelector('#settingsScreen')?.classList.add('hidden');
+  if (silent) return;
+  if (state.settingsFromStart) {
+    document.querySelector('#startScreen')?.classList.remove('hidden');
+  } else if (state.paused) {
+    document.querySelector('#pauseScreen')?.classList.remove('hidden');
+  }
+}
+
+function switchSettingsTab(name) {
+  document.querySelectorAll('#settingsTabs button').forEach(button => button.classList.toggle('active', button.dataset.tab === name));
+  document.querySelectorAll('.settings-panel').forEach(panel => panel.classList.toggle('hidden', panel.dataset.panel !== name));
+}
+
+function syncSettingsUi() {
+  document.querySelectorAll('.quality-options button').forEach(button => button.classList.toggle('active', Number(button.dataset.quality) === state.qualityIndex));
+  const soundToggle = document.querySelector('#soundToggle');
+  if (soundToggle) {
+    soundToggle.classList.toggle('active', settings.sound);
+    soundToggle.textContent = settings.sound ? 'روشن' : 'خاموش';
+  }
+  const masterVolume = document.querySelector('#masterVolume');
+  if (masterVolume) masterVolume.value = String(Math.round(settings.volume * 100));
+  const volumeValue = document.querySelector('#volumeValue');
+  if (volumeValue) volumeValue.textContent = Math.round(settings.volume * 100) + '٪';
+  const sensitivity = document.querySelector('#sensitivity');
+  if (sensitivity) sensitivity.value = String(settings.sensitivity);
+  const sensitivityValue = document.querySelector('#sensitivityValue');
+  if (sensitivityValue) sensitivityValue.textContent = settings.sensitivity.toFixed(2) + '×';
+  const timeSlider = document.querySelector('#timeSlider');
+  if (timeSlider) timeSlider.value = String(state.timeHours);
+  const timeValue = document.querySelector('#timeValue');
+  if (timeValue) timeValue.textContent = formatClock(state.timeHours);
+  const autoTime = document.querySelector('#autoTime');
+  if (autoTime) autoTime.classList.toggle('active', state.autoTime);
+  document.querySelectorAll('#timePresets button').forEach(button => {
+    button.classList.toggle('active', Math.abs(Number(button.dataset.time) - state.timeHours) < 0.3);
+  });
+  updateWeatherUi();
+}
+
+function applySettingsToWorld() {
+  player.sensitivity = settings.sensitivity;
+  audio.soundOn = settings.sound;
+  audio.volume = settings.volume;
+  if (audio.master) audio.master.gain.value = settings.sound ? settings.volume : 0;
+  updateSoundButton();
+  syncSettingsUi();
+}
+
+// ---------- Vehicle / interaction ----------
 function toggleVehicle() {
   if (player.isDriving) {
     const vehicle = player.inVehicle;
     life.exitVehicle(vehicle);
     player.exitVehicle();
-    stopEngineAudio();
+    audio.stopEngine();
+    carSpot.visible = false;
     updateControlPanel();
     showToast('از خودرو خارج شدی');
     return;
   }
-  const nearest = life.getNearestVehicle(player.position, 13);
+  const nearest = life.getNearestVehicle(player.position, 5.5);
   if (!nearest) {
     showToast('برای ورود، به یک خودروی نزدیک شو');
     return;
   }
   if (life.enterVehicle(nearest.vehicle) && player.enterVehicle(nearest.vehicle)) {
-    startEngineAudio();
+    audio.ensure();
+    audio.startEngine();
     updateControlPanel();
-    showToast('خودرو آماده حرکت است');
+    showToast(nearest.vehicle.isBus ? 'اتوبوس آماده حرکت است' : 'خودرو آماده حرکت است');
   }
 }
 
@@ -383,48 +955,108 @@ function interact() {
   showToast(result.message);
 }
 
-document.querySelector('#startButton').addEventListener('click', startGame);
-document.querySelector('#weatherButton').addEventListener('click', setWeather);
-document.querySelector('#timeButton').addEventListener('click', setTime);
-document.querySelector('#soundButton').addEventListener('click', toggleSound);
-document.querySelector('#qualityButton').addEventListener('click', cycleQuality);
-document.querySelector('#resumeButton').addEventListener('click', resumeGame);
-document.querySelector('#bottomHint').addEventListener('click', () => {
-  if (hasStarted && !locked) renderer.domElement.requestPointerLock();
+// ---------- Event wiring ----------
+document.querySelector('#startButton')?.addEventListener('click', startGame);
+document.querySelector('#resumeButton')?.addEventListener('click', resumeGame);
+document.querySelector('#pauseSettingsButton')?.addEventListener('click', () => openSettings(false));
+document.querySelector('#startSettingsButton')?.addEventListener('click', () => openSettings(true));
+document.querySelector('#closeSettingsButton')?.addEventListener('click', () => closeSettings());
+document.querySelector('#menuButton')?.addEventListener('click', () => { if (!state.paused && state.hasStarted) openPause(); });
+document.querySelector('#weatherButton')?.addEventListener('click', () => setWeather());
+document.querySelector('#timeButton')?.addEventListener('click', () => setTime());
+document.querySelector('#soundButton')?.addEventListener('click', () => audio.setEnabled(!settings.sound));
+document.querySelector('#qualityButton')?.addEventListener('click', cycleQuality);
+document.querySelector('#bottomHint')?.addEventListener('click', () => {
+  if (!state.hasStarted) return;
+  if (state.paused) resumeGame();
+  else if (!state.locked && !state.fallbackMode) requestPointerLock();
+});
+
+document.querySelectorAll('#settingsTabs button').forEach(button => {
+  button.addEventListener('click', () => switchSettingsTab(button.dataset.tab));
+});
+document.querySelectorAll('.quality-options button').forEach(button => {
+  button.addEventListener('click', () => {
+    setQuality(Number(button.dataset.quality));
+    showToast('کیفیت گرافیک: ' + QUALITY_PRESETS[state.qualityIndex].label);
+  });
+});
+document.querySelector('#soundToggle')?.addEventListener('click', () => audio.setEnabled(!settings.sound));
+document.querySelector('#masterVolume')?.addEventListener('input', event => {
+  audio.setVolume(Number(event.target.value) / 100);
+  syncSettingsUi();
+});
+document.querySelector('#sensitivity')?.addEventListener('input', event => {
+  settings.sensitivity = Number(event.target.value);
+  player.sensitivity = settings.sensitivity;
+  saveSettings();
+  syncSettingsUi();
+});
+document.querySelector('#timeSlider')?.addEventListener('input', event => {
+  state.timeHours = Number(event.target.value);
+  applyEnvironment();
+  updateClockUi();
+  syncSettingsUi();
+});
+document.querySelector('#autoTime')?.addEventListener('click', () => {
+  state.autoTime = !state.autoTime;
+  settings.autoTime = state.autoTime;
+  saveSettings();
+  syncSettingsUi();
+  showToast(state.autoTime ? 'گذر زمان خودکار فعال شد' : 'گذر زمان خودکار متوقف شد');
+});
+document.querySelectorAll('#timePresets button').forEach(button => {
+  button.addEventListener('click', () => {
+    setTime(Number(button.dataset.time));
+    syncSettingsUi();
+  });
+});
+document.querySelectorAll('#weatherOptions button').forEach(button => {
+  button.addEventListener('click', () => {
+    setWeather(button.dataset.weather);
+    syncSettingsUi();
+  });
+});
+document.addEventListener('click', event => {
+  if (event.target.closest('button')) audio.uiClick();
 });
 
 document.addEventListener('pointerlockchange', () => {
-  locked = document.pointerLockElement === renderer.domElement;
-  if (!locked) {
+  const isLocked = document.pointerLockElement === renderer.domElement;
+  if (isLocked) {
+    state.locked = true;
+    state.fallbackMode = false;
+    state.hasStarted = true;
+    state.paused = false;
+    setStartScreenVisible(false);
+    setHudVisible(true);
+    document.querySelector('#pauseScreen')?.classList.add('hidden');
+  } else if (state.hasStarted && !state.fallbackMode && !state.settingsOpen) {
+    state.locked = false;
     keys.clear();
     player.setCrouching(false);
+    if (!state.paused) openPause();
   }
-  if (locked) {
-    hasStarted = true;
-    paused = false;
-    document.querySelector('#pauseScreen')?.classList.add('hidden');
-    document.querySelector('#startScreen').classList.add('hidden');
-    document.querySelector('#bottomHint').textContent = 'WASD حرکت  |  Shift دویدن  |  Space پرش  |  CTRL خم شدن  |  E تعامل  |  F خودرو';
-  } else if (hasStarted) {
-    document.querySelector('#startScreen').classList.add('hidden');
-    if (!paused) pauseGame();
-    document.querySelector('#bottomHint').textContent = paused ? 'بازی متوقف است' : 'برای ادامه به شهر کلیک کن';
-  }
+  updateBottomHint();
   refreshKeyIndicators();
 });
-document.addEventListener('pointerlockerror', () => showToast('مرورگر اجازه قفل موس را نداد'));
+document.addEventListener('pointerlockerror', () => {
+  if (state.hasStarted && !state.settingsOpen) enterFallbackControl();
+});
+
 document.addEventListener('keydown', event => {
   if (event.code === 'Escape') {
     event.preventDefault();
-    if (paused) resumeGame();
-    else if (hasStarted) pauseGame();
+    if (state.settingsOpen) closeSettings();
+    else if (state.paused) resumeGame();
+    else if (state.hasStarted) openPause();
     return;
   }
-  if (paused) return;
+  if (state.settingsOpen || state.paused || !state.hasStarted) return;
   if (event.code === 'Space' || event.code.startsWith('Arrow')) event.preventDefault();
   keys.add(event.code);
-  if (locked && !event.repeat) {
-    if (event.code === 'ControlLeft' || event.code === 'ControlRight') player.setCrouching(true);
+  if (event.code === 'ControlLeft' || event.code === 'ControlRight') player.setCrouching(true);
+  if (!event.repeat) {
     if (event.code === 'KeyE') interact();
     if (event.code === 'KeyF') toggleVehicle();
   }
@@ -436,10 +1068,22 @@ document.addEventListener('keyup', event => {
   refreshKeyIndicators();
 });
 document.addEventListener('mousemove', event => {
-  if (locked) player.look(event.movementX, event.movementY);
+  if (state.paused || state.settingsOpen) return;
+  const pointerLocked = document.pointerLockElement === renderer.domElement;
+  if (pointerLocked || (state.fallbackMode && state.dragging)) {
+    player.look(event.movementX || 0, event.movementY || 0);
+  }
 });
+renderer.domElement.addEventListener('mousedown', () => {
+  if (state.hasStarted && !state.paused && !state.settingsOpen && state.fallbackMode) state.dragging = true;
+});
+document.addEventListener('mouseup', () => { state.dragging = false; });
 renderer.domElement.addEventListener('click', () => {
-  if (hasStarted && !locked) renderer.domElement.requestPointerLock();
+  if (state.hasStarted && !state.paused && !state.settingsOpen && !state.locked && !state.fallbackMode) requestPointerLock();
+});
+window.addEventListener('blur', () => { keys.clear(); state.dragging = false; });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && state.hasStarted && !state.paused && !state.settingsOpen) openPause();
 });
 
 window.addEventListener('resize', () => {
@@ -448,13 +1092,24 @@ window.addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight);
   if (composer) {
     composer.setSize(innerWidth, innerHeight);
-    composer.setPixelRatio(Math.min(devicePixelRatio, qualityPresets[qualityIndex].pixelRatio));
+    composer.setPixelRatio(Math.min(devicePixelRatio, QUALITY_PRESETS[state.qualityIndex].pixelRatio));
   }
-  applyQuality();
 });
 
+// ---------- Initial application ----------
+document.querySelector('#loading')?.classList.add('hidden');
+setHudVisible(false);
+setStartScreenVisible(true);
+updateBottomHint();
+updateClockUi();
+updateSoundButton();
+applySettingsToWorld();
 applyQuality();
 updateControlPanel();
+syncSettingsUi();
+switchSettingsTab('graphics');
+
+// ---------- Test interface ----------
 window.__TIA_CAPTURE_MODE = false;
 window.TIA_CITY_TEST = {
   scene,
@@ -464,71 +1119,192 @@ window.TIA_CITY_TEST = {
   player,
   life,
   keys,
-  get locked() { return locked; },
+  audio,
+  get locked() { return state.locked; },
   set locked(value) {
-    locked = value;
-    if (value) hasStarted = true;
+    state.locked = Boolean(value);
+    if (value) {
+      state.hasStarted = true;
+      state.fallbackMode = true;
+      setStartScreenVisible(false);
+      setHudVisible(true);
+      updateControlPanel();
+      updateBottomHint();
+    }
     refreshKeyIndicators();
+  },
+  get paused() { return state.paused; },
+  get settingsOpen() { return state.settingsOpen; },
+  get engineAudioActive() { return Boolean(audio.engine); },
+  get qualityIndex() { return state.qualityIndex; },
+  get realPeopleLoaded() { return life.realPeopleLoaded; },
+  get realPeopleError() { return life.realPeopleError; },
+  get renderMode() { return composer && QUALITY_PRESETS[state.qualityIndex].post ? 'postprocessed' : 'standard'; },
+  get state() {
+    return {
+      rainy: state.weather === 'rain',
+      weather: state.weather,
+      night: state.night,
+      timeHours: state.timeHours,
+      locked: state.locked,
+      paused: state.paused,
+      settingsOpen: state.settingsOpen,
+      driving: player.isDriving,
+      crouching: player.isCrouching,
+      fallbackMode: state.fallbackMode,
+      qualityIndex: state.qualityIndex
+    };
   },
   setWeather,
   setTime,
   cycleQuality,
+  setQuality,
   toggleVehicle,
   interact,
-  pauseGame,
+  pauseGame: openPause,
   resumeGame,
-  get paused() { return paused; },
-  get engineAudioActive() { return Boolean(engineOscillator && engineGain); },
-  get qualityIndex() { return qualityIndex; },
-  get realPeopleLoaded() { return life.realPeopleLoaded; },
-  get realPeopleError() { return life.realPeopleError; },
-  get renderMode() { return composer ? 'postprocessed' : 'standard'; },
+  openSettings,
+  closeSettings,
   renderOnce() {
-    if (composer && qualityPresets[qualityIndex].post) composer.render();
+    if (composer && QUALITY_PRESETS[state.qualityIndex].post) composer.render();
     else renderer.render(scene, camera);
-  },
-  get state() { return { rainy, night, locked, paused, driving: player.isDriving, crouching: player.isCrouching }; }
+  }
 };
+
+// ---------- Main loop ----------
+let stepTimer = 0;
+let trafficTimer = 0;
+let fovCurrent = 76;
+
+function updateRain(delta) {
+  if (!rainPoints || !rainPoints.visible) return;
+  const attribute = rainPoints.geometry.attributes.position;
+  const count = Math.min(attribute.count, QUALITY_PRESETS[state.qualityIndex].rain);
+  const fall = delta * 26;
+  for (let i = 0; i < count; i++) {
+    let y = attribute.getY(i) - fall;
+    let x = attribute.getX(i) + delta * 2.2;
+    if (y < 0) {
+      y = 34 + Math.random() * 5;
+      x = (Math.random() - 0.5) * 76;
+      attribute.setZ(i, (Math.random() - 0.5) * 76);
+    }
+    if (x > 38) x -= 76;
+    attribute.setX(i, x);
+    attribute.setY(i, y);
+  }
+  attribute.needsUpdate = true;
+  rainPoints.position.x = player.position.x;
+  rainPoints.position.z = player.position.z;
+}
 
 function animate() {
   requestAnimationFrame(animate);
-  const delta = Math.min(clock.getDelta(), 0.04);
-  if (!paused) {
+  const now = performance.now();
+  const delta = Math.min((now - lastFrame) / 1000, 0.05);
+  lastFrame = now;
+
+  const simulate = !state.paused && !state.settingsOpen;
+  if (simulate) {
     elapsed += delta;
-    if (player.inVehicle) life.driveVehicle(player.inVehicle, delta, keys, player);
-    player.update(delta, keys, locked);
-    life.update(delta, elapsed, player.position);
+    if (state.autoTime) state.timeHours = (state.timeHours + delta * 0.025) % 24;
   }
-  updateEngineAudio();
 
-  const activeSunRadius = qualityPresets[qualityIndex].far * 0.15;
-  sun.position.set(player.position.x - activeSunRadius * 0.42, 105, player.position.z + activeSunRadius * 0.48);
-  sun.target.position.set(player.position.x, 0, player.position.z);
+  const controlActive = state.locked && !state.paused && !state.settingsOpen;
+  if (simulate && player.inVehicle) {
+    life.driveVehicle(player.inVehicle, delta, controlActive ? keys : new Set(), player);
+  }
+  if (simulate) {
+    player.update(delta, keys, controlActive);
+    life.update(delta, elapsed, player.position);
+    city.updateLOD(player.position);
+  }
+  applyTimeLighting();
+  if (simulate) updateRain(delta);
+
+  // Sun / moon directional light follows the player.
+  const target = player.isDriving ? player.inVehicle.group.position : player.position;
+  const lightDir = state.night ? moonDirection : sunDirection;
+  sun.target.position.set(target.x, 0, target.z);
+  sun.position.set(target.x + lightDir.x * 170, Math.max(lightDir.y * 170, 22), target.z + lightDir.z * 170);
   sun.target.updateMatrixWorld();
+  clouds.position.x = target.x;
+  clouds.position.z = target.z;
+  cloudTexture.offset.x = (cloudTexture.offset.x + delta * (state.weather === 'clear' ? 0.0018 : 0.0045)) % 1;
+  cloudTexture.offset.y = (cloudTexture.offset.y + delta * 0.0009) % 1;
 
-  if (!paused && rainy && rainDrops) {
-    const attribute = rainDrops.geometry.attributes.position;
-    for (let i = 0; i < attribute.count; i++) {
-      let y = attribute.getY(i) - delta * 23;
-      if (y < 0) y = 30 + Math.random() * 5;
-      attribute.setY(i, y);
+  // Headlight spotlight while driving at night or in bad weather.
+  const vehicle = player.inVehicle;
+  const needsHeadspot = Boolean(vehicle) && !state.paused && (state.night || state.weather === 'rain' || state.weather === 'fog');
+  carSpot.visible = needsHeadspot;
+  if (needsHeadspot) {
+    const heading = vehicle.group.rotation.y;
+    const dx = Math.sin(heading);
+    const dz = Math.cos(heading);
+    const vx = vehicle.group.position.x;
+    const vz = vehicle.group.position.z;
+    carSpot.position.set(vx + dx * 2.4, 0.9, vz + dz * 2.4);
+    carSpot.target.position.set(vx + dx * 22, 0.1, vz + dz * 22);
+    carSpot.target.updateMatrixWorld();
+    carSpot.intensity = state.weather === 'rain' || state.weather === 'fog' ? 190 : 150;
+  }
+
+  // Speed-based field of view while driving.
+  const targetFov = vehicle ? 74 + Math.min(Math.abs(vehicle.driveSpeed) / 29, 1) * 9 : 76;
+  if (Math.abs(targetFov - fovCurrent) > 0.05) {
+    fovCurrent = THREE.MathUtils.damp(fovCurrent, targetFov, 5, delta);
+    camera.fov = fovCurrent;
+    camera.updateProjectionMatrix();
+  }
+
+  // Audio state.
+  if (controlActive && !player.isDriving && player.onGround && player.speed > 0.7) {
+    stepTimer -= delta;
+    if (stepTimer <= 0) {
+      audio.footstep(player.isRunning);
+      stepTimer = player.isRunning ? 0.31 : 0.47;
     }
-    rainDrops.position.x = player.position.x;
-    rainDrops.position.z = player.position.z;
-    attribute.needsUpdate = true;
+  } else {
+    stepTimer = 0;
+  }
+  if (vehicle && controlActive && keys.has('Space') && Math.abs(vehicle.driveSpeed) > 3) audio.brake();
+  trafficTimer -= delta;
+  if (trafficTimer <= 0) {
+    trafficTimer = 0.3;
+    const proximity = life.getTrafficProximity(player.position);
+    audio.trafficGainTarget = clamp01(1 - proximity.nearest / 70) * 0.7 + Math.min(proximity.moving, 6) / 6 * 0.3;
+    audio.update(0.3, {
+      paused: state.paused || state.settingsOpen,
+      weather: state.weather,
+      night: state.night,
+      playerSpeed: player.isDriving ? 0 : player.speed,
+      driving: player.isDriving,
+      throttle: keys.has('KeyW') || keys.has('KeyS')
+    });
+  } else if (audio.context) {
+    audio.update(delta, {
+      paused: state.paused || state.settingsOpen,
+      weather: state.weather,
+      night: state.night,
+      playerSpeed: player.isDriving ? 0 : player.speed,
+      driving: player.isDriving,
+      throttle: keys.has('KeyW') || keys.has('KeyS')
+    });
+  }
+
+  if (now - lastHudUpdate > 250) {
+    lastHudUpdate = now;
+    updateClockUi();
+    const weatherLabel = document.querySelector('#weatherLabel');
+    if (weatherLabel) weatherLabel.textContent = state.night && state.weather === 'clear' ? 'شب صاف' : WEATHER_LABELS[state.weather];
   }
 
   if (!window.__TIA_CAPTURE_MODE) {
-    if (composer && qualityPresets[qualityIndex].post) composer.render();
+    if (composer && QUALITY_PRESETS[state.qualityIndex].post) composer.render();
     else renderer.render(scene, camera);
   }
 }
 
-try {
-  animate();
-  document.querySelector('#loading').classList.add('hidden');
-  document.querySelector('#hud').classList.remove('hidden');
-} catch (error) {
-  console.error(error);
-  document.querySelector('#loading span').textContent = 'خطا در راه‌اندازی شهر. کنسول مرورگر را بررسی کن.';
-}
+buildEnvMaps();
+applyEnvironment();
+animate();

@@ -22,6 +22,10 @@ const assert = (condition, message) => {
   if (!condition) throw new Error(message);
 };
 
+async function waitFor(fn, arg, timeout = 20000) {
+  await page.waitForFunction(fn, arg, { timeout, polling: 150 });
+}
+
 async function capturePng(filePath) {
   await page.evaluate(() => {
     window.__TIA_CAPTURE_MODE = true;
@@ -32,7 +36,7 @@ async function capturePng(filePath) {
       path: filePath,
       fullPage: false,
       animations: 'disabled',
-      timeout: 12000
+      timeout: 15000
     });
   } finally {
     await page.evaluate(() => { window.__TIA_CAPTURE_MODE = false; });
@@ -90,7 +94,7 @@ async function captureScenario(name, title, action) {
   }
 
   scenarios.push(item);
-  console.log(`[${item.passed ? 'PASS' : 'FAIL'}] ${title}`);
+  console.log(`[${item.passed ? 'PASS' : 'FAIL'}] ${title}${item.passed ? '' : ' — ' + item.errors.join(' | ')}`);
   return item;
 }
 
@@ -112,7 +116,7 @@ async function setPlayerPose(x, z, yaw, pitch = 0) {
     player.eyeHeight = player.standingEyeHeight;
     player.update(1 / 60, state.keys, true);
   }, { x, z, yaw, pitch });
-  await sleep(80);
+  await sleep(60);
 }
 
 async function simulatePlayerFrames(frameCount) {
@@ -131,26 +135,13 @@ async function simulatePlayerFrames(frameCount) {
   }, frameCount);
 }
 
-async function simulateVehicleFrames(frameCount) {
-  return page.evaluate(count => {
-    const state = window.TIA_CITY_TEST;
-    const vehicle = state.player.inVehicle;
-    if (!vehicle) throw new Error('The player is not inside a vehicle.');
-    for (let frame = 0; frame < count; frame++) {
-      state.life.driveVehicle(vehicle, 1 / 60, state.keys, state.player);
-      state.player.update(1 / 60, state.keys, state.locked);
-    }
-    return vehicle.group.position.toArray();
-  }, frameCount);
-}
-
 async function run() {
   await fs.rm(screenshotDirectory, { recursive: true, force: true });
   await fs.mkdir(screenshotDirectory, { recursive: true });
 
   browser = await chromium.launch({
     headless: true,
-    args: ['--no-sandbox', '--use-gl=swiftshader', '--enable-webgl', '--disable-dev-shm-usage']
+    args: ['--no-sandbox', '--use-gl=swiftshader', '--enable-webgl', '--enable-unsafe-swiftshader', '--disable-dev-shm-usage']
   });
 
   const context = await browser.newContext({
@@ -159,6 +150,7 @@ async function run() {
     reducedMotion: 'reduce'
   });
   page = await context.newPage();
+  page.setDefaultTimeout(60000);
 
   page.on('pageerror', error => consoleErrors.push('Page error: ' + error.message));
   page.on('console', message => {
@@ -166,7 +158,7 @@ async function run() {
   });
   page.on('requestfailed', request => {
     const url = request.url();
-    if (url.includes('/assets/') || url.includes('three.module.js') || url.includes('examples/jsm/')) {
+    if (url.includes('/assets/') || url.includes('three.module.js') || url.includes('examples/jsm/') || url.startsWith(baseUrl)) {
       renderingProblems.push('Failed request: ' + url + ' (' + (request.failure()?.errorText || 'unknown') + ')');
     }
   });
@@ -181,83 +173,104 @@ async function run() {
   });
 
   await page.goto(baseUrl, { waitUntil: 'domcontentloaded', timeout: 90000 });
-  await page.waitForSelector('canvas', { state: 'attached', timeout: 30000 });
-  await page.waitForFunction(() => { const canvas = document.querySelector('canvas'); const rect = canvas?.getBoundingClientRect(); return Boolean(canvas && canvas.width >= 640 && canvas.height >= 400 && rect && rect.width > 0 && rect.height > 0); }, { timeout: 30000 });
-  await page.waitForFunction(() => document.querySelector('#loading')?.classList.contains('hidden'), { timeout: 60000 });
-  await page.waitForFunction(() => Boolean(window.TIA_CITY_TEST), { timeout: 30000 });
-  await page.waitForFunction(
-    () => window.TIA_CITY_TEST?.realPeopleLoaded || window.TIA_CITY_TEST?.realPeopleError,
-    { timeout: 60000 }
-  );
+  await waitFor(() => Boolean(window.TIA_CITY_TEST), null, 120000);
+  await waitFor(() => document.querySelector('#loading')?.classList.contains('hidden'), null, 60000);
+  await waitFor(() => window.TIA_CITY_TEST?.realPeopleLoaded || window.TIA_CITY_TEST?.realPeopleError, null, 60000);
 
   await page.evaluate(() => {
     const state = window.TIA_CITY_TEST;
     while (state.qualityIndex !== 0) state.cycleQuality();
   });
-  await sleep(350);
-  console.log('[VISUAL QA] Using economy render preset for deterministic SwiftShader captures.');
+  await sleep(250);
+  console.log('[VISUAL QA] Using economy render preset for SwiftShader captures.');
 
-  await captureScenario('homepage', '01. Homepage and start screen', async () => {
-    assert((await page.title()).includes('TIA CITY'), 'The document title is incorrect.');
-    assert(await page.locator('#startScreen').isVisible(), 'The initial start screen is not visible.');
-    assert(await page.locator('canvas').isVisible(), 'The WebGL canvas is not visible.');
-    return 'Start screen and rendered city canvas are present.';
+  const assetResponse = await page.request.get(baseUrl.replace(/\/$/, '') + '/assets/people/quaternius-human.glb');
+  if (!assetResponse.ok()) missingAssets.push('assets/people/quaternius-human.glb: HTTP ' + assetResponse.status());
+
+  await captureScenario('start-screen', '01. Start screen and clean HUD', async () => {
+    const data = await page.evaluate(() => ({
+      title: document.title,
+      startVisible: !document.querySelector('#startScreen')?.classList.contains('hidden'),
+      startRect: document.querySelector('.start-card')?.getBoundingClientRect().toJSON(),
+      hudHidden: document.querySelector('#hud')?.classList.contains('hidden'),
+      canvas: document.querySelector('canvas')?.getBoundingClientRect().toJSON(),
+      canvasPixels: [document.querySelector('canvas').width, document.querySelector('canvas').height],
+      loadingHidden: document.querySelector('#loading')?.classList.contains('hidden'),
+      startButtons: [...document.querySelectorAll('#startScreen button')].map(button => button.textContent.trim())
+    }));
+    assert(data.title.includes('TIA CITY'), 'Document title is incorrect.');
+    assert(data.startVisible && data.hudHidden, 'Start screen must be visible and the in-game HUD must be hidden on the menu.');
+    assert(data.loadingHidden, 'Loading overlay is still visible.');
+    assert(data.canvasPixels[0] >= 640 && data.canvasPixels[1] >= 400, 'Canvas resolution is too small.');
+    assert(data.startButtons.some(text => text.includes('ورود')) && data.startButtons.some(text => text.includes('تنظیمات')), 'Start screen must offer play and settings buttons.');
+    return `Start card ${Math.round(data.startRect.width)}×${Math.round(data.startRect.height)}px, canvas ${data.canvasPixels.join('×')}, HUD hidden.`;
   });
 
-  const assetUrl = baseUrl.replace(/\/$/, '') + '/assets/people/quaternius-human.glb';
-  const modelResponse = await page.request.get(assetUrl);
-  if (!modelResponse.ok()) missingAssets.push('assets/people/quaternius-human.glb: HTTP ' + modelResponse.status());
-  assert(modelResponse.ok(), 'Bundled rigged human GLB is not reachable.');
-
-  await page.evaluate(() => {
-    const state = window.TIA_CITY_TEST;
-    state.locked = true;
-    document.querySelector('#startScreen').classList.add('hidden');
-    state.keys.clear();
-    state.player.position.set(9.4, 0, 13);
-    state.player.yaw = Math.PI;
-    state.player.pitch = 0;
-    state.player.update(1 / 60, new Set(), true);
-  });
-  await sleep(350);
-
-  await captureScenario('first-person', '02. First-person eye view and visible body', async () => {
+  await captureScenario('first-person-view', '02. First-person view without hands or body', async () => {
+    await setPlayerPose(9, 20.5, Math.PI, 0);
     const data = await page.evaluate(() => {
       const state = window.TIA_CITY_TEST;
       return {
         eyeHeight: state.player.eyeHeight,
         cameraY: state.camera.position.y,
-        handCount: state.player.viewModel.userData.hands?.length || 0,
-        bodyVisible: state.player.viewModel.userData.body?.visible,
+        cameraChildren: state.camera.children.length,
         renderCalls: state.renderer.info.render.calls,
-        webgl2: state.renderer.capabilities.isWebGL2
+        webgl2: state.renderer.capabilities.isWebGL2,
+        hint: document.querySelector('#bottomHint')?.textContent,
+        hudVisible: !document.querySelector('#hud')?.classList.contains('hidden')
       };
     });
     assert(Math.abs(data.cameraY - data.eyeHeight) < 0.25, 'Camera is not at human eye height.');
-    assert(data.handCount === 2, 'The first-person hand models are missing.');
-    assert(data.bodyVisible, 'The lower-body view model is hidden.');
-    assert(data.renderCalls > 10, 'Scene draw calls are unexpectedly low.');
-    assert(data.webgl2, 'WebGL2 is not active in the browser.');
-    return `Eye height ${data.eyeHeight.toFixed(2)}m · 2 hands · WebGL2 · ${data.renderCalls} draw calls.`;
+    assert(data.cameraChildren === 0, 'No hand or body model may be attached to the first-person camera.');
+    assert(!('viewModel' in await page.evaluate(() => window.TIA_CITY_TEST.player)), 'Player must not expose a first-person body view model.');
+    assert(data.renderCalls > 20, 'Scene draw calls are unexpectedly low.');
+    assert(data.webgl2, 'WebGL2 is not active.');
+    assert(data.hudVisible, 'HUD is not visible during gameplay.');
+    return `Eye height ${data.eyeHeight.toFixed(2)}m · no camera-attached body · WebGL2 · ${data.renderCalls} draw calls.`;
   });
 
-  await captureScenario('first-person-body', '03. Visible body while looking down', async () => {
-    await page.evaluate(() => {
+  await captureScenario('look-down', '03. Looking down shows city ground, not a body', async () => {
+    const data = await page.evaluate(() => {
       const player = window.TIA_CITY_TEST.player;
       player.pitch = 1.05;
       player.update(1 / 60, new Set(), true);
+      return { pitch: player.pitch, cameraChildren: player.camera.children.length, cameraY: player.camera.position.y };
     });
-    const bodyVisible = await page.evaluate(() => window.TIA_CITY_TEST.player.viewModel.userData.body.visible);
-    assert(bodyVisible, 'The first-person body model is hidden.');
-    return 'Camera is pitched down with body and hands attached to the first-person view model.';
+    assert(data.cameraChildren === 0, 'A body or hands mesh appeared on the camera while looking down.');
+    assert(data.cameraY > 1.5, 'Looking down moved the camera off the player eye position.');
+    return 'Camera pitched down; the ground and sidewalk are visible with no body mesh.';
   });
 
-  await captureScenario('city-overview', '04. City overview from first-person camera', async () => {
-    await setPlayerPose(9.4, 13, Math.PI - 0.48, 0.2);
-    return 'First-person camera facing the connected city blocks.';
+  await captureScenario('street-spawn', '04. Tree-lined street at spawn', async () => {
+    await setPlayerPose(9, 20.5, Math.PI, 0.01);
+    const data = await page.evaluate(() => ({
+      colliders: window.TIA_CITY_TEST.city.colliders.length,
+      drawCalls: window.TIA_CITY_TEST.renderer.info.render.calls,
+      meshes: (() => { let count = 0; window.TIA_CITY_TEST.scene.traverse(object => { if (object.isMesh) count++; }); return count; })(),
+      instanced: (() => { let count = 0; window.TIA_CITY_TEST.scene.traverse(object => { if (object.isInstancedMesh) count++; }); return count; })()
+    }));
+    assert(data.colliders >= 20, 'The city did not generate enough collision volumes.');
+    assert(data.drawCalls > 20 && data.drawCalls < 320, 'Draw call count is outside the expected range for the economy preset.');
+    assert(data.instanced >= 10, 'Instanced props are missing.');
+    return `City uses merged batches and instancing: ${data.drawCalls} draw calls, ${data.meshes} meshes, ${data.instanced} instanced groups.`;
   });
 
-  await captureScenario('movement-forward', '05. Forward movement', async () => {
+  await captureScenario('crosswalk-view', '05. Crosswalk, lane markings and traffic lane', async () => {
+    await setPlayerPose(1.2, 0, 2.0, 0.02);
+    return 'First-person view along the avenue with crosswalk and lane markings.';
+  });
+
+  await captureScenario('storefronts', '06. Storefront row across the street', async () => {
+    await setPlayerPose(-1.2, 26, Math.PI / 2, 0.04);
+    return 'View toward the storefront facades and signs.';
+  });
+
+  await captureScenario('park-edge', '07. Park edge with trees and benches', async () => {
+    await setPlayerPose(-1.0, 42, -Math.PI / 2, 0.03);
+    return 'View across the street toward the park.';
+  });
+
+  await captureScenario('walk-forward', '08. Forward movement with W', async () => {
     await setPlayerPose(0, 0, 0, 0);
     const start = await page.evaluate(() => window.TIA_CITY_TEST.player.position.clone().toArray());
     await page.keyboard.down('w');
@@ -265,12 +278,12 @@ async function run() {
     const state = await simulatePlayerFrames(90);
     await page.keyboard.up('w');
     const distance = Math.hypot(state.position[0] - start[0], state.position[2] - start[2]);
-    assert(inputReceived, 'W keydown was not received by the game input handler.');
-    assert(distance > 2.5, 'W did not move the first-person player along an open road.');
-    return `W event received; deterministic 90-frame movement: ${distance.toFixed(2)}m.`;
+    assert(inputReceived, 'W keydown was not received.');
+    assert(distance > 2.5, 'W did not move the player along the open road.');
+    return `W received; 90-frame movement ${distance.toFixed(2)}m.`;
   });
 
-  await captureScenario('movement-left-right', '06. Left and right strafing', async () => {
+  await captureScenario('strafe-left-right', '09. Left and right strafing with A and D', async () => {
     await setPlayerPose(0, 0, 0, 0);
     const startLeft = await page.evaluate(() => window.TIA_CITY_TEST.player.position.x);
     await page.keyboard.down('a');
@@ -287,12 +300,12 @@ async function run() {
     await page.keyboard.up('d');
     const rightDelta = rightState.position[0] - startRight;
 
-    assert(leftReceived && leftDelta < -0.8, 'A did not strafe left on the open road.');
-    assert(rightReceived && rightDelta > 0.8, 'D did not strafe right on the open road.');
-    return `A: ${leftDelta.toFixed(2)}m left · D: ${rightDelta.toFixed(2)}m right.`;
+    assert(leftReceived && leftDelta < -0.8, 'A did not strafe left.');
+    assert(rightReceived && rightDelta > 0.8, 'D did not strafe right.');
+    return `A: ${leftDelta.toFixed(2)}m · D: +${rightDelta.toFixed(2)}m.`;
   });
 
-  await captureScenario('running', '07. Running with Shift', async () => {
+  await captureScenario('run-forward', '10. Running with Shift + W', async () => {
     await setPlayerPose(0, 0, 0, 0);
     const start = await page.evaluate(() => window.TIA_CITY_TEST.player.position.clone().toArray());
     await page.keyboard.down('Shift');
@@ -303,222 +316,592 @@ async function run() {
     await page.keyboard.up('Shift');
     const distance = Math.hypot(state.position[0] - start[0], state.position[2] - start[2]);
     assert(inputReceived, 'Shift + W keydown was not received.');
-    assert(distance > 4, 'Shift + W did not run the player along the open road.');
-    return `Shift + W received; deterministic run distance: ${distance.toFixed(2)}m.`;
+    assert(distance > 4, 'Shift + W did not run the player along the road.');
+    return `Shift + W received; run distance ${distance.toFixed(2)}m.`;
   });
 
-  await captureScenario('crouching', '08. CTRL crouch height', async () => {
+  await captureScenario('crouch-eye', '11. Crouching with Ctrl', async () => {
+    await setPlayerPose(0, 0, 0, 0);
     await page.keyboard.down('Control');
     const crouchInput = await page.evaluate(() => window.TIA_CITY_TEST.player.isCrouching && (window.TIA_CITY_TEST.keys.has('ControlLeft') || window.TIA_CITY_TEST.keys.has('ControlRight')));
     const state = await simulatePlayerFrames(36);
     await page.keyboard.up('Control');
-    assert(crouchInput, 'CTRL keydown did not activate crouching.');
-    assert(state.eyeHeight < 1.25, 'CTRL did not lower the player eye height.');
-    return `CTRL event received; crouched eye height: ${state.eyeHeight.toFixed(2)}m.`;
+    assert(crouchInput, 'Ctrl keydown did not activate crouching.');
+    assert(state.eyeHeight < 1.25, 'Ctrl did not lower the eye height.');
+    return `Ctrl received; crouched eye height ${state.eyeHeight.toFixed(2)}m.`;
   });
 
-  await captureScenario('jumping', '09. Space jump and landing', async () => {
+  await captureScenario('jump-air', '12. Space jump and landing', async () => {
     await setPlayerPose(0, 0, 0, 0);
     await page.keyboard.down('Space');
     const startState = await simulatePlayerFrames(1);
-    const inAir = startState.jumpHeight > 0;
     await page.keyboard.up('Space');
-    const landedState = await simulatePlayerFrames(90);
-    const landed = landedState.onGround && landedState.jumpHeight === 0;
-    assert(inAir, 'Space did not start a jump.');
-    assert(landed, 'The player did not land back on the ground.');
-    return 'Space event received; deterministic jump and grounded landing both passed.';
+    const air = startState.jumpHeight > 0 && !startState.onGround;
+    const landedState = await simulatePlayerFrames(120);
+    assert(air, 'Space did not start a jump.');
+    assert(landedState.onGround && landedState.jumpHeight === 0, 'The player did not land back on the ground.');
+    return 'Jump started in the air and landed on the sidewalk.';
   });
 
-  await captureScenario('interaction', '10. E interaction with nearby pedestrian', async () => {
+  await captureScenario('pedestrian-talk', '13. E interaction with a pedestrian', async () => {
     const target = await page.evaluate(() => {
-      const person = window.TIA_CITY_TEST.life.people.find(item => item.model);
-      return { x: person.model.position.x, z: person.model.position.z };
+      const game = window.TIA_CITY_TEST;
+      const idle = game.life.people.filter(item => item.holder && item.index < game.life.activePedestrians && item.kind === 'idle');
+      const person = idle.find(item => Math.abs(item.baseZ - 37.5) < 0.5) || idle[0];
+      return { x: person.baseX, z: person.baseZ };
     });
-    await setPlayerPose(target.x, target.z - 2.8, Math.PI, 0);
+    await setPlayerPose(target.x, target.z + 2.6, 0, -0.03);
     await page.keyboard.press('e');
+    await sleep(120);
     const toast = await page.locator('#toast').textContent();
-    assert(toast && toast.includes('عابر'), 'E interaction did not show a nearby pedestrian response.');
-    return 'Nearby pedestrian interaction returned visible feedback.';
+    assert(toast && toast.includes('عابر'), 'E interaction did not show the pedestrian response. Got: ' + toast);
+    return 'E greeted the nearby pedestrian and the toast confirmed it.';
   });
 
-  await captureScenario('camera-look', '11. Mouse camera look', async () => {
-    const before = await page.evaluate(() => window.TIA_CITY_TEST.player.yaw);
-    await page.evaluate(() => window.TIA_CITY_TEST.player.look(180, -35));
-    const after = await page.evaluate(() => window.TIA_CITY_TEST.player.yaw);
-    assert(Math.abs(after - before) > 0.1, 'Mouse movement did not rotate the first-person camera.');
-    return 'Mouse-look changed the camera yaw and pitch.';
+  await captureScenario('camera-turn', '14. Mouse look rotates the camera', async () => {
+    await setPlayerPose(9, 20.5, Math.PI, 0);
+    const before = await page.evaluate(() => ({ yaw: window.TIA_CITY_TEST.player.yaw, pitch: window.TIA_CITY_TEST.player.pitch }));
+    await page.evaluate(() => window.TIA_CITY_TEST.player.look(240, -40));
+    const after = await page.evaluate(() => ({ yaw: window.TIA_CITY_TEST.player.yaw, pitch: window.TIA_CITY_TEST.player.pitch }));
+    assert(Math.abs(after.yaw - before.yaw) > 0.1, 'Mouse look did not change yaw.');
+    assert(Math.abs(after.pitch - before.pitch) > 0.05, 'Mouse look did not change pitch.');
+    return 'Mouse look changed yaw and pitch.';
   });
 
-  await captureScenario('buildings', '12. Building facade visibility', async () => {
-    await setPlayerPose(9.4, 13, 2.1, 0.04);
+  await captureScenario('building-facades', '15. Building facades and shop signs', async () => {
+    await setPlayerPose(-1.2, 32, Math.PI / 2, 0.06);
     const data = await page.evaluate(() => ({
       buildingColliders: window.TIA_CITY_TEST.city.colliders.length,
       drawCalls: window.TIA_CITY_TEST.renderer.info.render.calls
     }));
-    assert(data.buildingColliders >= 20, 'The city did not generate enough building collision volumes.');
-    assert(data.drawCalls > 30, 'The building scene did not produce enough draw calls.');
-    return `${data.buildingColliders} building collision volumes · ${data.drawCalls} draw calls.`;
+    assert(data.buildingColliders >= 20, 'Not enough building collision volumes.');
+    assert(data.drawCalls > 20, 'Scene draw calls are unexpectedly low.');
+    return `${data.buildingColliders} collision volumes · ${data.drawCalls} draw calls.`;
   });
 
-  await captureScenario('pedestrians', '13. Rigged pedestrians', async () => {
+  await captureScenario('pedestrians-rigged', '16. Rigged human pedestrians walking on sidewalks', async () => {
+    await setPlayerPose(9, 20.5, Math.PI, 0.01);
     const ped = await page.evaluate(() => {
-      const models = window.TIA_CITY_TEST.life.people.filter(person => person.model);
+      const game = window.TIA_CITY_TEST;
+      const people = game.life.people;
+      const models = people.filter(person => person.model);
       const heights = models.map(person => person.modelHeight).filter(Number.isFinite);
+      const colored = models.filter(person => {
+        let hasColor = false;
+        person.model.traverse(object => { if (object.isMesh && object.geometry.attributes.color) hasColor = true; });
+        return hasColor;
+      }).length;
+      const walkers = people.filter(person => person.kind === 'walk' && person.holder && person.index < game.life.activePedestrians);
+      const before = walkers.map(person => ({ x: person.holder.position.x, z: person.holder.position.z }));
+      for (let i = 0; i < 120; i++) game.life.update(1 / 60, game.life.elapsed + i / 60, game.player.position);
+      const moved = walkers.filter((person, i) => Math.hypot(person.holder.position.x - before[i].x, person.holder.position.z - before[i].z) > 0.4).length;
       return {
-        loaded: window.TIA_CITY_TEST.realPeopleLoaded,
+        loaded: game.realPeopleLoaded,
         modeled: models.length,
-        fallback: window.TIA_CITY_TEST.life.people.filter(person => !person.model).length,
+        fallback: people.filter(person => !person.model).length,
         minHeight: heights.length ? Math.min(...heights) : 0,
-        maxHeight: heights.length ? Math.max(...heights) : 0
+        maxHeight: heights.length ? Math.max(...heights) : 0,
+        colored,
+        active: game.life.activePedestrians,
+        walkers: walkers.length,
+        moved
       };
     });
-    assert(ped.loaded && ped.modeled === 22, 'All 22 pedestrians must use the rigged human GLB model.');
-    assert(ped.minHeight >= 1.5 && ped.maxHeight <= 1.95, 'Rigged pedestrian models are not normalized to human scale.');
-    assert(ped.fallback === 0, 'Procedural mannequin fallback pedestrians must never be shown.');
-    const nearest = await page.evaluate(() => {
-      const person = window.TIA_CITY_TEST.life.people.find(item => item.model);
-      return { x: person.model.position.x, z: person.model.position.z };
+    assert(ped.loaded && ped.modeled === 22, 'All 22 pedestrian slots must use the bundled rigged human model.');
+    assert(ped.fallback === 0, 'Mannequin fallback pedestrians must not exist.');
+    assert(ped.minHeight >= 1.45 && ped.maxHeight <= 2.0, 'Pedestrian heights are not human scale.');
+    assert(ped.colored === 22, 'Every pedestrian must have skin and clothing colors.');
+    assert(ped.walkers >= 6 && ped.moved >= Math.ceil(ped.walkers * 0.8), 'Walking pedestrians did not move along the sidewalks.');
+    return `${ped.modeled} rigged humans (${ped.minHeight.toFixed(2)}–${ped.maxHeight.toFixed(2)}m), ${ped.active} active in economy preset, ${ped.moved}/${ped.walkers} walkers moved.`;
+  });
+
+  await captureScenario('pedestrians-closeup', '17. Close view of a pedestrian', async () => {
+    const pose = await page.evaluate(() => {
+      const game = window.TIA_CITY_TEST;
+      const player = game.player;
+      const candidate = game.life.people
+        .filter(person => person.kind === 'walk' && person.holder && person.index < game.life.activePedestrians && person.holder.visible)
+        .sort((a, b) => Math.hypot(a.holder.position.x - 9, a.holder.position.z - 20.5) - Math.hypot(b.holder.position.x - 9, b.holder.position.z - 20.5))[0];
+      const dirX = candidate.axis === 'x' ? candidate.dir : 0;
+      const dirZ = candidate.axis === 'z' ? candidate.dir : 0;
+      const px = candidate.holder.position.x + dirX * 2.5;
+      const pz = candidate.holder.position.z + dirZ * 2.5;
+      const yaw = Math.atan2(-(candidate.holder.position.x - px), -(candidate.holder.position.z - pz));
+      return { px, pz, yaw, height: candidate.modelHeight, index: candidate.index };
     });
-    await setPlayerPose(nearest.x, nearest.z - 3.2, Math.PI, 0);
-    return `${ped.modeled} rigged human pedestrians active at ${ped.minHeight.toFixed(2)}–${ped.maxHeight.toFixed(2)}m; no mannequin fallbacks.`;
+    await setPlayerPose(pose.px, pose.pz, pose.yaw, -0.04);
+    await sleep(120);
+    assert(pose.height >= 1.45 && pose.height <= 2.0, 'Close-up pedestrian height is off.');
+    return `Close-up of rigged pedestrian #${pose.index} (${pose.height.toFixed(2)}m) with walk animation.`;
   });
 
-  await captureScenario('traffic', '14. Moving traffic and traffic lights', async () => {
-    await setPlayerPose(3.1, 15, Math.PI, 0.02);
-    const before = await page.evaluate(() => window.TIA_CITY_TEST.life.vehicles[0].group.position.z);
-    await sleep(550);
-    const after = await page.evaluate(() => window.TIA_CITY_TEST.life.vehicles[0].group.position.z);
-    assert(before !== after, 'Traffic vehicles did not move.');
-    return 'Vehicle position changed during the visual capture window.';
+  await captureScenario('traffic-flow', '18. Moving traffic, parked cars and signals', async () => {
+    await setPlayerPose(1.2, 0, 2.0, 0.02);
+    const traffic = await page.evaluate(() => {
+      const game = window.TIA_CITY_TEST;
+      const cars = game.life.trafficVehicles.filter(vehicle => vehicle.active);
+      const before = cars.map(vehicle => vehicle.group.position.clone());
+      for (let i = 0; i < 120; i++) game.life.update(1 / 60, game.life.elapsed + i / 60, game.player.position);
+      const moved = cars.filter((vehicle, i) => before[i].distanceTo(vehicle.group.position) > 1).length;
+      const states = new Set();
+      for (let t = 0; t < 18; t += 1.5) {
+        game.life.elapsed = t;
+        states.add(game.life.signalState('z') + '/' + game.life.signalState('x'));
+      }
+      return {
+        total: game.life.vehicles.length,
+        active: cars.length,
+        moved,
+        parked: game.life.vehicles.filter(vehicle => vehicle.parked).length,
+        bus: game.life.vehicles.some(vehicle => vehicle.isBus),
+        signalStates: [...states]
+      };
+    });
+    assert(traffic.active >= 4 && traffic.total >= 20, 'Traffic fleet is incomplete.');
+    assert(traffic.moved >= Math.max(1, Math.ceil(traffic.active * 0.5)), 'Traffic vehicles did not move.');
+    assert(traffic.parked >= 4 && traffic.bus, 'Parked cars or bus are missing.');
+    assert(traffic.signalStates.length >= 3, 'Traffic signals did not alternate between road directions.');
+    return `${traffic.total} vehicles (${traffic.active} active, ${traffic.parked} parked + bus); ${traffic.moved}/${traffic.active} moved; signals: ${traffic.signalStates.join(', ')}.`;
   });
 
-  await captureScenario('vehicle-interior', '15. First-person vehicle interior', async () => {
+  await captureScenario('vehicle-cockpit', '19. First-person vehicle cockpit', async () => {
     await page.evaluate(() => {
-      const state = window.TIA_CITY_TEST;
-      const vehicle = state.life.vehicles.find(item => !item.isBus && !item.driven && !item.parked);
-      if (!vehicle) throw new Error('No drivable vehicle is available.');
-      state.player.position.set(vehicle.group.position.x, 0, vehicle.group.position.z - 4.5);
-      state.player.yaw = vehicle.group.rotation.y;
-      state.player.pitch = 0;
-      state.player.update(1 / 60, new Set(), true);
+      const game = window.TIA_CITY_TEST;
+      const vehicle = game.life.vehicles.find(item => item.parked && !item.isBus);
+      vehicle.group.position.set(-3.1, 0, -30);
+      vehicle.heading = Math.PI;
+      vehicle.group.rotation.y = Math.PI;
+      game.player.position.set(-3.1, 0, -34.2);
+      game.player.yaw = Math.PI;
+      game.player.pitch = 0;
+      game.player.update(1 / 60, new Set(), true);
     });
     await page.keyboard.press('f');
-    await sleep(300);
-    const data = await page.evaluate(() => ({
-      driving: window.TIA_CITY_TEST.player.isDriving,
-      panelMode: document.querySelector('#keyPanel')?.dataset.mode,
-      viewModelVisible: window.TIA_CITY_TEST.player.viewModel.visible,
-      engineAudioActive: window.TIA_CITY_TEST.engineAudioActive
-    }));
-    assert(data.driving, 'F did not enter the vehicle.');
-    assert(data.panelMode === 'vehicle', 'The right-side panel did not switch to vehicle controls.');
-    assert(!data.viewModelVisible, 'First-person hands or body view model must remain hidden.');
-    assert(data.engineAudioActive, 'The synthesized vehicle engine sound did not start.');
-    return 'F entered a drivable vehicle; the camera stayed first-person, the control panel changed mode and engine audio started.';
+    await waitFor(() => window.TIA_CITY_TEST.player.isDriving, null, 20000);
+    const data = await page.evaluate(() => {
+      const game = window.TIA_CITY_TEST;
+      const vehicle = game.player.inVehicle;
+      return {
+        driving: game.player.isDriving,
+        panelMode: document.querySelector('#keyPanel')?.dataset.mode,
+        panelHasCarKeys: [...document.querySelectorAll('#keyPanel kbd')].some(kbd => kbd.textContent.trim() === 'W'),
+        cameraChildren: game.player.camera.children.length,
+        cameraHeight: game.player.camera.position.y,
+        cameraDistance: Math.hypot(game.player.camera.position.x - vehicle.group.position.x, game.player.camera.position.z - vehicle.group.position.z),
+        engineAudioActive: game.engineAudioActive
+      };
+    });
+    assert(data.driving, 'F did not enter the parked vehicle.');
+    assert(data.panelMode === 'vehicle', 'Key panel did not switch to vehicle controls.');
+    assert(data.cameraChildren === 0, 'Unexpected mesh attached to the driving camera.');
+    assert(data.cameraHeight > 1.0 && data.cameraHeight < 2.2 && data.cameraDistance < 1.0, 'Driving camera is not seated inside the car.');
+    assert(data.engineAudioActive, 'Engine audio did not start.');
+    return `F entered the car; first-person seat at ${data.cameraHeight.toFixed(2)}m; engine audio on.`;
   });
 
-  await captureScenario('vehicle-driving', '16. Vehicle movement and controls', async () => {
-    await page.evaluate(() => {
-      const state = window.TIA_CITY_TEST;
-      const vehicle = state.player.inVehicle;
-      vehicle.group.position.set(0, 0, 0);
+  await captureScenario('vehicle-drive', '20. Driving input, steering and braking', async () => {
+    const data = await page.evaluate(() => {
+      const game = window.TIA_CITY_TEST;
+      const vehicle = game.player.inVehicle;
+      const trafficState = game.life.trafficVehicles.map(item => ({ item, active: item.active, visible: item.group.visible }));
+      game.life.trafficVehicles.forEach(item => { item.active = false; item.group.visible = false; });
+      vehicle.group.position.set(0, 0, -40);
       vehicle.group.rotation.y = 0;
       vehicle.heading = 0;
       vehicle.driveSpeed = 0;
-      state.player.position.set(0, 0, 0);
-      state.player.yaw = Math.PI;
+      const start = vehicle.group.position.clone();
+      game.keys.add('KeyW');
+      for (let i = 0; i < 90; i++) {
+        game.life.driveVehicle(vehicle, 1 / 60, game.keys, game.player);
+        game.player.update(1 / 60, game.keys, true);
+      }
+      game.keys.clear();
+      const moved = vehicle.group.position.distanceTo(start);
+      const forwardSpeed = vehicle.driveSpeed;
+      game.keys.add('KeyW');
+      game.keys.add('KeyD');
+      for (let i = 0; i < 40; i++) {
+        game.life.driveVehicle(vehicle, 1 / 60, game.keys, game.player);
+        game.player.update(1 / 60, game.keys, true);
+      }
+      game.keys.clear();
+      const steeredHeading = vehicle.heading;
+      game.keys.add('Space');
+      for (let i = 0; i < 90; i++) {
+        game.life.driveVehicle(vehicle, 1 / 60, game.keys, game.player);
+        game.player.update(1 / 60, game.keys, true);
+      }
+      game.keys.clear();
+      const brakedSpeed = vehicle.driveSpeed;
+      trafficState.forEach(({ item, active, visible }) => { item.active = active; item.group.visible = visible; });
+      game.life.setDensity(0.5, 0.55);
+      game.life.trafficVehicles.forEach(item => { item.group.visible = item.active; });
+      vehicle.group.position.set(-3.1, 0, -45);
+      vehicle.heading = Math.PI;
+      vehicle.group.rotation.y = Math.PI;
+      vehicle.driveSpeed = 7;
+      vehicle.steerAngle = 0;
+      game.player.update(1 / 60, new Set(), true);
+      return { moved, forwardSpeed, steeredHeading, brakedSpeed, wheelSpin: vehicle.wheelSpin };
     });
-    const before = await page.evaluate(() => window.TIA_CITY_TEST.player.inVehicle.group.position.clone().toArray());
-    await page.keyboard.down('w');
-    const inputReceived = await page.evaluate(() => window.TIA_CITY_TEST.keys.has('KeyW'));
-    const after = await simulateVehicleFrames(45);
-    await page.keyboard.up('w');
-    const displacement = Math.hypot(after[0] - before[0], after[2] - before[2]);
-    assert(inputReceived, 'W keydown was not received while driving.');
-    assert(displacement > 0.8, 'W did not move the driven vehicle along the open road.');
-    return `W event received; deterministic vehicle displacement: ${displacement.toFixed(2)}m.`;
+    assert(data.moved > 1.5 && data.forwardSpeed > 3, 'W did not accelerate the car.');
+    assert(Math.abs(data.steeredHeading) > 0.08, 'D did not steer the car.');
+    assert(Math.abs(data.brakedSpeed) < Math.abs(data.forwardSpeed) * 0.4, 'Space did not brake the car.');
+    return `W moved ${data.moved.toFixed(1)}m at ${data.forwardSpeed.toFixed(1)}m/s; steer ${data.steeredHeading.toFixed(2)}rad; brake to ${data.brakedSpeed.toFixed(1)}m/s.`;
   });
 
-  await page.keyboard.press('f');
-  await sleep(220);
-
-  await captureScenario('night-scene', '17. Night lighting', async () => {
-    await page.evaluate(() => window.TIA_CITY_TEST.setTime());
-    await sleep(350);
-    const state = await page.evaluate(() => window.TIA_CITY_TEST.state.night);
-    assert(state, 'Night mode did not activate.');
-    return 'Night sky, ambient lighting and emissive city surfaces switched on.';
+  await captureScenario('vehicle-exit', '21. Exit vehicle and on-foot controls restore', async () => {
+    await page.keyboard.press('f');
+    await waitFor(() => !window.TIA_CITY_TEST.player.isDriving, null, 20000);
+    const data = await page.evaluate(() => {
+      const game = window.TIA_CITY_TEST;
+      return {
+        driving: game.player.isDriving,
+        panelMode: document.querySelector('#keyPanel')?.dataset.mode,
+        engineAudio: game.engineAudioActive,
+        toast: document.querySelector('#toast')?.textContent,
+        reenterable: Boolean(game.life.getNearestVehicle(game.player.position, 5.5)?.vehicle),
+        cameraHeight: game.player.camera.position.y
+      };
+    });
+    assert(!data.driving, 'F did not exit the vehicle.');
+    assert(data.panelMode === 'on-foot', 'Key panel did not return to on-foot mode.');
+    assert(!data.engineAudio, 'Engine audio did not stop after exit.');
+    assert(data.reenterable, 'The exited car is not enterable again.');
+    assert(Math.abs(data.cameraHeight - 1.68) < 0.25, 'Camera did not return to standing eye height.');
+    return 'Exited to the pavement; car is enterable again and engine audio stopped.';
   });
 
-  await captureScenario('rainy-scene', '18. Rain and wet road', async () => {
-    await page.evaluate(() => window.TIA_CITY_TEST.setWeather());
-    await sleep(450);
-    const state = await page.evaluate(() => ({
-      rainy: window.TIA_CITY_TEST.state.rainy,
-      rainVisible: window.TIA_CITY_TEST.scene.children.some(child => child.isPoints && child.visible)
-    }));
-    assert(state.rainy && state.rainVisible, 'Rain particle system is not visible.');
-    return 'Rain particle system and wet surface mode are active.';
+  await captureScenario('night-street', '22. Night lighting, lit windows and street lamps', async () => {
+    await setPlayerPose(-3.1, -12, Math.PI, 0.02);
+    await page.evaluate(() => window.TIA_CITY_TEST.setTime(22.5));
+    await sleep(250);
+    const data = await page.evaluate(() => {
+      const game = window.TIA_CITY_TEST;
+      const materials = game.city.materials;
+      return {
+        night: game.state.night,
+        clock: document.querySelector('#clock')?.textContent,
+        windowLit: materials.windowLit.emissiveIntensity,
+        lampHex: materials.lamp.color.getHexString(),
+        roadRoughness: materials.road.roughness
+      };
+    });
+    assert(data.night, 'Night state did not activate.');
+    assert(data.clock === '22:30', 'Clock did not update to 22:30.');
+    assert(data.windowLit > 0.8, 'Window emissive lighting is not on at night.');
+    assert(data.roadRoughness > 0.7, 'Road should be dry at night in clear weather.');
+    return `Clock ${data.clock}; window emissive ${data.windowLit}; lamp color #${data.lampHex}.`;
   });
 
-  await captureScenario('ui-controls', '19. UI controls and key state', async () => {
+  await captureScenario('rain-day', '23. Daytime rain and wet reflective road', async () => {
+    await page.evaluate(() => { window.TIA_CITY_TEST.setWeather('rain'); window.TIA_CITY_TEST.setTime(15); });
+    await setPlayerPose(1.2, 0, 2.0, 0.02);
+    await sleep(250);
+    const data = await page.evaluate(() => {
+      const game = window.TIA_CITY_TEST;
+      const rain = game.scene.getObjectByName('rain');
+      const stars = game.scene.getObjectByName('stars');
+      return {
+        rainy: game.state.rainy,
+        weather: game.state.weather,
+        rainVisible: Boolean(rain && rain.visible),
+        rainCount: rain ? rain.geometry.attributes.position.count : 0,
+        starsHidden: !stars || !stars.visible,
+        wetRoughness: game.city.materials.road.roughness,
+        weatherLabel: document.querySelector('#weatherButton')?.textContent,
+        fogNear: game.scene.fog.near
+      };
+    });
+    assert(data.rainy && data.weather === 'rain', 'Rain weather did not activate.');
+    assert(data.rainVisible && data.rainCount >= 500, 'Rain particle system is not visible. ' + JSON.stringify(data));
+    assert(data.starsHidden, 'Stars must be hidden while it rains.');
+    assert(data.wetRoughness < 0.4, 'Wet road reflectivity did not activate.');
+    return `Rain active with ${data.rainCount} particles; road roughness ${data.wetRoughness.toFixed(2)}; HUD: ${data.weatherLabel}.`;
+  });
+
+  await captureScenario('rain-night', '24. Night rain with headlights and lamp pools', async () => {
+    await page.evaluate(() => window.TIA_CITY_TEST.setTime(22.5));
+    await setPlayerPose(-3.1, -12, Math.PI, 0.02);
+    await sleep(250);
+    const data = await page.evaluate(() => {
+      const game = window.TIA_CITY_TEST;
+      return { night: game.state.night, rainy: game.state.rainy, wet: game.city.materials.road.roughness < 0.4 };
+    });
+    assert(data.night && data.rainy && data.wet, 'Night rain state is incomplete.');
+    return 'Night + rain: wet road, rain streaks, lit windows and car lights.';
+  });
+
+  await captureScenario('fog-morning', '25. Foggy morning', async () => {
+    await page.evaluate(() => { window.TIA_CITY_TEST.setWeather('fog'); window.TIA_CITY_TEST.setTime(8.2); });
+    await setPlayerPose(9, 20.5, Math.PI, 0.02);
+    await sleep(250);
+    const data = await page.evaluate(() => {
+      const game = window.TIA_CITY_TEST;
+      return { weather: game.state.weather, fogNear: game.scene.fog.near, fogFar: game.scene.fog.far, dry: game.city.materials.road.roughness > 0.7 };
+    });
+    assert(data.weather === 'fog', 'Fog weather did not activate.');
+    assert(data.fogNear <= 10 && data.fogFar < 200, 'Fog density is not visible.');
+    assert(data.dry, 'Road should be dry in fog weather.');
+    return `Fog weather: near ${data.fogNear}, far ${Math.round(data.fogFar)}.`;
+  });
+
+  await captureScenario('noon-street', '26. Clear noon lighting', async () => {
+    await page.evaluate(() => { window.TIA_CITY_TEST.setWeather('clear'); window.TIA_CITY_TEST.setTime(12.5); });
+    await setPlayerPose(9, 20.5, Math.PI, 0.02);
+    await sleep(250);
+    const data = await page.evaluate(() => {
+      const game = window.TIA_CITY_TEST;
+      return { night: game.state.night, hours: game.state.timeHours, clock: document.querySelector('#clock')?.textContent, weather: game.state.weather };
+    });
+    assert(!data.night && data.hours === 12.5 && data.clock === '12:30' && data.weather === 'clear', 'Noon clear state is incorrect.');
+    return `Noon clear weather at ${data.clock}.`;
+  });
+
+  await captureScenario('sunset-street', '27. Sunset golden-hour lighting', async () => {
+    await page.evaluate(() => window.TIA_CITY_TEST.setTime(18.6));
+    await setPlayerPose(9, 20.5, Math.PI, 0.03);
+    await sleep(250);
+    const data = await page.evaluate(() => ({ hours: window.TIA_CITY_TEST.state.timeHours, night: window.TIA_CITY_TEST.state.night, clock: document.querySelector('#clock')?.textContent }));
+    assert(data.hours === 18.6 && !data.night, 'Sunset time is incorrect.');
+    return `Sunset lighting at ${data.clock}.`;
+  });
+
+  await captureScenario('hud-key-states', '28. HUD controls and pressed key indicators', async () => {
+    await page.evaluate(() => window.TIA_CITY_TEST.setTime(10.5));
+    await setPlayerPose(9, 20.5, Math.PI, 0.01);
     await page.keyboard.down('w');
     await page.keyboard.down('Shift');
-    await sleep(250);
-    const active = await page.locator('#keyPanel kbd.active').count();
+    await sleep(350);
+    const data = await page.evaluate(() => ({
+      active: document.querySelectorAll('#keyPanel kbd.active').length,
+      hudButtons: ['#qualityButton', '#weatherButton', '#timeButton', '#soundButton', '#menuButton'].map(selector => {
+        const element = document.querySelector(selector);
+        return Boolean(element && element.offsetParent !== null && element.textContent.trim().length > 0);
+      }),
+      qualityLabel: document.querySelector('#qualityButton')?.textContent,
+      clock: document.querySelector('#clock')?.textContent
+    }));
     await page.keyboard.up('w');
     await page.keyboard.up('Shift');
-    assert(active >= 2, 'Pressed key indicators did not light up.');
-    return `${active} key indicators lit while the keyboard inputs were held.`;
+    assert(data.active >= 2, 'Pressed key indicators did not light up.');
+    assert(data.hudButtons.every(Boolean), 'One or more HUD buttons are missing or empty.');
+    return `${data.active} key indicators lit; all 5 HUD buttons present (${data.qualityLabel} · ${data.clock}).`;
   });
 
-  await captureScenario('right-control-panel', '20. Right-side control panel layout', async () => {
+  await captureScenario('key-panel-layout', '29. Right-side control panel layout', async () => {
+    await sleep(200);
     const layout = await page.locator('#keyPanel').evaluate(element => {
       const rect = element.getBoundingClientRect();
       return {
-        visible: getComputedStyle(element).display !== 'none',
-        left: rect.left,
-        right: rect.right,
-        top: rect.top,
-        bottom: rect.bottom,
-        width: rect.width,
-        height: rect.height,
-        viewportWidth: innerWidth,
-        viewportHeight: innerHeight,
-        keyCount: element.querySelectorAll('kbd[data-code]').length
+        visible: getComputedStyle(element).display !== 'none' && getComputedStyle(element).visibility !== 'hidden',
+        left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom,
+        width: rect.width, height: rect.height,
+        viewportWidth: innerWidth, viewportHeight: innerHeight,
+        keyCount: element.querySelectorAll('kbd[data-code]').length,
+        mode: element.dataset.mode
       };
     });
-    assert(layout.visible, 'The right-side control panel is hidden.');
-    assert(layout.left >= 0 && layout.right <= layout.viewportWidth, 'The control panel extends outside the horizontal viewport.');
-    assert(layout.top >= 0 && layout.bottom <= layout.viewportHeight, 'The control panel extends outside the vertical viewport.');
-    assert(layout.keyCount >= 7, 'The control panel is missing key rows.');
-    return `Panel ${Math.round(layout.width)}×${Math.round(layout.height)}px, ${layout.keyCount} keys, all edges inside viewport.`;
+    assert(layout.visible, 'Control panel is hidden.');
+    assert(layout.left >= 0 && layout.right <= layout.viewportWidth, 'Control panel extends outside the viewport horizontally.');
+    assert(layout.top >= 0 && layout.bottom <= layout.viewportHeight, 'Control panel extends outside the viewport vertically.');
+    assert(layout.keyCount >= 7, 'Control panel is missing key rows.');
+    assert(layout.mode === 'on-foot', 'Control panel did not return to on-foot mode.');
+    return `Panel ${Math.round(layout.width)}×${Math.round(layout.height)}px, ${layout.keyCount} keys, inside the viewport.`;
   });
 
-  await captureScenario('pause-menu', '21. ESC pause menu and resume control', async () => {
+  await captureScenario('pause-card', '30. ESC pause menu', async () => {
     await page.keyboard.press('Escape');
-    const menu = await page.evaluate(() => ({
-      paused: window.TIA_CITY_TEST.paused,
-      visible: getComputedStyle(document.querySelector('#pauseScreen')).display !== 'none',
-      resumeButton: Boolean(document.querySelector('#resumeButton'))
+    await waitFor(() => window.TIA_CITY_TEST.state.paused, null, 20000);
+    const data = await page.evaluate(() => ({
+      paused: window.TIA_CITY_TEST.state.paused,
+      pauseVisible: !document.querySelector('#pauseScreen')?.classList.contains('hidden'),
+      settingsHidden: document.querySelector('#settingsScreen')?.classList.contains('hidden'),
+      buttons: [...document.querySelectorAll('#pauseScreen button')].map(button => ({ id: button.id, text: button.textContent.trim() }))
     }));
-    assert(menu.paused && menu.visible, 'ESC pause menu did not open.');
-    assert(menu.resumeButton, 'Resume button is missing.');
-    await page.evaluate(() => {
-      const canvas = window.TIA_CITY_TEST.renderer.domElement;
-      canvas.requestPointerLock = () => { window.__tiaResumeRequested = true; };
-    });
-    await page.locator('#resumeButton').click();
-    const resumeRequested = await page.evaluate(() => Boolean(window.__tiaResumeRequested));
-    assert(resumeRequested, 'Resume button did not request pointer lock.');
-    const controlsRemainUsable = await page.locator('#weatherButton').isVisible() && await page.locator('#timeButton').isVisible() && await page.locator('#qualityButton').isVisible();
-    assert(controlsRemainUsable, 'Weather, time and graphics controls must remain visible while paused.');
-    await page.locator('#qualityButton').click();
-    const qualityChanged = await page.locator('#qualityButton').textContent();
-    assert(qualityChanged && qualityChanged !== 'گرافیک: متعادل', 'Graphics control was not clickable while paused.');
-    return 'ESC opened pause; weather, time and graphics controls remained visible and graphics remained clickable.';
+    assert(data.paused && data.pauseVisible, 'Escape did not open the pause menu.');
+    assert(data.settingsHidden, 'Settings should not open together with pause.');
+    assert(data.buttons.some(button => button.id === 'resumeButton') && data.buttons.some(button => button.id === 'pauseSettingsButton'), 'Pause menu must offer resume and settings.');
+    assert(data.buttons.every(button => button.text.length > 0), 'Pause menu has an empty button.');
+    return 'Pause card is visible with working resume and settings buttons.';
   });
+
+  await captureScenario('settings-graphics', '31. Settings tabs, graphics, audio, controls and environment', async () => {
+    await page.locator('#pauseSettingsButton').click({ force: true });
+    await waitFor(() => window.TIA_CITY_TEST.state.settingsOpen, null, 15000);
+    const data = await page.evaluate(() => {
+      const game = window.TIA_CITY_TEST;
+      const result = {};
+      window.__TIA_CAPTURE_MODE = true;
+      result.tabs = [...document.querySelectorAll('#settingsTabs button')].map(button => button.dataset.tab);
+      result.tabLabels = [...document.querySelectorAll('#settingsTabs button')].map(button => button.textContent.trim());
+      result.openFromPause = game.state.paused && game.state.settingsOpen;
+      result.qualityButtons = [...document.querySelectorAll('.quality-options button')].map(button => ({ value: button.dataset.quality, text: button.textContent.replace(/\s+/g, ' ').trim() }));
+      document.querySelector('.quality-options button[data-quality="1"]').click();
+      result.medium = { index: game.qualityIndex, shadows: game.renderer.shadowMap.enabled };
+      document.querySelector('.quality-options button[data-quality="2"]').click();
+      result.high = { index: game.qualityIndex, mode: game.renderMode };
+      document.querySelector('.quality-options button[data-quality="3"]').click();
+      result.ultra = { index: game.qualityIndex, shadows: game.renderer.shadowMap.enabled };
+      document.querySelector('.quality-options button[data-quality="0"]').click();
+      result.economy = { index: game.qualityIndex, shadows: game.renderer.shadowMap.enabled, label: document.querySelector('#qualityButton').textContent.trim() };
+      result.description = document.querySelector('#qualityDescription')?.textContent.trim();
+      result.activeQuality = document.querySelector('.quality-options button.active')?.dataset.quality;
+
+      document.querySelector('#settingsTabs button[data-tab="audio"]').click();
+      result.audioPanelVisible = !document.querySelector('.settings-panel[data-panel="audio"]')?.classList.contains('hidden');
+      const soundToggle = document.querySelector('#soundToggle');
+      soundToggle.click();
+      result.soundOff = !game.audio.soundOn;
+      soundToggle.click();
+      result.soundOn = game.audio.soundOn;
+      const master = document.querySelector('#masterVolume');
+      const beforeVolume = document.querySelector('#volumeValue')?.textContent;
+      master.value = '35';
+      master.dispatchEvent(new Event('input', { bubbles: true }));
+      result.volumeChanged = document.querySelector('#volumeValue')?.textContent !== beforeVolume;
+      result.sliderCount = document.querySelectorAll('.settings-panel[data-panel="audio"] input[type="range"]').length;
+
+      document.querySelector('#settingsTabs button[data-tab="controls"]').click();
+      result.controlsPanelVisible = !document.querySelector('.settings-panel[data-panel="controls"]')?.classList.contains('hidden');
+      const sensitivity = document.querySelector('#sensitivity');
+      sensitivity.value = '1.6';
+      sensitivity.dispatchEvent(new Event('input', { bubbles: true }));
+      result.sensitivity = game.player.sensitivity;
+      result.sensitivityLabel = document.querySelector('#sensitivityValue')?.textContent;
+      result.controlRows = document.querySelectorAll('.settings-panel[data-panel="controls"] .setting-row').length;
+
+      document.querySelector('#settingsTabs button[data-tab="environment"]').click();
+      result.environmentPanelVisible = !document.querySelector('.settings-panel[data-panel="environment"]')?.classList.contains('hidden');
+      result.timePresets = document.querySelectorAll('#timePresets button').length;
+      result.weatherButtons = [...document.querySelectorAll('#weatherOptions button')].map(button => button.dataset.weather);
+      document.querySelector('#timePresets button[data-time="22.5"]').click();
+      result.night = game.state.night;
+      result.nightClock = document.querySelector('#clock')?.textContent;
+      document.querySelector('#weatherOptions button[data-weather="rain"]').click();
+      result.rainy = game.state.rainy;
+      result.wet = game.city.materials.road.roughness < 0.4;
+      result.autoTime = Boolean(document.querySelector('#autoTime'));
+      document.querySelector('#weatherOptions button[data-weather="clear"]').click();
+      document.querySelector('#timePresets button[data-time="12.5"]').click();
+      result.restored = !game.state.rainy && !game.state.night;
+
+      document.querySelector('#settingsTabs button[data-tab="guide"]').click();
+      result.guideVisible = !document.querySelector('.settings-panel[data-panel="guide"]')?.classList.contains('hidden');
+      result.guideRows = document.querySelectorAll('.settings-panel[data-panel="guide"] .guide-grid > div').length;
+      document.querySelector('#settingsTabs button[data-tab="graphics"]').click();
+      result.graphicsBack = !document.querySelector('.settings-panel[data-panel="graphics"]')?.classList.contains('hidden');
+      window.__TIA_CAPTURE_MODE = false;
+      return result;
+    });
+    assert(data.tabs.join(',') === 'graphics,audio,controls,environment,guide', 'Settings must have graphics, audio, controls, environment and guide tabs. Got: ' + data.tabs.join(','));
+    assert(data.openFromPause, 'Settings did not open above the pause menu.');
+    assert(data.qualityButtons.length === 4, 'Graphics tab must offer 4 quality presets.');
+    assert(data.medium.index === 1 && data.medium.shadows, 'Medium preset did not enable shadows.');
+    assert(data.high.index === 2 && data.high.mode === 'postprocessed', 'High preset did not enable post-processing.');
+    assert(data.ultra.index === 3 && data.ultra.shadows, 'Ultra preset did not apply.');
+    assert(data.economy.index === 0 && !data.economy.shadows && data.economy.label.includes('اقتصادی'), 'Economy preset did not disable shadows.');
+    assert(data.activeQuality === '0', 'Active quality button is not marked.');
+    assert(data.audioPanelVisible && data.soundOff && data.soundOn && data.volumeChanged && data.sliderCount >= 1, 'Audio settings did not work.');
+    assert(data.controlsPanelVisible && Math.abs(data.sensitivity - 1.6) < 0.001 && data.sensitivityLabel && data.controlRows >= 1, 'Sensitivity setting did not apply.');
+    assert(data.environmentPanelVisible && data.timePresets >= 4 && data.weatherButtons.length === 4 && data.night && data.nightClock === '22:30' && data.rainy && data.wet && data.autoTime && data.restored, 'Environment settings did not work.');
+    assert(data.guideVisible && data.guideRows >= 7 && data.graphicsBack, 'Guide tab is missing content.');
+    return `5 tabs; 4 quality presets with real shadow/post effects; audio, sensitivity, time, weather and guide controls all responded.`;
+  });
+
+  await captureScenario('settings-guide', '32. Guide tab', async () => {
+    await page.evaluate(() => document.querySelector('#settingsTabs button[data-tab="guide"]').click());
+    await sleep(120);
+    const info = await page.evaluate(() => {
+      const panel = document.querySelector('.settings-panel[data-panel="guide"]');
+      const rect = panel.getBoundingClientRect();
+      return {
+        visible: !panel.classList.contains('hidden'),
+        textLength: panel.textContent.trim().length,
+        insideViewport: rect.left >= 0 && rect.right <= innerWidth && rect.top >= 0 && rect.bottom <= innerHeight
+      };
+    });
+    assert(info.visible && info.textLength > 80, 'Guide tab content is missing.');
+    await page.evaluate(() => document.querySelector('#settingsTabs button[data-tab="graphics"]').click());
+    return `Guide text length ${info.textLength} characters.`;
+  });
+
+  await captureScenario('pause-settings-resume', '33. Closing settings returns to pause, then resume restores play', async () => {
+    await page.locator('#closeSettingsButton').click({ force: true });
+    await waitFor(() => !window.TIA_CITY_TEST.state.settingsOpen, null, 15000);
+    const pausedAgain = await page.evaluate(() => ({
+      paused: window.TIA_CITY_TEST.state.paused,
+      pauseVisible: !document.querySelector('#pauseScreen')?.classList.contains('hidden')
+    }));
+    assert(pausedAgain.paused && pausedAgain.pauseVisible, 'Closing settings did not return to the pause menu.');
+    await page.locator('#resumeButton').click({ force: true });
+    await waitFor(() => !window.TIA_CITY_TEST.state.paused, null, 25000);
+    const resumed = await page.evaluate(() => ({
+      paused: window.TIA_CITY_TEST.state.paused,
+      locked: window.TIA_CITY_TEST.state.locked,
+      fallback: window.TIA_CITY_TEST.state.fallbackMode,
+      pauseHidden: document.querySelector('#pauseScreen')?.classList.contains('hidden'),
+      hudVisible: !document.querySelector('#hud')?.classList.contains('hidden'),
+      sensitivity: window.TIA_CITY_TEST.player.sensitivity,
+      timeHours: window.TIA_CITY_TEST.state.timeHours
+    }));
+    assert(!resumed.paused && resumed.locked && resumed.pauseHidden && resumed.hudVisible, 'Resume did not restore active gameplay.');
+    assert(Math.abs(resumed.sensitivity - 1.6) < 0.001 && Math.abs(resumed.timeHours - 12.5) < 0.01, 'Settings changes were lost after resume.');
+    return `Resumed via ${resumed.fallback ? 'drag-look fallback' : 'pointer lock'}; sensitivity and time settings kept.`;
+  });
+
+  await captureScenario('responsive-mobile', '34. Narrow viewport pause and settings layout', async () => {
+    await page.evaluate(() => window.TIA_CITY_TEST.pauseGame());
+    await waitFor(() => window.TIA_CITY_TEST.state.paused, null, 15000);
+    await page.setViewportSize({ width: 420, height: 820 });
+    await sleep(250);
+    const narrowPause = await page.evaluate(() => {
+      const card = document.querySelector('#pauseScreen .pause-card') || document.querySelector('#pauseScreen > *');
+      const rect = card.getBoundingClientRect();
+      return {
+        inside: rect.left >= -0.5 && rect.right <= innerWidth + 0.5 && rect.top >= -0.5 && rect.bottom <= innerHeight + 0.5,
+        overflow: document.documentElement.scrollWidth > innerWidth + 1,
+        rect: { left: Math.round(rect.left), right: Math.round(rect.right), top: Math.round(rect.top), bottom: Math.round(rect.bottom) },
+        viewport: [innerWidth, innerHeight]
+      };
+    });
+    assert(narrowPause.inside, 'Pause card does not fit a 420px viewport: ' + JSON.stringify(narrowPause.rect));
+    await page.locator('#pauseSettingsButton').click({ force: true });
+    await waitFor(() => window.TIA_CITY_TEST.state.settingsOpen, null, 15000);
+    await sleep(250);
+    const narrowSettings = await page.evaluate(() => {
+      const card = document.querySelector('#settingsScreen .settings-card') || document.querySelector('#settingsScreen > *');
+      const rect = card.getBoundingClientRect();
+      return {
+        inside: rect.left >= -0.5 && rect.right <= innerWidth + 0.5 && rect.top >= -0.5 && rect.bottom <= innerHeight + 0.5,
+        overflow: document.documentElement.scrollWidth > innerWidth + 1,
+        rect: { left: Math.round(rect.left), right: Math.round(rect.right), top: Math.round(rect.top), bottom: Math.round(rect.bottom) },
+        tabsInside: [...document.querySelectorAll('#settingsTabs button')].every(button => {
+          const r = button.getBoundingClientRect();
+          return r.left >= -0.5 && r.right <= innerWidth + 0.5;
+        })
+      };
+    });
+    assert(narrowSettings.inside && narrowSettings.tabsInside && !narrowSettings.overflow, 'Settings screen does not fit a 420px viewport: ' + JSON.stringify(narrowSettings));
+
+    await page.setViewportSize({ width: 720, height: 900 });
+    await sleep(300);
+    const medium = await page.evaluate(() => {
+      const card = document.querySelector('#settingsScreen .settings-card') || document.querySelector('#settingsScreen > *');
+      const rect = card.getBoundingClientRect();
+      return rect.left >= -0.5 && rect.right <= innerWidth + 0.5 && rect.top >= -0.5 && rect.bottom <= innerHeight + 0.5;
+    });
+    assert(medium, 'Settings screen does not fit a 720×900 viewport.');
+    return `Pause and settings fit 420×820 (no horizontal overflow); screenshot captured at 720×900.`;
+  });
+
+  await page.evaluate(() => {
+    window.TIA_CITY_TEST.closeSettings();
+    window.TIA_CITY_TEST.resumeGame();
+  });
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await waitFor(() => !window.TIA_CITY_TEST.state.paused, null, 25000);
+  await sleep(200);
 
   const performance = await page.evaluate(async () => {
     const start = performance.now();
@@ -532,19 +915,30 @@ async function run() {
       requestAnimationFrame(tick);
     });
     const state = window.TIA_CITY_TEST;
+    const counts = { meshes: 0, skinned: 0, instanced: 0 };
+    state.scene.traverse(object => {
+      if (object.isMesh) counts.meshes++;
+      if (object.isSkinnedMesh) counts.skinned++;
+      if (object.isInstancedMesh) counts.instanced++;
+    });
     return {
       fps: Number((frames / ((performance.now() - start) / 1000)).toFixed(1)),
       drawCalls: state.renderer.info.render.calls,
       geometries: state.renderer.info.memory.geometries,
       textures: state.renderer.info.memory.textures,
+      meshes: counts.meshes,
+      skinned: counts.skinned,
+      instanced: counts.instanced,
       canvasWidth: state.renderer.domElement.width,
       canvasHeight: state.renderer.domElement.height,
+      qualityIndex: state.qualityIndex,
       webglContextLost: Boolean(window.__TIA_WEBGL_CONTEXT_LOST)
     };
   });
 
   if (performance.webglContextLost) renderingProblems.push('WebGL context was lost.');
-  if (performance.drawCalls < 10) renderingProblems.push('WebGL reports an unusually low number of draw calls.');
+  if (performance.drawCalls < 20) renderingProblems.push('WebGL reports an unusually low number of draw calls.');
+  if (performance.drawCalls > 320) renderingProblems.push('Economy preset draw calls exceeded the 320 limit: ' + performance.drawCalls);
 
   console.log('[VISUAL QA] All scenario captures finished. Building report.');
   const missingBaselineCount = scenarios.filter(item => !item.regression).length;
@@ -599,7 +993,7 @@ async function run() {
   console.log('TIA CITY VISUAL QA:', JSON.stringify({
     browserStatus: report.browserStatus,
     screenshotCount: report.screenshotCount,
-    failedScenarios: scenarios.filter(item => !item.passed).map(item => item.name),
+    failedScenarios: scenarios.filter(item => !item.passed).map(item => item.name + ': ' + item.errors.join('; ')),
     consoleErrors: consoleErrors.length,
     baselineStatus,
     performance
@@ -637,5 +1031,8 @@ try {
   await writeVisualReport(report, screenshotDirectory);
   process.exitCode = 1;
 } finally {
-  if (browser) await browser.close();
+  if (browser) {
+    await Promise.race([browser.close().catch(() => {}), sleep(4000)]);
+  }
 }
+process.exit(process.exitCode || 0);
