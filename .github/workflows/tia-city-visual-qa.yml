@@ -1,0 +1,81 @@
+name: TIA CITY Visual QA
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tia-city-visual-qa-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  visual-qa:
+    name: Browser, screenshots and visual inspection
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install QA dependencies
+        run: npm install
+
+      - name: Static build verification
+        id: build
+        run: npm run build
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Start local game server
+        run: |
+          python3 -m http.server 8000 > /tmp/tia-city-http.log 2>&1 &
+          echo $! > /tmp/tia-city-http.pid
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:8000/ > /dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          cat /tmp/tia-city-http.log
+          exit 1
+
+      - name: Run existing gameplay smoke test
+        run: npm run test:smoke
+
+      - name: Run 17-scenario visual QA
+        env:
+          BASE_URL: http://127.0.0.1:8000
+          TIA_BUILD_STATUS: passed
+          GITHUB_SHA: ${{ github.sha }}
+        run: npm run test:visual
+
+      - name: Preserve server and test logs
+        if: always()
+        run: |
+          mkdir -p artifacts/screenshots
+          if [ -f /tmp/tia-city-http.log ]; then cp /tmp/tia-city-http.log artifacts/screenshots/http-server.log; fi
+          if [ -f /tmp/tia-city-visual.log ]; then cp /tmp/tia-city-visual.log artifacts/screenshots/visual-runner.log; fi
+          if [ "${{ job.status }}" != "success" ]; then
+            printf 'Workflow job result: %s\nCommit: %s\n' "${{ job.status }}" "${{ github.sha }}" > artifacts/screenshots/workflow-failure.txt
+          fi
+
+      - name: Upload screenshots and HTML report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tia-city-visual-qa-${{ github.run_number }}
+          path: artifacts/screenshots/
+          if-no-files-found: warn
+          retention-days: 30
