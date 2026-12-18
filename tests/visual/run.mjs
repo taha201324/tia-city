@@ -180,7 +180,7 @@ async function run() {
   await captureScenario('first-person-body', '03. Visible body while looking down', async () => {
     await page.evaluate(() => {
       const player = window.TIA_CITY_TEST.player;
-      player.pitch = 1.05;
+      player.pitch = -1.05;
       player.update(1 / 60, new Set(), true);
     });
     const bodyVisible = await page.evaluate(() => window.TIA_CITY_TEST.player.viewModel.userData.body.visible);
