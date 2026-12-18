@@ -134,6 +134,13 @@ async function run() {
     { timeout: 60000 }
   );
 
+  await page.evaluate(() => {
+    const state = window.TIA_CITY_TEST;
+    while (state.qualityIndex !== 0) state.cycleQuality();
+  });
+  await sleep(350);
+  console.log('[VISUAL QA] Using economy render preset for deterministic SwiftShader captures.');
+
   await captureScenario('homepage', '01. Homepage and start screen', async () => {
     assert((await page.title()).includes('TIA CITY'), 'The document title is incorrect.');
     assert(await page.locator('#startScreen').isVisible(), 'The initial start screen is not visible.');
