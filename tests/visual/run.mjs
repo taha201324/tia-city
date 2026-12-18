@@ -67,19 +67,21 @@ async function captureScenario(name, title, action) {
       item.errors.push(...item.image.problems);
     }
     const baselinePath = path.join(baselineDirectory, fileName);
-    try {
-      await fs.access(baselinePath);
-      item.regression = compareImages(filePath, baselinePath);
-      if (!item.regression.passed) {
-        item.passed = false;
-        item.errors.push(item.regression.reason || 'Visual regression threshold exceeded.');
-      }
-    } catch {
+    if (process.env.UPDATE_VISUAL_BASELINE === '1') {
+      await fs.mkdir(baselineDirectory, { recursive: true });
+      await fs.copyFile(filePath, baselinePath);
       item.regression = null;
-      if (process.env.UPDATE_VISUAL_BASELINE === '1') {
-        await fs.mkdir(baselineDirectory, { recursive: true });
-        await fs.copyFile(filePath, baselinePath);
-        item.baselineUpdated = true;
+      item.baselineUpdated = true;
+    } else {
+      try {
+        await fs.access(baselinePath);
+        item.regression = compareImages(filePath, baselinePath);
+        if (!item.regression.passed) {
+          item.passed = false;
+          item.errors.push(item.regression.reason || 'Visual regression threshold exceeded.');
+        }
+      } catch {
+        item.regression = null;
       }
     }
   } catch (error) {
@@ -540,11 +542,14 @@ async function run() {
 
   console.log('[VISUAL QA] All scenario captures finished. Building report.');
   const missingBaselineCount = scenarios.filter(item => !item.regression).length;
-  const baselineStatus = missingBaselineCount === scenarios.length
-    ? 'No committed visual baseline found'
-    : missingBaselineCount
-      ? `${scenarios.length - missingBaselineCount}/${scenarios.length} scenarios compared to baseline`
-      : 'All scenarios compared to baseline';
+  const baselineUpdatedCount = scenarios.filter(item => item.baselineUpdated).length;
+  const baselineStatus = baselineUpdatedCount === scenarios.length
+    ? 'Baseline initialized or refreshed; pixel comparisons start on the next run'
+    : missingBaselineCount === scenarios.length
+      ? 'No previous baseline found'
+      : missingBaselineCount
+        ? `${scenarios.length - missingBaselineCount}/${scenarios.length} scenarios compared to baseline`
+        : 'All scenarios compared to baseline';
 
   report = {
     generatedAt: new Date().toISOString(),
