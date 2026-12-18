@@ -40,6 +40,8 @@ try {
   if (!initial.qualityButton) throw new Error('Graphics quality control is missing');
   if (!initial.startVisible) throw new Error('Initial start screen is missing');
 
+  await page.evaluate(() => document.querySelector('#startScreen')?.classList.add('hidden'));
+
   await page.waitForFunction(() => window.TIA_CITY_TEST?.realPeopleLoaded || window.TIA_CITY_TEST?.realPeopleError, { timeout: 60000 });
   const pedestrianStatus = await page.evaluate(() => ({
     loaded: window.TIA_CITY_TEST.realPeopleLoaded,
