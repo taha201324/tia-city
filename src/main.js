@@ -41,6 +41,8 @@ let rainy = false;
 let night = false;
 let soundOn = false;
 let audioContext = null;
+let ambientSource = null;
+let ambientGain = null;
 let rainDrops = null;
 let elapsed = 0;
 
@@ -93,23 +95,34 @@ function setTime() {
 function toggleSound() {
   soundOn = !soundOn;
   document.querySelector('#soundButton').style.background = soundOn ? '#8b6cff' : '';
-  if (soundOn) {
-    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-    if (AudioContextClass) {
-      audioContext ||= new AudioContextClass();
-      audioContext.resume();
-      const oscillator = audioContext.createOscillator();
-      const gain = audioContext.createGain();
-      oscillator.type = 'sine';
-      oscillator.frequency.value = 58;
-      gain.gain.value = 0.012;
-      oscillator.connect(gain);
-      gain.connect(audioContext.destination);
-      oscillator.start();
-      oscillator.stop(audioContext.currentTime + 0.12);
+  const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+  if (soundOn && AudioContextClass) {
+    audioContext ||= new AudioContextClass();
+    audioContext.resume();
+    const buffer = audioContext.createBuffer(1, audioContext.sampleRate * 3, audioContext.sampleRate);
+    const channel = buffer.getChannelData(0);
+    for (let i = 0; i < channel.length; i++) channel[i] = (Math.random() * 2 - 1) * 0.22;
+    ambientSource = audioContext.createBufferSource();
+    ambientSource.buffer = buffer;
+    ambientSource.loop = true;
+    const filter = audioContext.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 380;
+    ambientGain = audioContext.createGain();
+    ambientGain.gain.value = 0.035;
+    ambientSource.connect(filter);
+    filter.connect(ambientGain);
+    ambientGain.connect(audioContext.destination);
+    ambientSource.start();
+    showToast('صدای ملایم محیط فعال شد');
+  } else {
+    if (ambientSource) {
+      ambientSource.stop();
+      ambientSource.disconnect();
+      ambientSource = null;
     }
-    showToast('صدای محیط فعال شد');
-  } else showToast('صدای محیط خاموش شد');
+    showToast('صدای محیط خاموش شد');
+  }
 }
 
 function startGame() {
