@@ -139,11 +139,9 @@ export class CityLife {
       }
 
       this.realPeopleLoaded = true;
-      if (window.TIA_CITY_TEST) window.TIA_CITY_TEST.realPeopleLoaded = true;
       return true;
     } catch (error) {
       this.realPeopleError = error?.message || String(error);
-      if (window.TIA_CITY_TEST) window.TIA_CITY_TEST.realPeopleError = this.realPeopleError;
       console.warn('TIA CITY realistic pedestrian asset could not be loaded:', this.realPeopleError);
       return false;
     }
