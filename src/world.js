@@ -198,6 +198,7 @@ function makeNormalMap(texture, strength = 3.5) {
   const normal = new THREE.CanvasTexture(canvas);
   normal.wrapS = texture.wrapS;
   normal.wrapT = texture.wrapT;
+  normal.repeat.copy(texture.repeat);
   normal.anisotropy = 8;
   normal.generateMipmaps = true;
   return normal;
@@ -345,6 +346,54 @@ function makeBuilding(scene, x, z, width, depth, height, index, colliders) {
   addInstances(detail, new THREE.BoxGeometry(1, 1, 1), materials.glassLit, litItems, false);
   addInstances(detail, new THREE.BoxGeometry(1, 1, 1), materials.trim, sillItems, false);
 
+  const frameItems = [];
+  const floorBands = [];
+  const acUnits = [];
+  const pilasters = [];
+  for (let floor = 0; floor < floors; floor++) {
+    const y = 2.25 + floor * 3.12;
+    floorBands.push({ p: [0, y - 0.94, depth / 2 + 0.09], s: [width + 0.18, 0.08, 0.14] });
+    floorBands.push({ p: [0, y - 0.94, -depth / 2 - 0.09], s: [width + 0.18, 0.08, 0.14] });
+    floorBands.push({ p: [width / 2 + 0.09, y - 0.94, 0], s: [0.14, 0.08, depth + 0.18] });
+    floorBands.push({ p: [-width / 2 - 0.09, y - 0.94, 0], s: [0.14, 0.08, depth + 0.18] });
+
+    for (let col = 0; col < frontColumns; col++) {
+      const px = -width / 2 + (col + 0.5) * width / frontColumns;
+      const ww = width / frontColumns * 0.56;
+      for (const side of [-1, 1]) {
+        const faceZ = side * (depth / 2 + 0.105);
+        frameItems.push({ p: [px - ww / 2, y, faceZ], s: [0.055, 1.55, 0.09] });
+        frameItems.push({ p: [px + ww / 2, y, faceZ], s: [0.055, 1.55, 0.09] });
+        frameItems.push({ p: [px, y + 0.78, faceZ], s: [ww + 0.06, 0.055, 0.09] });
+        if ((floor + col + index) % 4 === 0) {
+          acUnits.push({ p: [px + ww * 0.3, y - 1.02, side * (depth / 2 + 0.22)], s: [0.58, 0.34, 0.28] });
+        }
+      }
+    }
+
+    for (let col = 0; col < sideColumns; col++) {
+      const pz = -depth / 2 + (col + 0.5) * depth / sideColumns;
+      const ww = depth / sideColumns * 0.56;
+      for (const side of [-1, 1]) {
+        const faceX = side * (width / 2 + 0.105);
+        frameItems.push({ p: [faceX, y, pz - ww / 2], s: [0.09, 1.55, 0.055] });
+        frameItems.push({ p: [faceX, y, pz + ww / 2], s: [0.09, 1.55, 0.055] });
+        frameItems.push({ p: [faceX, y + 0.78, pz], s: [0.09, 0.055, ww + 0.06] });
+      }
+    }
+  }
+
+  for (const side of [-1, 1]) {
+    pilasters.push({ p: [side * (width / 2 - 0.12), height / 2, depth / 2 + 0.12], s: [0.2, height, 0.2] });
+    pilasters.push({ p: [side * (width / 2 - 0.12), height / 2, -depth / 2 - 0.12], s: [0.2, height, 0.2] });
+    pilasters.push({ p: [side * (width / 2 + 0.12), height / 2, 0], s: [0.2, height, 0.2] });
+  }
+
+  addInstances(detail, new THREE.BoxGeometry(1, 1, 1), materials.metal, frameItems, false);
+  addInstances(detail, new THREE.BoxGeometry(1, 1, 1), materials.trim, floorBands, false);
+  addInstances(detail, new THREE.BoxGeometry(1, 1, 1), materials.trim, pilasters, false);
+  addInstances(detail, new THREE.BoxGeometry(1, 1, 1), materials.metal, acUnits, false);
+
   const roofRim = new THREE.Mesh(new THREE.BoxGeometry(width + 0.35, 0.42, depth + 0.35), materials.trim);
   roofRim.position.y = height + 0.12;
   detail.add(roofRim);
@@ -353,12 +402,24 @@ function makeBuilding(scene, x, z, width, depth, height, index, colliders) {
   for (let unit = 0; unit < unitCount; unit++) {
     addBox(detail, roofUnitMaterial, -width * 0.2 + unit * 1.25, height + 0.62, 0, 0.9, 0.55, 0.75, 0, false);
   }
+  if (height > 22) {
+    addBox(detail, materials.trim, width * 0.24, height + 0.7, depth * 0.24, 1.2, 0.6, 1.2, 0, false);
+    addBox(detail, materials.metal, width * 0.24, height + 1.08, depth * 0.24, 0.82, 0.18, 0.82, 0, false);
+    for (const side of [-1, 1]) {
+      addBox(detail, materials.metal, side * width * 0.34, height + 0.9, -depth * 0.2, 0.1, 1.4, 0.1, 0, false);
+    }
+  }
 
   const entranceMaterial = new THREE.MeshStandardMaterial({ color: 0x273c48, roughness: 0.28, metalness: 0.18 });
   addBox(detail, entranceMaterial, 0, 1.2, depth / 2 + 0.055, 1.45, 2.25, 0.1, 0, false);
   const shop = index % 3 !== 1;
   if (shop) {
     addBox(detail, materials.trim, 0, 2.66, depth / 2 + 0.14, width * 0.73, 0.16, 0.42, 0, false);
+    const shopGlass = new THREE.MeshPhysicalMaterial({ color: 0x8aa2aa, roughness: 0.12, metalness: 0.25, transparent: true, opacity: 0.72, clearcoat: 1 });
+    addBox(detail, shopGlass, -width * 0.23, 1.38, depth / 2 + 0.12, width * 0.24, 1.8, 0.09, 0, false);
+    addBox(detail, shopGlass, width * 0.23, 1.38, depth / 2 + 0.12, width * 0.24, 1.8, 0.09, 0, false);
+    addBox(detail, materials.metal, -width * 0.23, 1.38, depth / 2 + 0.18, 0.055, 1.88, 0.12, 0, false);
+    addBox(detail, materials.metal, width * 0.23, 1.38, depth / 2 + 0.18, 0.055, 1.88, 0.12, 0, false);
     const sign = new THREE.Mesh(new THREE.BoxGeometry(width * 0.68, 0.78, 0.13), signMaterials[index % signMaterials.length]);
     sign.position.set(0, 3.36, depth / 2 + 0.19);
     detail.add(sign);
