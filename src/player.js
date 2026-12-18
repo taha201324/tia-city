@@ -43,8 +43,8 @@ function createCharacter() {
     hip.position.set(side * 0.145, 0.88, 0);
     body.add(hip);
     part(hip, new THREE.CapsuleGeometry(0.105, 0.42, 4, 8), pants, [0, -0.255, 0]);
-    part(hip, new THREE.BoxGeometry(0.22, 0.12, 0.4), shoes, [0, -0.58, 0.075]);
-    part(hip, new THREE.BoxGeometry(0.225, 0.035, 0.41), sole, [0, -0.645, 0.075], false);
+    part(hip, new THREE.BoxGeometry(0.22, 0.12, 0.4), shoes, [0, -0.75, 0.075]);
+    part(hip, new THREE.BoxGeometry(0.225, 0.035, 0.41), sole, [0, -0.82, 0.075], false);
     legs.push(hip);
 
     const shoulder = new THREE.Group();
