@@ -99,7 +99,25 @@ try {
     }
     return { buildings: buildings.length, conflicts };
   });
-  check('Procedural building footprints stay outside all road corridors', buildingRoadAudit.buildings > 0 && buildingRoadAudit.conflicts.length === 0, JSON.stringify({ buildings: buildingRoadAudit.buildings, conflicts: buildingRoadAudit.conflicts.slice(0, 3) }));
+  check('Procedural and skyline building footprints stay outside all road corridors', buildingRoadAudit.buildings > 0 && buildingRoadAudit.conflicts.length === 0, JSON.stringify({ buildings: buildingRoadAudit.buildings, conflicts: buildingRoadAudit.conflicts.slice(0, 3) }));
+
+  const buildingPhysicsAudit = await page.evaluate(() => {
+    const game = window.TIA_CITY_TEST;
+    const buildings = game.city.colliders.filter(item => item.type === 'building');
+    const skylineBuildings = buildings.filter(item => item.source === 'skyline');
+    const previousDynamic = game.player.dynamicColliders;
+    game.player.setDynamicColliders([]);
+    const passThrough = buildings.filter(item => {
+      const x = (item.minX + item.maxX) / 2;
+      const z = (item.minZ + item.maxZ) / 2;
+      return !game.player.collides(x, z, 0.2);
+    }).slice(0, 5).map(item => ({ source: item.source || 'city', minX: item.minX, maxX: item.maxX, minZ: item.minZ, maxZ: item.maxZ }));
+    game.player.setDynamicColliders(previousDynamic);
+    return { buildings: buildings.length, skylineBuildings: skylineBuildings.length, passThrough };
+  });
+  check('All city and distant skyline buildings have solid player collision', buildingPhysicsAudit.buildings > 0
+    && buildingPhysicsAudit.skylineBuildings > 0
+    && buildingPhysicsAudit.passThrough.length === 0, JSON.stringify(buildingPhysicsAudit));
 
   const towerFootprintAudit = await page.evaluate(() => {
     const footprint = { minX: 82, maxX: 128, minZ: 82, maxZ: 128 };
