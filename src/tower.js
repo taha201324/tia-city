@@ -462,7 +462,10 @@ export class TIALabTower {
   addFloorShell(group, floor) {
     const m = this.materials;
     const colliders = this.floorColliders[floor];
-    addStairOpeningSlab(group, floor === 0 ? m.floorLobby : m.floor, -0.12);
+    // The lobby slab sits 4 cm higher: the city block paving beneath the tower is 3 cm tall and
+    // otherwise hides the lobby floor.
+    const lift = floor === 0 ? 0.045 : 0;
+    addStairOpeningSlab(group, floor === 0 ? m.floorLobby : m.floor, -0.12 + lift);
     addStairOpeningSlab(group, m.wallDark, 6.5);
     // Ceiling light strips.
     for (const z of [-16, -8, 0, 8, 16]) {
@@ -516,8 +519,8 @@ export class TIALabTower {
     // Floor tile joints: thin dark lines laid on the slab give polished-tile scale and reflections.
     for (let k = -10; k <= 10; k++) {
       const t = k * 2.1;
-      box(0.05, 0.02, 43, m.groutLine, t, 0.011, 0, group, { receiveShadow: false });
-      box(43, 0.02, 0.05, m.groutLine, 0, 0.012, t, group, { receiveShadow: false });
+      box(0.05, 0.02, 43, m.groutLine, t, 0.011 + lift, 0, group, { receiveShadow: false });
+      box(43, 0.02, 0.05, m.groutLine, 0, 0.012 + lift, t, group, { receiveShadow: false });
     }
     // Purple skirting.
     box(43, 0.12, 0.12, m.purple, 0, 0.18, -21.6, group);
@@ -807,7 +810,7 @@ export class TIALabTower {
     // Inlaid ring around the hologram plinth.
     const ringInlay = new THREE.Mesh(new THREE.RingGeometry(4.3, 4.55, 64), m.purpleBright);
     ringInlay.rotation.x = -Math.PI / 2;
-    ringInlay.position.set(0, 0.03, 6);
+    ringInlay.position.set(0, 0.075, 6);
     group.add(ringInlay);
     // Potted plants in the front corners and beside the reception.
     const plants = [[-19.6, 19.4], [19.6, 19.4], [-6.4, 14.2], [6.4, 14.2]];
@@ -1021,8 +1024,8 @@ export class TIALabTower {
     this.night = Boolean(night);
     this.beaconPulse += delta;
     // Lit offices at night: the glass and the core behind it glow softly after dark.
-    this.materials.glass.emissiveIntensity = this.night ? 0.22 : 0;
-    this.materials.facadeCore.emissiveIntensity = this.night ? 0.3 : 0;
+    this.materials.glass.emissiveIntensity = this.night ? 0.06 : 0;
+    this.materials.facadeCore.emissiveIntensity = this.night ? 0.08 : 0;
     if (this.beacon) {
       const pulse = 1.2 + Math.sin(this.beaconPulse * 2.2) * 0.35;
       this.beacon.scale.setScalar(pulse);
