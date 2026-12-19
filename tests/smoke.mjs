@@ -252,7 +252,7 @@ try {
     car.group.position.set(-3.1, 0, -45);
     car.speed = 9;
     car.baseSpeed = 9;
-    player.position.set(-3.1, 0, -30);
+    player.position.set(-3.1, 0, -37);
     for (let i = 0; i < 90; i++) game.life.update(1 / 60, 30 + i / 60, player.position);
     const result = {
       found: true,
