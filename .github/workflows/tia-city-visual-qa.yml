@@ -77,9 +77,10 @@ jobs:
           BASE_URL: http://127.0.0.1:8000
           TIA_BUILD_STATUS: ${{ steps.build.outcome }}
           TIA_SMOKE_STATUS: ${{ steps.smoke.outcome }}
-          UPDATE_VISUAL_BASELINE: ${{ (github.event.inputs.refresh_visual_baseline == 'true' || steps.visual-baseline.outputs.cache-matched-key == '') && '1' || '0' }}
+          UPDATE_VISUAL_BASELINE: ${{ (github.event.inputs.refresh_visual_baseline == 'true' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[refresh-visual-baseline]')) || steps.visual-baseline.outputs.cache-matched-key == '') && '1' || '0' }}
         run: |
           set -o pipefail
+          npm run test:collision
           npm run test:visual 2>&1 | tee /tmp/tia-city-visual.log
 
       - name: Save visual regression baseline
