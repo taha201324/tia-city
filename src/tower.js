@@ -165,12 +165,9 @@ function clamp(value, min, max) {
 }
 
 function addStairOpeningSlab(group, material, y) {
-  const pieces = [
-    [-13.15, 0, 17.7, 44], [13.15, 0, 17.7, 44], [0, 0, 1.4, 44],
-    [-2.5, 7.4, 3.6, 29.2], [-2.5, -20.4, 3.6, 3.2],
-    [2.5, 7.4, 3.6, 29.2], [2.5, -20.4, 3.6, 3.2]
-  ];
-  for (const [x, z, width, depth] of pieces) box(width, 0.24, depth, material, x, y, z, group);
+  // Main floor plates stay continuous. The stairwell is a separate enclosed room,
+  // so the public floor never has an exposed hole to fall through.
+  box(44, 0.24, 44, material, 0, y, 0, group);
 }
 
 function mergeStaticGroup(group, skip = new Set()) {
@@ -229,6 +226,7 @@ export class TIALabTower {
     this.floorGroups = [];
     this.interactions = Array.from({ length: MAX_FLOOR + 1 }, () => []);
     this.elevatorDoorPanels = [];
+    this.stairDoorPanels = [];
     this.elevatorCar = null;
     this.elevatorRide = null;
     this.inside = false;
@@ -477,21 +475,42 @@ export class TIALabTower {
       background: '#120b29', border: '#8b6cff', color: '#ffffff', width: 420, height: 100, font: '800 38px Vazirmatn, Arial'
     });
 
-    // Full-height walkable stair flights. The right lane climbs; the left lane descends.
+    // A fully enclosed, dedicated stairwell in the west service bay.
+    // It has its own walls, landing doors and a single visible flight. The main
+    // corridor and public floor remain clear of stair geometry.
+    const stairWall = m.wallDark;
+    const stairX = -14;
+    const stairZ = 0;
+    const stairHeight = 7.0;
+    box(11.5, 0.22, 12.0, m.floor, stairX, -0.02, stairZ, group);
+    box(11.5, 0.22, 12.0, m.wallDark, stairX, 7.08, stairZ, group);
+    box(0.42, 7.0, 12.0, stairWall, -19.75, 3.5, stairZ, group);
+    box(0.42, 7.0, 12.0, stairWall, -8.25, 3.5, stairZ, group);
+    box(11.5, 7.0, 0.42, stairWall, stairX, 3.5, -5.8, group);
+    box(11.5, 7.0, 0.42, stairWall, stairX, 3.5, 5.8, group);
+    // Door frames on both ends of the stair room. Sliding leaves are animated
+    // independently and remain separate from static geometry merging.
+    const stairDoors = [];
+    for (const doorX of [-19.75, -8.25]) {
+      box(0.22, 3.6, 0.22, m.purpleBright, doorX, 1.8, -1.55, group);
+      box(0.22, 3.6, 0.22, m.purpleBright, doorX, 1.8, 1.55, group);
+      box(0.22, 0.22, 3.2, m.darkMetal, doorX, 3.55, 0, group);
+      const left = box(0.12, 3.25, 1.45, m.glassDark, doorX, 1.65, -0.72, group);
+      const right = box(0.12, 3.25, 1.45, m.glassDark, doorX, 1.65, 0.72, group);
+      left.userData.keepSeparate = true;
+      right.userData.keepSeparate = true;
+      stairDoors.push({ left, right, closedLeft: -0.72, closedRight: 0.72, x: doorX, open: false });
+    }
+    this.stairDoorPanels[floor] = stairDoors;
+    // Wide, legible stair treads rise through the enclosed shaft.
     for (let i = 0; i < 14; i++) {
-      if (floor < MAX_FLOOR) box(3.25, 0.2, 0.9, m.floor, 2.5, 0.25 + i * 0.5, -7.55 - i * 0.82, group);
-      if (floor > 0) box(3.25, 0.2, 0.9, m.floor, -2.5, -0.25 - i * 0.5, -18.45 + i * 0.82, group);
+      const progress = i / 13;
+      box(3.7, 0.2, 1.0, m.floor, stairX, 0.25 + progress * 6.45, 4.25 - i * 0.65, group);
     }
-    if (floor < MAX_FLOOR) {
-      box(0.12, 0.85, 11.6, m.metal, 0.72, 3.5, -13.0, group);
-      box(0.12, 0.85, 11.6, m.metal, 4.28, 3.5, -13.0, group);
-      this.interactions[floor].push({ type: 'stairs', direction: 'up', x: localWorldX(2.5), z: localWorldZ(-7.3), radius: 2.2, label: 'راه‌پله بالا' });
-    }
-    if (floor > 0) {
-      box(0.12, 0.85, 11.6, m.metal, -4.28, -3.5, -13.0, group);
-      box(0.12, 0.85, 11.6, m.metal, -0.72, -3.5, -13.0, group);
-      this.interactions[floor].push({ type: 'stairs', direction: 'down', x: localWorldX(-2.5), z: localWorldZ(-18.5), radius: 2.2, label: 'راه‌پله پایین' });
-    }
+    box(0.12, 0.9, 10.2, m.metal, -16.05, 3.5, 0, group);
+    box(0.12, 0.9, 10.2, m.metal, -11.95, 3.5, 0, group);
+    // The wider public corridor is kept free; doors are the only access to the stairwell.
+    this.interactions[floor].push({ type: 'stairs', direction: floor < MAX_FLOOR ? 'up' : 'down', x: localWorldX(-8.1), z: localWorldZ(0), radius: 2.8, label: 'درِ راه‌پله' });
     this.interactions[floor].push({ type: 'elevator', x: localWorldX(-2.4), z: localWorldZ(-16.5), radius: 2.7, label: 'آسانسور' });
   }
 
@@ -543,27 +562,26 @@ export class TIALabTower {
     if (!this.inside || this.elevatorRide || !player) return;
     const x = player.position.x - TOWER_X;
     const z = player.position.z - TOWER_Z;
-    if (this.activeFloor < MAX_FLOOR && x > 0.72 && x < 4.28 && z <= -7.2 && z >= -18.8) {
-      const progress = clamp((-7.2 - z) / 11.6, 0, 1);
-      const targetY = this.activeFloor * FLOOR_HEIGHT + progress * FLOOR_HEIGHT;
-      player.setBaseY(targetY);
+    // The player must be inside the enclosed stair room. Walking in the public
+    // corridor can never change floor or expose the player to an open shaft.
+    if (x < -19.2 || x > -8.8 || z < -4.9 || z > 4.9) return;
+    if (this.activeFloor < MAX_FLOOR && z <= 4.45 && z >= -4.65) {
+      const progress = clamp((4.45 - z) / 9.1, 0, 1);
+      player.setBaseY(this.activeFloor * FLOOR_HEIGHT + progress * FLOOR_HEIGHT);
       if (progress >= 0.985) {
         const nextFloor = this.activeFloor + 1;
         this.setFloor(nextFloor, { reposition: false, announce: false });
-        player.position.set(TOWER_X + 2.5, nextFloor * FLOOR_HEIGHT, TOWER_Z - 18.8);
-        this.onToast(`به طبقه ${nextFloor} رسیدی`);
+        player.position.set(TOWER_X - 14, nextFloor * FLOOR_HEIGHT, TOWER_Z - 4.55);
+        this.onToast(`به پاگرد طبقه ${nextFloor} رسیدی؛ درِ خروج به محیط اصلی روبه‌رویت است.`);
       }
-      return;
-    }
-    if (this.activeFloor > 0 && x < -0.72 && x > -4.28 && z <= -7.2 && z >= -18.8) {
-      const progress = clamp((z + 18.8) / 11.6, 0, 1);
-      const targetY = this.activeFloor * FLOOR_HEIGHT - progress * FLOOR_HEIGHT;
-      player.setBaseY(targetY);
+    } else if (this.activeFloor > 0 && z >= -4.45 && z <= 4.65) {
+      const progress = clamp((z + 4.45) / 9.1, 0, 1);
+      player.setBaseY(this.activeFloor * FLOOR_HEIGHT - progress * FLOOR_HEIGHT);
       if (progress >= 0.985) {
         const nextFloor = this.activeFloor - 1;
         this.setFloor(nextFloor, { reposition: false, announce: false });
-        player.position.set(TOWER_X - 2.5, nextFloor * FLOOR_HEIGHT, TOWER_Z - 7.2);
-        this.onToast(nextFloor === 0 ? 'به لابی اصلی برگشتی' : `به طبقه ${nextFloor} رسیدی`);
+        player.position.set(TOWER_X - 14, nextFloor * FLOOR_HEIGHT, TOWER_Z + 4.55);
+        this.onToast(nextFloor === 0 ? 'به لابی اصلی برگشتی' : `به پاگرد طبقه ${nextFloor} رسیدی.`);
       }
     }
   }
@@ -817,7 +835,7 @@ export class TIALabTower {
       return { message: 'آسانسور TIA LAB' };
     }
     if (item.type === 'stairs') {
-      return { message: item.direction === 'down' ? 'از راه‌پله سمت چپ به پایین حرکت کن' : 'از راه‌پله سمت راست به بالا حرکت کن' };
+      return { message: 'درِ راه‌پله جداگانه است؛ از ورودی وارد شو و تا پاگرد طبقه بعدی بالا برو.' };
     }
     if (item.type === 'info') {
       this.ui.openInfo(item.info, item.label);
@@ -876,6 +894,18 @@ export class TIALabTower {
       }
     }
     this.updateStairTraversal(player);
+    // Open the stairwell doors as the player approaches either landing.
+    const localX = player.position.x - TOWER_X;
+    const localZ = player.position.z - TOWER_Z;
+    const nearStairDoor = Math.abs(localZ) < 2.2 && (Math.abs(localX + 8.25) < 2.2 || Math.abs(localX + 19.75) < 2.2);
+    const doors = this.stairDoorPanels[this.activeFloor] || [];
+    for (const door of doors) {
+      const open = nearStairDoor && Math.abs(localX - door.x) < 2.2;
+      const slide = open ? 1.6 : 0;
+      door.left.position.z = door.closedLeft - slide;
+      door.right.position.z = door.closedRight + slide;
+      door.open = open;
+    }
     // Elevator floor indicator follows the moving cabin.
     this.elevatorProgress = THREE.MathUtils.damp(this.elevatorProgress, this.activeFloor, 5, delta);
   }
