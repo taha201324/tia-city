@@ -541,7 +541,7 @@ export class TIALabTower {
       box(0.12, 0.85, 8.5, m.metal, downX + 1.72, -3.5, 0, group);
       this.interactions[floor].push({ type: 'stairs', direction: 'down', x: localWorldX(-16), z: localWorldZ(-4.25), radius: 2.4, label: 'راه‌پله پایین' });
     }
-    this.interactions[floor].push({ type: 'info', x: localWorldX(stairDoorX), z: localWorldZ(0), radius: 2.8, label: 'راه‌پله', info: 'facilities' });
+    this.interactions[floor].push({ type: 'stairs', direction: 'both', x: localWorldX(stairDoorX), z: localWorldZ(0), radius: 2.8, label: 'درِ راه‌پله' });
     this.interactions[floor].push({ type: 'elevator', x: localWorldX(-2.4), z: localWorldZ(-16.5), radius: 2.7, label: 'آسانسور' });
   }
 
@@ -738,7 +738,10 @@ export class TIALabTower {
     // Corridor walls with two door gaps on each side.
     for (const side of [-1, 1]) {
       const x = side * 5.2;
-      for (const [from, to] of [[-20.5, -11.8], [-8.2, 8.2], [11.8, 20.5]]) {
+      const wallSegments = side < 0
+        ? [[-20.5, -11.8], [-8.2, -1.7], [1.7, 8.2], [11.8, 20.5]]
+        : [[-20.5, -11.8], [-8.2, 8.2], [11.8, 20.5]];
+      for (const [from, to] of wallSegments) {
         box(0.42, 6.2, to - from, m.wall, x, 3.1, (from + to) / 2, group);
         addCollider(colliders, localWorldX(x), localWorldZ((from + to) / 2), 0.42, to - from);
       }
