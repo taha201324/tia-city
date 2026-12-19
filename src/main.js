@@ -202,6 +202,7 @@ scene.environmentIntensity = 0.5;
 const city = buildCity(scene);
 const player = new FirstPersonPlayer(camera, city.colliders);
 const life = new CityLife(scene, city.colliders);
+player.setStaticColliders(city.colliders);
 
 // Rain particle system around the player.
 const MAX_RAIN = 3600;
