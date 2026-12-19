@@ -175,7 +175,23 @@ async function run() {
   await page.goto(baseUrl, { waitUntil: 'domcontentloaded', timeout: 90000 });
   await waitFor(() => Boolean(window.TIA_CITY_TEST), null, 120000);
   await waitFor(() => document.querySelector('#loading')?.classList.contains('hidden'), null, 60000);
-  await waitFor(() => window.TIA_CITY_TEST?.realPeopleLoaded || window.TIA_CITY_TEST?.realPeopleError, null, 60000);
+  const loadedAssets = await page.evaluate(async () => {
+    const game = window.TIA_CITY_TEST;
+    const [peopleReady, treesReady] = await Promise.all([
+      game.life.peopleReady,
+      game.city.treeReady
+    ]);
+    return {
+      peopleReady,
+      treesReady,
+      peopleSource: game.realPeopleSource,
+      peopleVariants: game.realPeopleVariantCount,
+      treeVariants: game.city.realTreeVariants
+    };
+  });
+  assert(loadedAssets.peopleReady && loadedAssets.treesReady, 'Real character/tree asset load did not complete: ' + JSON.stringify(loadedAssets));
+  assert(loadedAssets.peopleSource === 'vinish-cc-by-4.0' && loadedAssets.peopleVariants >= 4, 'Textured civilian variants are missing: ' + JSON.stringify(loadedAssets));
+  assert(loadedAssets.treeVariants >= 2, 'Real tree variants are missing: ' + JSON.stringify(loadedAssets));
 
   await page.evaluate(() => {
     const state = window.TIA_CITY_TEST;
@@ -386,10 +402,17 @@ async function run() {
       const people = game.life.people;
       const models = people.filter(person => person.model);
       const heights = models.map(person => person.modelHeight).filter(Number.isFinite);
-      const colored = models.filter(person => {
-        let hasColor = false;
-        person.model.traverse(object => { if (object.isMesh && object.geometry.attributes.color) hasColor = true; });
-        return hasColor;
+      const textured = models.filter(person => {
+        let hasTexturedSkinnedMesh = false;
+        let materialCount = 0;
+        person.model.traverse(object => {
+          if (!object.isSkinnedMesh) return;
+          const materials = Array.isArray(object.material) ? object.material : [object.material];
+          const mappedMaterials = materials.filter(material => material?.map && material.map.image);
+          materialCount += mappedMaterials.length;
+          if (mappedMaterials.length > 0) hasTexturedSkinnedMesh = true;
+        });
+        return hasTexturedSkinnedMesh && materialCount >= 2;
       }).length;
       const walkers = people.filter(person => person.kind === 'walk' && person.holder && person.index < game.life.activePedestrians);
       const before = walkers.map(person => ({ x: person.holder.position.x, z: person.holder.position.z }));
@@ -401,7 +424,7 @@ async function run() {
         fallback: people.filter(person => !person.model).length,
         minHeight: heights.length ? Math.min(...heights) : 0,
         maxHeight: heights.length ? Math.max(...heights) : 0,
-        colored,
+        textured,
         active: game.life.activePedestrians,
         walkers: walkers.length,
         moved
@@ -410,7 +433,7 @@ async function run() {
     assert(ped.loaded && ped.modeled === 32, 'All rigged pedestrian slots must use the bundled human model.');
     assert(ped.fallback === 0, 'Mannequin fallback pedestrians must not exist.');
     assert(ped.minHeight >= 1.45 && ped.maxHeight <= 2.0, 'Pedestrian heights are not human scale.');
-    assert(ped.colored === 32, 'Every pedestrian must have skin and clothing colors.');
+    assert(ped.textured === 32, 'Every pedestrian must have textured face/skin and clothing materials.');
     assert(ped.walkers >= 6 && ped.moved >= Math.ceil(ped.walkers * 0.8), 'Walking pedestrians did not move along the sidewalks.');
     return `${ped.modeled} rigged humans (${ped.minHeight.toFixed(2)}–${ped.maxHeight.toFixed(2)}m), ${ped.active} active in economy preset, ${ped.moved}/${ped.walkers} walkers moved.`;
   });

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const CITY_SIZE = 420;
 const ROAD_LINES = [-140, -70, 0, 70, 140];
@@ -8,6 +9,11 @@ const SIDEWALK_CENTER = 8.7;
 const SIDEWALK_OUTER = 10.4;
 const CELL_CENTERS = [-105, -35, 35, 105];
 const FACADE_TILE = 7;
+const REAL_TREE_ASSETS = [
+  { name: 'oak', url: './assets/trees/oak-tree.glb', targetHeight: 7.1, scaleJitter: 0.09 },
+  { name: 'birch', url: './assets/trees/birch-tree.glb', targetHeight: 7.4, scaleJitter: 0.08 },
+  { name: 'cypress', url: './assets/trees/italian-cypress.glb', targetHeight: 8.1, scaleJitter: 0.07 }
+];
 
 function makeCanvas(size, draw) {
   const canvas = document.createElement('canvas');
@@ -913,8 +919,103 @@ export function buildCity(scene) {
   for (const lamp of props.lamps) {
     colliders.push({ minX: lamp.p[0] - 0.25, maxX: lamp.p[0] + 0.25, minZ: lamp.p[2] - 0.25, maxZ: lamp.p[2] + 0.25, type: 'street-light' });
   }
-  addInstances(scene, new THREE.CylinderGeometry(0.5, 0.62, 1, 8).toNonIndexed(), materials.trunk, props.trunks, true);
-  const crowns = addInstances(scene, new THREE.IcosahedronGeometry(1, 1).toNonIndexed(), materials.foliage, props.crowns, true);
+  const fallbackTreeTrunks = addInstances(scene, new THREE.CylinderGeometry(0.5, 0.62, 1, 8).toNonIndexed(), materials.trunk, props.trunks, true);
+  const fallbackTreeCrowns = addInstances(scene, new THREE.IcosahedronGeometry(1, 1).toNonIndexed(), materials.foliage, props.crowns, true);
+  const treePlacements = props.trunks.map((trunk, index) => {
+    const hash = Math.abs(Math.round(trunk.p[0] * 13 + trunk.p[2] * 7 + index * 19));
+    return {
+      x: trunk.p[0],
+      z: trunk.p[2],
+      yaw: ((hash * 37) % 360) * Math.PI / 180,
+      species: hash % REAL_TREE_ASSETS.length,
+      jitter: 0.91 + (hash % 11) * 0.018
+    };
+  });
+  let realTreesLoaded = false;
+  let realTreeVariants = 0;
+  let realTreeError = null;
+  let treeLoadPromise = null;
+  async function loadRealTrees() {
+    if (treeLoadPromise) return treeLoadPromise;
+    treeLoadPromise = (async () => {
+      const loader = new GLTFLoader();
+      const results = await Promise.allSettled(REAL_TREE_ASSETS.map(asset => loader.loadAsync(asset.url)));
+      const successful = results
+        .map((result, index) => result.status === 'fulfilled' ? { asset: REAL_TREE_ASSETS[index], gltf: result.value } : null)
+        .filter(Boolean);
+      if (successful.length < 2) {
+        const failures = results.map((result, index) => result.status === 'rejected' ? REAL_TREE_ASSETS[index].name + ': ' + (result.reason?.message || String(result.reason)) : null).filter(Boolean);
+        realTreeError = failures.join('; ') || 'At least two tree variants are required.';
+        return false;
+      }
+
+      const bySpecies = new Map(successful.map((entry, index) => [REAL_TREE_ASSETS.indexOf(entry.asset), { ...entry, index }]));
+      const placementsBySpecies = new Map(successful.map(entry => [REAL_TREE_ASSETS.indexOf(entry.asset), []]));
+      treePlacements.forEach((placement, index) => {
+        const destination = bySpecies.has(placement.species)
+          ? placement.species
+          : REAL_TREE_ASSETS.indexOf(successful[index % successful.length].asset);
+        placementsBySpecies.get(destination).push(placement);
+      });
+      const sharedMaterials = new Map();
+      for (const [species, chosen] of bySpecies) {
+        const placements = placementsBySpecies.get(species) || [];
+        if (!placements.length) continue;
+        const root = chosen.gltf.scene;
+        root.updateMatrixWorld(true);
+        const bounds = new THREE.Box3().setFromObject(root);
+        const sourceHeight = bounds.getSize(new THREE.Vector3()).y;
+        if (!Number.isFinite(sourceHeight) || sourceHeight <= 0.1) continue;
+        const scale = chosen.asset.targetHeight / sourceHeight;
+        let meshIndex = 0;
+        root.traverse(object => {
+          if (!object.isMesh || !object.geometry || !object.material) return;
+          const geometry = object.geometry.clone();
+          geometry.applyMatrix4(object.matrixWorld);
+          geometry.translate(0, -bounds.min.y, 0);
+          const materialKey = chosen.asset.name + ':' + meshIndex++;
+          let material = sharedMaterials.get(materialKey);
+          if (!material) {
+            material = Array.isArray(object.material)
+              ? object.material.map(item => item.clone())
+              : object.material.clone();
+            sharedMaterials.set(materialKey, material);
+          }
+          const instances = new THREE.InstancedMesh(geometry, material, placements.length);
+          instances.name = 'real-tree-' + chosen.asset.name;
+          instances.castShadow = true;
+          instances.receiveShadow = true;
+          instances.frustumCulled = true;
+          const matrix = new THREE.Matrix4();
+          const position = new THREE.Vector3();
+          const quaternion = new THREE.Quaternion();
+          const scaling = new THREE.Vector3();
+          for (let i = 0; i < placements.length; i++) {
+            const item = placements[i];
+            position.set(item.x, 0, item.z);
+            quaternion.setFromEuler(new THREE.Euler(0, item.yaw, 0));
+            const variation = item.jitter;
+            scaling.setScalar(scale * variation);
+            matrix.compose(position, quaternion, scaling);
+            instances.setMatrixAt(i, matrix);
+          }
+          instances.instanceMatrix.needsUpdate = true;
+          instances.computeBoundingSphere();
+          scene.add(instances);
+        });
+      }
+      realTreeVariants = successful.length;
+      realTreesLoaded = true;
+      if (fallbackTreeTrunks) fallbackTreeTrunks.visible = false;
+      if (fallbackTreeCrowns) fallbackTreeCrowns.visible = false;
+      return true;
+    })().catch(error => {
+      realTreeError = error?.message || String(error);
+      console.warn('TIA CITY realistic tree models could not be loaded:', realTreeError);
+      return false;
+    });
+    return treeLoadPromise;
+  }
 
   // Street bins & bus shelters (merged).
   const streetBatch = new GeometryBatch();
@@ -983,6 +1084,11 @@ export function buildCity(scene) {
   return {
     colliders,
     materials,
+    loadRealTrees,
+    get realTreesLoaded() { return realTreesLoaded; },
+    get realTreeVariants() { return realTreeVariants; },
+    get realTreeError() { return realTreeError; },
+    get treeReady() { return treeLoadPromise; },
     setWet(enabled) {
       state.wet = enabled;
       materials.road.roughness = enabled ? 0.26 : 0.9;

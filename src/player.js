@@ -153,8 +153,8 @@ export class FirstPersonPlayer {
       const cos = Math.cos(heading);
       const sin = Math.sin(heading);
       // Driver seat is on the left side (+X in vehicle space).
-      const seatX = 0.34;
-      const seatZ = 0.02;
+      const seatX = 0.22;
+      const seatZ = -0.12;
       const worldX = vehicle.group.position.x + seatX * cos + seatZ * sin;
       const worldZ = vehicle.group.position.z - seatX * sin + seatZ * cos;
       const speed = Math.abs(vehicle.driveSpeed);
