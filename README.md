@@ -75,6 +75,35 @@ The pedestrian GLB is bundled in `assets/people/quaternius-human.glb` and is dis
 
 Both test scripts and the QA workflow use `.github/workflows/ci.yml` and `.github/workflows/tia-city-visual-qa.yml`. Visual baselines are kept in a branch-scoped GitHub Actions cache. Use **Actions → TIA CITY Visual QA → Run workflow → refresh_visual_baseline** to refresh them after a planned visual change. Every visual run uploads the screenshots and report as the `tia-city-visual-qa-<run>` artifact.
 
+## Third-party 3D assets
+
+TIA CITY loads the following game-ready assets at runtime. They are served by their authors, so an internet connection is required for these upgraded models. If a third-party model cannot be loaded, the game keeps its bundled fallback assets visible.
+
+### People
+
+Six rigged civilian models by vinish.dev: Casual Man, Casual Woman, Business Man, Business Woman, Construction Worker and Doctor. The models include textured faces and clothing, a 17-bone humanoid rig, and Idle/Walk/Run clips.
+
+Each model is credited under CC BY 4.0:
+- "Casual Man" by vinish.dev, https://vinish.dev/free-3d-models/people
+- "Casual Woman" by vinish.dev, https://vinish.dev/free-3d-models/people
+- "Business Man" by vinish.dev, https://vinish.dev/free-3d-models/people
+- "Business Woman" by vinish.dev, https://vinish.dev/free-3d-models/people
+- "Construction Worker" by vinish.dev, https://vinish.dev/free-3d-models/people
+- "Doctor" by vinish.dev, https://vinish.dev/free-3d-models/people
+
+Licence: https://creativecommons.org/licenses/by/4.0/
+
+### Trees
+
+Three instanced tree models by vinish.dev: Oak Tree, Birch Tree and Italian Cypress. The original source includes separate trunk and leaf geometry and game-ready GLB files.
+
+Credits under CC BY 4.0:
+- "Oak Tree" by vinish.dev, https://vinish.dev/free-3d-models/trees
+- "Birch Tree" by vinish.dev, https://vinish.dev/free-3d-models/trees
+- "Italian Cypress" by vinish.dev, https://vinish.dev/free-3d-models/trees
+
+Licence: https://creativecommons.org/licenses/by/4.0/
+
 ## Performance notes
 
-The renderer uses Three.js WebGL2 and software rendering in CI is slow (about 1 FPS on SwiftShader), so CI captures with the economy preset. On the target low-end hardware (Intel UHD 630) the game auto-selects the medium preset; the economy preset is available for weaker systems. Actual frame rate depends on resolution, browser, drivers and the visible scene. WebGL has no hardware ray tracing.
+The renderer uses Three.js WebGL2. GitHub Actions runs browser checks with SwiftShader software rendering, so its FPS results are diagnostic only and are not a hardware performance benchmark. Actual frame rate depends on resolution, browser, drivers, scene density and graphics preset. WebGL has no hardware ray tracing.
