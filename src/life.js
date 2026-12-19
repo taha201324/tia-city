@@ -1012,7 +1012,7 @@ export class CityLife {
     this.signalBulbMesh.instanceColor.needsUpdate = true;
   }
 
-  update(delta, elapsed, playerPosition) {
+  update(delta, elapsed, playerPosition, playerInVehicle = false) {
     this.elapsed = elapsed;
     this.updateSignals();
 
@@ -1051,7 +1051,7 @@ export class CityLife {
       const playerLaneOffset = vehicle.axis === 'z'
         ? Math.abs(playerPosition.x - vehicle.lane)
         : Math.abs(playerPosition.z - vehicle.lane);
-      if (playerLaneOffset < 4.8 && playerAhead > 0.5 && playerAhead < 27) {
+      if (!playerInVehicle && playerLaneOffset < 4.8 && playerAhead > 0.5 && playerAhead < 27) {
         targetSpeed = 0;
         vehicle.yieldingToPlayer = true;
       }
