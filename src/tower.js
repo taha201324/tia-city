@@ -711,8 +711,8 @@ export class TIALabTower {
       }
       // Room partition wall.
       for (const z of [0]) {
-        box(18, 6.2, 0.42, m.wall, side * 14, 3.1, z, group);
-        addCollider(colliders, localWorldX(side * 14), localWorldZ(z), 18, 0.42);
+        box(18, 6.2, 0.42, m.wall, side * 13, 3.1, z, group);
+        addCollider(colliders, localWorldX(side * 13), localWorldZ(z), 18, 0.42);
       }
     }
 
