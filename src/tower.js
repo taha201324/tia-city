@@ -586,14 +586,17 @@ export class TIALabTower {
       return;
     }
     if (!this.stairTraversalArmed) return;
-    if (!this.stairTraversalDirection) this.stairTraversalDirection = z >= 0 ? 'up' : 'down';
+    if (!this.stairTraversalDirection) this.stairTraversalDirection = x > -14 ? 'up' : 'down';
+    // Only the actual flight changes elevation. Moving through the landing doors
+    // and the public corridor never alters the player's height.
+    if (x < -16.2 || x > -11.8) return;
     if (this.stairTraversalDirection === 'up' && this.activeFloor < MAX_FLOOR) {
       const progress = clamp((4.45 - z) / 9.1, 0, 1);
       player.setBaseY(this.activeFloor * FLOOR_HEIGHT + progress * FLOOR_HEIGHT);
       if (progress >= 0.985) {
         const nextFloor = this.activeFloor + 1;
         this.setFloor(nextFloor, { reposition: false, announce: false });
-        player.position.set(TOWER_X - 14, nextFloor * FLOOR_HEIGHT, TOWER_Z - 4.55);
+        player.position.set(TOWER_X - 14, nextFloor * FLOOR_HEIGHT, TOWER_Z);
         this.stairTraversalArmed = false;
         this.stairTraversalDirection = null;
         this.onToast(`به پاگرد طبقه ${nextFloor} رسیدی؛ درِ خروج به محیط اصلی روبه‌رویت است.`);
@@ -604,7 +607,7 @@ export class TIALabTower {
       if (progress >= 0.985) {
         const nextFloor = this.activeFloor - 1;
         this.setFloor(nextFloor, { reposition: false, announce: false });
-        player.position.set(TOWER_X - 14, nextFloor * FLOOR_HEIGHT, TOWER_Z + 4.55);
+        player.position.set(TOWER_X - 14, nextFloor * FLOOR_HEIGHT, TOWER_Z);
         this.stairTraversalArmed = false;
         this.stairTraversalDirection = null;
         this.onToast(nextFloor === 0 ? 'به لابی اصلی برگشتی' : `به پاگرد طبقه ${nextFloor} رسیدی.`);
