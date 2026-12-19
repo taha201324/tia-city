@@ -1277,7 +1277,7 @@ function animate() {
       cityInteriorMode = tower.inside;
       city.setTowerInteriorMode(cityInteriorMode);
     }
-    life.update(delta, elapsed, player.position);
+    life.update(delta, elapsed, player.position, player.isDriving);
     city.updateLOD(player.position);
     if (rainPoints) rainPoints.visible = state.weather === 'rain' && !tower.inside;
   }
