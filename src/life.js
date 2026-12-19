@@ -291,7 +291,7 @@ function buildCarVisual({ type, color }) {
   trimMesh.castShadow = true;
   group.add(trimMesh);
 
-  group.add(steeringWheelPivot);
+  if (steeringWheelPivot) group.add(steeringWheelPivot);
   const glassMesh = new THREE.Mesh(glassGeometry, CAR_SHARED_MATERIALS.glass);
   group.add(glassMesh);
 
