@@ -1270,7 +1270,6 @@ function animate() {
   if (simulate) {
     player.update(delta, keys, controlActive);
     tower.update(delta, player, state.night, elapsed);
-    updateBottomHint();
     life.update(delta, elapsed, player.position);
     city.updateLOD(player.position);
     if (rainPoints) rainPoints.visible = state.weather === 'rain' && !tower.inside;
