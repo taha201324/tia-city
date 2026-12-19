@@ -1086,7 +1086,9 @@ export function buildCity(scene) {
     skylineBatch.add('skyline', geometry, composeMatrix(bx, bh / 2, bz, 1, 1, 1, 0, angle, 0), new THREE.Color().setHex(facadeColors[i % facadeColors.length]).multiplyScalar(0.9));
     geometry.dispose();
   }
-  scene.add(skylineBatch.build(materials, new Set()));
+  const skylineGroup = skylineBatch.build(materials, new Set());
+  skylineGroup.name = 'city-skyline-background';
+  scene.add(skylineGroup);
 
   const state = {
     night: false,
@@ -1142,13 +1144,22 @@ export function buildCity(scene) {
     },
     setTowerInteriorMode(enabled) {
       const active = Boolean(enabled);
-      if (state.towerInteriorMode === active) return;
       state.towerInteriorMode = active;
       for (const cell of cellGroups) {
-        // City building batches must never leak through the tower's interior walls.
+        // All city block buildings are hidden while inside the tower.
         cell.nearGroup.visible = !active;
         cell.farGroup.visible = false;
       }
+      // The distant skyline uses a separate scene-level batch, so hide it too.
+      // Otherwise background blocks can still read as houses through interior gaps.
+      skylineGroup.visible = !active;
+    },
+    get towerInteriorVisibility() {
+      return {
+        active: state.towerInteriorMode,
+        visibleBuildingCells: cellGroups.filter(cell => cell.nearGroup.visible || cell.farGroup.visible).length,
+        skylineVisible: skylineGroup.visible
+      };
     },
     updateLOD(cameraPosition) {
       for (const cell of cellGroups) {
