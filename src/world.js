@@ -1072,6 +1072,8 @@ export function buildCity(scene) {
   addInstances(scene, UNIT_BOX, whiteMaterial, parkingItems);
 
   // Distant skyline ring for depth at the horizon.
+  // These are reachable parts of the world, not a 2D backdrop: give them
+  // physical bounds and keep their footprints clear of every road corridor.
   const skylineBatch = new GeometryBatch();
   for (let i = 0; i < 44; i++) {
     const angle = (i / 44) * Math.PI * 2 + 0.17;
@@ -1081,6 +1083,28 @@ export function buildCity(scene) {
     const bw = 12 + (i % 5) * 3;
     const bd = 12 + (i % 3) * 4;
     const bh = 18 + ((i * 7) % 9) * 6;
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    const halfX = Math.abs(cos) * bw / 2 + Math.abs(sin) * bd / 2;
+    const halfZ = Math.abs(sin) * bw / 2 + Math.abs(cos) * bd / 2;
+    const roadClearance = ROAD_HALF + 0.75;
+    const overlapsRoadX = ROAD_LINES.some(line =>
+      bx + halfX > line - roadClearance && bx - halfX < line + roadClearance
+    );
+    const overlapsRoadZ = ROAD_LINES.some(line =>
+      bz + halfZ > line - roadClearance && bz - halfZ < line + roadClearance
+    );
+    if (overlapsRoadX || overlapsRoadZ) continue;
+
+    colliders.push({
+      minX: bx - halfX - 0.28,
+      maxX: bx + halfX + 0.28,
+      minZ: bz - halfZ - 0.28,
+      maxZ: bz + halfZ + 0.28,
+      type: 'building',
+      source: 'skyline'
+    });
+
     const geometry = new THREE.BoxGeometry(bw, bh, bd).toNonIndexed();
     scaleBoxUV(geometry, bw, bh, bd, 9);
     skylineBatch.add('skyline', geometry, composeMatrix(bx, bh / 2, bz, 1, 1, 1, 0, angle, 0), new THREE.Color().setHex(facadeColors[i % facadeColors.length]).multiplyScalar(0.9));
