@@ -934,8 +934,14 @@ async function run() {
       if (object.isSkinnedMesh) counts.skinned++;
       if (object.isInstancedMesh) counts.instanced++;
     });
+    const gl = state.renderer.getContext();
+    const debugInfo = gl.getExtension('WEBGL_debug_renderer_info');
+    const rendererName = debugInfo ? String(gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL) || 'unknown') : 'unknown';
+    const softwareRenderer = /swiftshader|llvmpipe|software render|basic render/i.test(rendererName);
     return {
       fps: Number((frames / ((performance.now() - start) / 1000)).toFixed(1)),
+      rendererName,
+      softwareRenderer,
       drawCalls: state.renderer.info.render.calls,
       geometries: state.renderer.info.memory.geometries,
       textures: state.renderer.info.memory.textures,
@@ -993,6 +999,8 @@ async function run() {
       `- Console Errors: **${consoleErrors.length}**`,
       `- Visual Regression Results: **${report.baselineStatus}**`,
       `- Performance: **${performance.fps} FPS / ${performance.drawCalls} draw calls**`,
+      `- Performance Renderer: **${performance.rendererName}**`,
+      `- FPS Measurement: **${performance.softwareRenderer ? 'software-renderer diagnostic only' : 'browser/GPU renderer'}**`,
       `- Missing Assets: **${missingAssets.length}**`,
       `- Rendering Problems: **${renderingProblems.length}**`,
       '',
