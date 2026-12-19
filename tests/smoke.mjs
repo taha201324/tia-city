@@ -551,7 +551,7 @@ try {
     game.player.position.set(vehicle.group.position.x, 0, vehicle.group.position.z);
     game.player.update(1 / 60, new Set(), true);
 
-    game.life.setDensity(0.5, 0.55);
+    game.setQuality(game.qualityIndex);
     return {
       driving: game.player.isDriving,
       panelMode,
