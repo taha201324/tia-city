@@ -341,7 +341,7 @@ function updateWheelMatrices(vehicle) {
   for (let i = 0; i < wheelPositions.length; i++) {
     const position = wheelPositions[i];
     WHEEL_POS.set(position.x, position.y, position.z);
-    WHEEL_EULER.set(wheelSpin, position.steer ? steerAngle : 0, 0, 'YXZ');
+    WHEEL_EULER.set(wheelSpin, position.steer ? -steerAngle : 0, 0, 'YXZ');
     WHEEL_QUAT.setFromEuler(WHEEL_EULER);
     WHEEL_MATRIX.compose(WHEEL_POS, WHEEL_QUAT, WHEEL_ONE);
     wheelMesh.setMatrixAt(i, WHEEL_MATRIX);
@@ -886,7 +886,8 @@ export class CityLife {
       vehicle.steeringWheel.rotation.z = THREE.MathUtils.clamp(vehicle.steerAngle * 1.35, -0.82, 0.82);
     }
     if (Math.abs(vehicle.driveSpeed) > 0.05) {
-      vehicle.heading += Math.tan(vehicle.steerAngle) / vehicle.wheelBase * vehicle.driveSpeed * delta;
+      // Positive steering-wheel input is visually right; invert yaw in this +Z-forward, +X-left vehicle frame.
+      vehicle.heading -= Math.tan(vehicle.steerAngle) / vehicle.wheelBase * vehicle.driveSpeed * delta;
     }
     vehicle.group.rotation.y = vehicle.heading;
 
