@@ -11,8 +11,8 @@ const CELL_CENTERS = [-105, -35, 35, 105];
 const FACADE_TILE = 7;
 const REAL_TREE_ASSETS = [
   { name: 'oak', url: './assets/trees/oak-tree.glb', targetHeight: 7.1, scaleJitter: 0.09 },
-  { name: 'birch', url: 'https://models.vinish.dev/trees/birch-tree.glb', targetHeight: 7.4, scaleJitter: 0.08 },
-  { name: 'cypress', url: 'https://models.vinish.dev/trees/italian-cypress.glb', targetHeight: 8.1, scaleJitter: 0.07 }
+  { name: 'birch', url: './assets/trees/birch-tree.glb', targetHeight: 7.4, scaleJitter: 0.08 },
+  { name: 'cypress', url: './assets/trees/italian-cypress.glb', targetHeight: 8.1, scaleJitter: 0.07 }
 ];
 
 function makeCanvas(size, draw) {
