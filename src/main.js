@@ -205,6 +205,7 @@ const tower = new TIALabTower(scene, city.colliders, { onToast: message => { if 
 city.loadRealTrees();
 const player = new FirstPersonPlayer(camera, city.colliders);
 const life = new CityLife(scene, city.colliders);
+let cityInteriorMode = false;
 player.setStaticColliders(city.colliders);
 
 // Rain particle system around the player.
@@ -1270,6 +1271,12 @@ function animate() {
   if (simulate) {
     player.update(delta, keys, controlActive);
     tower.update(delta, player, state.night, elapsed);
+    // Hide city building batches while inside TIA LAB so no neighboring facade can
+    // appear through an interior doorway or a transparent rendering seam.
+    if (cityInteriorMode !== tower.inside) {
+      cityInteriorMode = tower.inside;
+      city.setTowerInteriorMode(cityInteriorMode);
+    }
     life.update(delta, elapsed, player.position);
     city.updateLOD(player.position);
     if (rainPoints) rainPoints.visible = state.weather === 'rain' && !tower.inside;
