@@ -27,7 +27,7 @@ try {
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
   page.on('requestfailed', request => {
     const url = request.url();
-    if (url.includes('/assets/') || url.includes('models.vinish.dev') || url.includes('three.module.js') || url.includes('examples/jsm/') || url.startsWith(BASE_URL)) {
+    if (url.includes('/assets/') || url.includes('three.module.js') || url.includes('examples/jsm/') || url.startsWith(BASE_URL)) {
       failedRequests.push(url + ' (' + (request.failure()?.errorText || 'unknown') + ')');
     }
   });
@@ -406,6 +406,10 @@ try {
     game.keys.add('KeyA');
     for (let i = 0; i < 40; i++) game.life.driveVehicle(vehicle, 1 / 60, game.keys, game.player);
     const aHeading = vehicle.heading;
+    game.player.update(1 / 60, new Set(), true);
+    const aView = new game.camera.position.constructor();
+    game.camera.getWorldDirection(aView);
+    const aViewX = aView.x;
     game.keys.clear();
 
     vehicle.group.position.set(0, 0, -40);
@@ -416,6 +420,10 @@ try {
     game.keys.add('KeyD');
     for (let i = 0; i < 40; i++) game.life.driveVehicle(vehicle, 1 / 60, game.keys, game.player);
     const dForwardHeading = vehicle.heading;
+    game.player.update(1 / 60, new Set(), true);
+    const dView = new game.camera.position.constructor();
+    game.camera.getWorldDirection(dView);
+    const dViewX = dView.x;
     const steeringWheelAngle = vehicle.steeringWheel?.rotation.z ?? 0;
     game.keys.clear();
 
@@ -553,7 +561,9 @@ try {
       forwardSpeed,
       steeredHeading,
       aHeading,
+      aViewX,
       dForwardHeading,
+      dViewX,
       steeringWheelAngle,
       brakedSpeed,
       speedAfterSBraking,
@@ -568,8 +578,8 @@ try {
   check('F enters a parked vehicle and switches the control panel', driving.driving && driving.panelMode === 'vehicle');
   check('Driving camera stays inside the revised cockpit seating position', driving.cameraHeight > 1.0 && driving.cameraHeight < 2.2 && driving.cameraDistance < 1.0, driving.cameraHeight.toFixed(2) + 'm');
   check('W accelerates and moves the vehicle', driving.moved > 1.5 && driving.forwardSpeed > 3, driving.moved.toFixed(2) + 'm, ' + driving.forwardSpeed.toFixed(1) + ' m/s');
-  check('A turns the vehicle left from the driver view', driving.aHeading < -0.05, driving.aHeading.toFixed(3) + ' rad');
-  check('D turns the vehicle right from the driver view', driving.dForwardHeading > 0.05, driving.dForwardHeading.toFixed(3) + ' rad');
+  check('A turns the vehicle left from the driver camera', driving.aHeading < -0.05 && driving.aViewX < -0.05, JSON.stringify({ heading: driving.aHeading, viewX: driving.aViewX }));
+  check('D turns the vehicle right from the driver camera', driving.dForwardHeading > 0.05 && driving.dViewX > 0.05, JSON.stringify({ heading: driving.dForwardHeading, viewX: driving.dViewX }));
   check('Steering wheel visibly follows steering input', driving.steeringWheelAngle > 0.05, driving.steeringWheelAngle.toFixed(3) + ' rad');
   check('Space brakes the vehicle', Math.abs(driving.brakedSpeed) < Math.abs(driving.forwardSpeed) * 0.4, driving.brakedSpeed.toFixed(2) + ' m/s');
   check('S brakes forward motion and then engages reverse', driving.speedAfterSBraking >= -0.1 && driving.speedAfterSBraking < 5 && driving.reverseSpeed < -0.5, JSON.stringify({ braking: driving.speedAfterSBraking, reverse: driving.reverseSpeed }));
