@@ -175,7 +175,23 @@ async function run() {
   await page.goto(baseUrl, { waitUntil: 'domcontentloaded', timeout: 90000 });
   await waitFor(() => Boolean(window.TIA_CITY_TEST), null, 120000);
   await waitFor(() => document.querySelector('#loading')?.classList.contains('hidden'), null, 60000);
-  await waitFor(() => window.TIA_CITY_TEST?.realPeopleLoaded || window.TIA_CITY_TEST?.realPeopleError, null, 60000);
+  const loadedAssets = await page.evaluate(async () => {
+    const game = window.TIA_CITY_TEST;
+    const [peopleReady, treesReady] = await Promise.all([
+      game.life.peopleReady,
+      game.city.treeReady
+    ]);
+    return {
+      peopleReady,
+      treesReady,
+      peopleSource: game.realPeopleSource,
+      peopleVariants: game.realPeopleVariantCount,
+      treeVariants: game.city.realTreeVariants
+    };
+  });
+  assert(loadedAssets.peopleReady && loadedAssets.treesReady, 'Real character/tree asset load did not complete: ' + JSON.stringify(loadedAssets));
+  assert(loadedAssets.peopleSource === 'vinish-cc-by-4.0' && loadedAssets.peopleVariants >= 4, 'Textured civilian variants are missing: ' + JSON.stringify(loadedAssets));
+  assert(loadedAssets.treeVariants >= 2, 'Real tree variants are missing: ' + JSON.stringify(loadedAssets));
 
   await page.evaluate(() => {
     const state = window.TIA_CITY_TEST;
@@ -386,10 +402,17 @@ async function run() {
       const people = game.life.people;
       const models = people.filter(person => person.model);
       const heights = models.map(person => person.modelHeight).filter(Number.isFinite);
-      const colored = models.filter(person => {
-        let hasColor = false;
-        person.model.traverse(object => { if (object.isMesh && object.geometry.attributes.color) hasColor = true; });
-        return hasColor;
+      const textured = models.filter(person => {
+        let hasTexturedSkinnedMesh = false;
+        let materialCount = 0;
+        person.model.traverse(object => {
+          if (!object.isSkinnedMesh) return;
+          const materials = Array.isArray(object.material) ? object.material : [object.material];
+          const mappedMaterials = materials.filter(material => material?.map && material.map.image);
+          materialCount += mappedMaterials.length;
+          if (mappedMaterials.length > 0) hasTexturedSkinnedMesh = true;
+        });
+        return hasTexturedSkinnedMesh && materialCount >= 2;
       }).length;
       const walkers = people.filter(person => person.kind === 'walk' && person.holder && person.index < game.life.activePedestrians);
       const before = walkers.map(person => ({ x: person.holder.position.x, z: person.holder.position.z }));
@@ -401,7 +424,7 @@ async function run() {
         fallback: people.filter(person => !person.model).length,
         minHeight: heights.length ? Math.min(...heights) : 0,
         maxHeight: heights.length ? Math.max(...heights) : 0,
-        colored,
+        textured,
         active: game.life.activePedestrians,
         walkers: walkers.length,
         moved
@@ -410,7 +433,7 @@ async function run() {
     assert(ped.loaded && ped.modeled === 32, 'All rigged pedestrian slots must use the bundled human model.');
     assert(ped.fallback === 0, 'Mannequin fallback pedestrians must not exist.');
     assert(ped.minHeight >= 1.45 && ped.maxHeight <= 2.0, 'Pedestrian heights are not human scale.');
-    assert(ped.colored === 32, 'Every pedestrian must have skin and clothing colors.');
+    assert(ped.textured === 32, 'Every pedestrian must have textured face/skin and clothing materials.');
     assert(ped.walkers >= 6 && ped.moved >= Math.ceil(ped.walkers * 0.8), 'Walking pedestrians did not move along the sidewalks.');
     return `${ped.modeled} rigged humans (${ped.minHeight.toFixed(2)}–${ped.maxHeight.toFixed(2)}m), ${ped.active} active in economy preset, ${ped.moved}/${ped.walkers} walkers moved.`;
   });
@@ -551,25 +574,38 @@ async function run() {
   });
 
   await captureScenario('vehicle-exit', '21. Exit vehicle and on-foot controls restore', async () => {
+    await page.evaluate(() => { window.__TIA_EXIT_TEST_VEHICLE = window.TIA_CITY_TEST.player.inVehicle; });
     await page.keyboard.press('f');
     await waitFor(() => !window.TIA_CITY_TEST.player.isDriving, null, 20000);
     const data = await page.evaluate(() => {
       const game = window.TIA_CITY_TEST;
+      const vehicle = window.__TIA_EXIT_TEST_VEHICLE;
+      const dx = game.player.position.x - vehicle.group.position.x;
+      const dz = game.player.position.z - vehicle.group.position.z;
+      const cos = Math.cos(vehicle.group.rotation.y);
+      const sin = Math.sin(vehicle.group.rotation.y);
+      const localX = dx * cos - dz * sin;
+      const localZ = dx * sin + dz * cos;
       return {
         driving: game.player.isDriving,
         panelMode: document.querySelector('#keyPanel')?.dataset.mode,
         engineAudio: game.engineAudioActive,
         toast: document.querySelector('#toast')?.textContent,
         reenterable: Boolean(game.life.getNearestVehicle(game.player.position, 5.5)?.vehicle),
-        cameraHeight: game.player.camera.position.y
+        cameraHeight: game.player.camera.position.y,
+        localX, localZ,
+        sideExit: Math.abs(localX) >= vehicle.halfWidth + 0.3 && Math.abs(localZ) <= 0.6,
+        collisionFree: !game.player.collides(game.player.position.x, game.player.position.z, 0.4)
       };
     });
     assert(!data.driving, 'F did not exit the vehicle.');
     assert(data.panelMode === 'on-foot', 'Key panel did not return to on-foot mode.');
     assert(!data.engineAudio, 'Engine audio did not stop after exit.');
     assert(data.reenterable, 'The exited car is not enterable again.');
+    assert(data.sideExit, 'Player did not exit beside the vehicle: ' + JSON.stringify({ localX: data.localX, localZ: data.localZ }));
+    assert(data.collisionFree, 'Player exit point overlaps a world or vehicle collider.');
     assert(Math.abs(data.cameraHeight - 1.68) < 0.25, 'Camera did not return to standing eye height.');
-    return 'Exited to the pavement; car is enterable again and engine audio stopped.';
+    return 'Exited beside the car without intersecting it; on-foot controls and re-entry are restored.';
   });
 
   await captureScenario('night-street', '22. Night lighting, lit windows and street lamps', async () => {
@@ -921,8 +957,14 @@ async function run() {
       if (object.isSkinnedMesh) counts.skinned++;
       if (object.isInstancedMesh) counts.instanced++;
     });
+    const gl = state.renderer.getContext();
+    const debugInfo = gl.getExtension('WEBGL_debug_renderer_info');
+    const rendererName = debugInfo ? String(gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL) || 'unknown') : 'unknown';
+    const softwareRenderer = /swiftshader|llvmpipe|software render|basic render/i.test(rendererName);
     return {
       fps: Number((frames / ((performance.now() - start) / 1000)).toFixed(1)),
+      rendererName,
+      softwareRenderer,
       drawCalls: state.renderer.info.render.calls,
       geometries: state.renderer.info.memory.geometries,
       textures: state.renderer.info.memory.textures,
@@ -980,6 +1022,8 @@ async function run() {
       `- Console Errors: **${consoleErrors.length}**`,
       `- Visual Regression Results: **${report.baselineStatus}**`,
       `- Performance: **${performance.fps} FPS / ${performance.drawCalls} draw calls**`,
+      `- Performance Renderer: **${performance.rendererName}**`,
+      `- FPS Measurement: **${performance.softwareRenderer ? 'software-renderer diagnostic only' : 'browser/GPU renderer'}**`,
       `- Missing Assets: **${missingAssets.length}**`,
       `- Rendering Problems: **${renderingProblems.length}**`,
       '',

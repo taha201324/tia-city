@@ -1,0 +1,103 @@
+name: Vendor licensed 3D assets
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/vendor-model-assets.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  vendor:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out the pull request branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
+          repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+          fetch-depth: 0
+
+      - name: Download and validate the creator-licensed GLB files
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p assets/people-real assets/trees
+
+          fetch_model() {
+            local url="$1"
+            local destination="$2"
+            local referer="$3"
+
+            echo "Downloading $destination"
+            curl --fail --location --silent --show-error \
+              --retry 4 --retry-all-errors --connect-timeout 20 --max-time 180 \
+              --user-agent "TIA-CITY-Asset-Vendor/1.0" \
+              --referer "$referer" \
+              "$url" -o "$destination"
+
+            local magic
+            magic="$(head -c 4 "$destination" | od -An -tx1 | tr -d ' \n')"
+            local bytes
+            bytes="$(wc -c < "$destination")"
+            if [[ "$magic" != "676c5446" ]]; then
+              echo "::error file=$destination::Downloaded file is not a binary glTF (GLB)."
+              exit 1
+            fi
+            if (( bytes < 50000 || bytes > 5000000 )); then
+              echo "::error file=$destination::Unexpected GLB size: $bytes bytes."
+              exit 1
+            fi
+            echo "Verified $destination ($bytes bytes)"
+          }
+
+          PEOPLE_PAGE="https://vinish.dev/free-3d-models/people"
+          TREES_PAGE="https://vinish.dev/free-3d-models/trees"
+
+          fetch_model "https://models.vinish.dev/people/casual-man.glb" "assets/people-real/casual-man.glb" "$PEOPLE_PAGE"
+          fetch_model "https://models.vinish.dev/people/casual-woman.glb" "assets/people-real/casual-woman.glb" "$PEOPLE_PAGE"
+          fetch_model "https://models.vinish.dev/people/business-man.glb" "assets/people-real/business-man.glb" "$PEOPLE_PAGE"
+          fetch_model "https://models.vinish.dev/people/business-woman.glb" "assets/people-real/business-woman.glb" "$PEOPLE_PAGE"
+          fetch_model "https://models.vinish.dev/people/construction-worker.glb" "assets/people-real/construction-worker.glb" "$PEOPLE_PAGE"
+          fetch_model "https://models.vinish.dev/people/doctor.glb" "assets/people-real/doctor.glb" "$PEOPLE_PAGE"
+
+          fetch_model "https://models.vinish.dev/trees/oak-tree.glb" "assets/trees/oak-tree.glb" "$TREES_PAGE"
+          fetch_model "https://models.vinish.dev/trees/birch-tree.glb" "assets/trees/birch-tree.glb" "$TREES_PAGE"
+          fetch_model "https://models.vinish.dev/trees/italian-cypress.glb" "assets/trees/italian-cypress.glb" "$TREES_PAGE"
+
+          echo "All nine GLB files passed the binary and size checks."
+          du -h assets/people-real/*.glb assets/trees/*.glb
+
+      - name: Commit bundled model files to the pull request branch
+        id: commit
+        shell: bash
+        env:
+          BRANCH: ${{ github.event.pull_request.head.ref || github.ref_name }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/people-real assets/trees
+          if git diff --cached --quiet; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "All model assets are already bundled."
+            exit 0
+          fi
+          git commit -m "build: bundle licensed realistic 3D assets"
+          git push origin "HEAD:$BRANCH"
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Dispatch browser verification for the updated branch
+        if: steps.commit.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BRANCH: ${{ github.event.pull_request.head.ref || github.ref_name }}
+        run: |
+          set -euo pipefail
+          gh workflow run ci.yml --ref "$BRANCH"
+          gh workflow run tia-city-visual-qa.yml --ref "$BRANCH"
+          echo "Triggered syntax, collision, browser smoke and visual QA on $BRANCH."

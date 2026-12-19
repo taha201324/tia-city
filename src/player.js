@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { buildSpatialGrid, querySpatialGrid, circleIntersectsAABB, resolveCircleAgainstBoxes, resolveCircleAgainstCircles } from './collision.js';
+import { buildSpatialGrid, querySpatialGrid, circleIntersectsAABB, circleIntersectsOBB, resolveCircleAgainstBoxes, resolveCircleAgainstCircles } from './collision.js';
 
 export class FirstPersonPlayer {
   constructor(camera, colliders) {
@@ -76,6 +76,16 @@ export class FirstPersonPlayer {
       if (circleIntersectsAABB(x, z, radius, box)) return true;
     }
     for (const other of this.dynamicColliders) {
+      if (other.vehicle) {
+        if (other.vehicle === this.inVehicle) continue;
+        const vehicle = other.vehicle;
+        if (circleIntersectsOBB(
+          x, z, radius,
+          vehicle.group.position.x, vehicle.group.position.z,
+          vehicle.halfWidth, vehicle.halfLength, vehicle.group.rotation.y
+        )) return true;
+        continue;
+      }
       if (Math.hypot(x - other.x, z - other.z) < radius + (other.radius || 0.4)) return true;
     }
     return false;
@@ -115,8 +125,8 @@ export class FirstPersonPlayer {
     const heading = vehicle.group.rotation.y;
     const cos = Math.cos(heading);
     const sin = Math.sin(heading);
-    const sideDistance = vehicle.halfWidth + 0.75;
-    const endDistance = vehicle.halfLength + 0.85;
+    const sideDistance = vehicle.halfWidth + this.radius + 0.5;
+    const endDistance = vehicle.halfLength + this.radius + 0.55;
     const candidates = [
       [-sideDistance, 0], [sideDistance, 0],
       [-sideDistance, -0.8], [sideDistance, -0.8],
@@ -133,9 +143,7 @@ export class FirstPersonPlayer {
         break;
       }
     }
-    if (!landed) {
-      this.position.set(vehicle.group.position.x, 0, vehicle.group.position.z);
-    }
+    if (!landed) return false;
     this.yaw = heading + Math.PI;
     this.pitch = 0;
     this.inVehicle = null;
@@ -155,8 +163,8 @@ export class FirstPersonPlayer {
       const cos = Math.cos(heading);
       const sin = Math.sin(heading);
       // Driver seat is on the left side (+X in vehicle space).
-      const seatX = 0.34;
-      const seatZ = 0.02;
+      const seatX = 0.22;
+      const seatZ = -0.12;
       const worldX = vehicle.group.position.x + seatX * cos + seatZ * sin;
       const worldZ = vehicle.group.position.z - seatX * sin + seatZ * cos;
       const speed = Math.abs(vehicle.driveSpeed);

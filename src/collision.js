@@ -49,6 +49,18 @@ export function circleIntersectsAABB(cx, cz, radius, box) {
   return Math.hypot(cx - nearestX, cz - nearestZ) < radius;
 }
 
+export function circleIntersectsOBB(cx, cz, radius, centerX, centerZ, halfWidth, halfLength, heading = 0) {
+  const dx = cx - centerX;
+  const dz = cz - centerZ;
+  const cos = Math.cos(heading);
+  const sin = Math.sin(heading);
+  const localX = dx * cos - dz * sin;
+  const localZ = dx * sin + dz * cos;
+  const nearestX = Math.max(-halfWidth, Math.min(halfWidth, localX));
+  const nearestZ = Math.max(-halfLength, Math.min(halfLength, localZ));
+  return Math.hypot(localX - nearestX, localZ - nearestZ) < radius;
+}
+
 export function resolveCircleAgainstBoxes(position, radius, gridObject) {
   for (let pass = 0; pass < 4; pass++) {
     const nearby = querySpatialGrid(gridObject, position.x, position.z, radius + 2);
@@ -88,7 +100,12 @@ export function resolveCircleAgainstCircles(position, radius, circles) {
       const dz = position.z - other.z;
       const distance = Math.hypot(dx, dz);
       const minimum = radius + (other.radius || 0.4);
-      if (distance >= minimum || distance < 0.0001) continue;
+      if (distance >= minimum) continue;
+      if (distance < 0.0001) {
+        position.x += minimum;
+        moved = true;
+        continue;
+      }
       const penetration = minimum - distance;
       position.x += (dx / distance) * penetration;
       position.z += (dz / distance) * penetration;

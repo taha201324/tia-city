@@ -4,6 +4,7 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
 jobs:
   syntax:
     runs-on: ubuntu-24.04
@@ -18,6 +19,8 @@ jobs:
           node --check src/player.js
           node --check src/world.js
           node --check src/life.js
+          node --check src/collision.js
+          node --check tests/collision.mjs
           node --check tests/smoke.mjs
           node --check tests/visual/run.mjs
       - name: Verify required files
@@ -25,6 +28,8 @@ jobs:
           test -s index.html
           test -s style.css
           test -s README.md
+      - name: Run collision regression tests
+        run: npm run test:collision
       - name: Install browser test dependencies
         run: |
           npm install --no-save playwright

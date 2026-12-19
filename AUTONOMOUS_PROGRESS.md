@@ -18,7 +18,7 @@
 - Floor content is shown only when that floor is active. Static tower geometry is merged per material to keep draw calls low.
 
 ## Tests
-- `npm run test:smoke`: 46/46 passed.
+- `npm run test:smoke`: 60/60 passed, including real trees, pedestrians and the merged gameplay fixes.
 - `npm run test:tower`: 13/13 passed.
 - `npm run build`: passed.
 - Tower visual captures: exterior, lobby, floor 1, floor 7, floor 10 and a lab panel.

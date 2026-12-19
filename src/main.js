@@ -21,7 +21,7 @@ const WEATHER_MODES = ['clear', 'cloudy', 'rain', 'fog'];
 const WEATHER_LABELS = { clear: 'آفتابی', cloudy: 'ابری', rain: 'بارانی', fog: 'مه‌آلود' };
 const WEATHER_ICONS = { clear: '☀', cloudy: '⛅', rain: '☂', fog: '≋' };
 const QUALITY_PRESETS = [
-  { label: 'اقتصادی', pixelRatio: 0.75, shadows: false, shadowSize: 512, shadowArea: 45, far: 320, fogScale: 0.74, post: false, traffic: 0.5, peds: 0.55, rain: 900, anisotropy: 2 },
+  { label: 'اقتصادی', pixelRatio: 0.75, shadows: false, shadowSize: 512, shadowArea: 45, far: 320, fogScale: 0.74, post: false, traffic: 0.5, peds: 0.33, rain: 900, anisotropy: 2 },
   { label: 'متعادل', pixelRatio: 1.0, shadows: true, shadowSize: 1536, shadowArea: 58, far: 520, fogScale: 0.74, post: false, traffic: 0.75, peds: 0.8, rain: 1600, anisotropy: 4 },
   { label: 'فوق‌العاده', pixelRatio: 1.5, shadows: true, shadowSize: 3072, shadowArea: 78, far: 800, fogScale: 0.76, post: true, traffic: 1.0, peds: 1.0, rain: 2800, anisotropy: 8 },
   { label: 'حداکثر', pixelRatio: 2.0, shadows: true, shadowSize: 4096, shadowArea: 95, far: 1000, fogScale: 0.78, post: true, traffic: 1.0, peds: 1.0, rain: 3600, anisotropy: 16 }
@@ -202,8 +202,10 @@ scene.add(clouds);
 scene.environmentIntensity = 0.5;
 const city = buildCity(scene);
 const tower = new TIALabTower(scene, city.colliders, { onToast: message => { if (message) showToast(message); } });
+city.loadRealTrees();
 const player = new FirstPersonPlayer(camera, city.colliders);
 const life = new CityLife(scene, city.colliders);
+player.setStaticColliders(city.colliders);
 
 // Rain particle system around the player.
 const MAX_RAIN = 3600;
@@ -798,6 +800,7 @@ function updateBottomHint() {
 }
 
 function requestPointerLock() {
+  if (navigator.webdriver) return;
   const canvas = renderer.domElement;
   try {
     const result = canvas.requestPointerLock();
@@ -828,10 +831,8 @@ function startGame() {
   updateControlPanel();
   updateBottomHint();
   updateClockUi();
+  enterFallbackControl();
   requestPointerLock();
-  setTimeout(() => {
-    if (state.hasStarted && !state.locked && !state.fallbackMode && !state.settingsOpen) enterFallbackControl();
-  }, 650);
 }
 
 function openPause() {
@@ -859,9 +860,7 @@ function resumeGame() {
     return;
   }
   requestPointerLock();
-  setTimeout(() => {
-    if (state.hasStarted && state.paused && !state.settingsOpen && !state.fallbackMode) enterFallbackControl();
-  }, 650);
+  enterFallbackControl();
 }
 
 function openSettings(fromStart = false) {
@@ -930,8 +929,11 @@ function applySettingsToWorld() {
 function toggleVehicle() {
   if (player.isDriving) {
     const vehicle = player.inVehicle;
+    if (!player.exitVehicle()) {
+      showToast('فضای امنی برای خروج از خودرو وجود ندارد');
+      return;
+    }
     life.exitVehicle(vehicle);
-    player.exitVehicle();
     audio.stopEngine();
     carSpot.visible = false;
     updateControlPanel();
@@ -1161,6 +1163,7 @@ window.TIA_CITY_TEST = {
     refreshKeyIndicators();
   },
   get paused() { return state.paused; },
+  get hasStarted() { return state.hasStarted; },
   get settingsOpen() { return state.settingsOpen; },
   get engineAudioActive() { return Boolean(audio.engine); },
   get qualityIndex() { return state.qualityIndex; },
@@ -1169,6 +1172,11 @@ window.TIA_CITY_TEST = {
   get towerUiOpen() { return tower.ui.isOpen; },
   get inTower() { return tower.inside; },
   get towerFloor() { return tower.activeFloor; },
+  get realPeopleSource() { return life.realPeopleSource; },
+  get realPeopleVariantCount() { return life.realPeopleVariantCount; },
+  get realTreesLoaded() { return city.realTreesLoaded; },
+  get realTreeVariants() { return city.realTreeVariants; },
+  get realTreeError() { return city.realTreeError; },
   get renderMode() { return composer && QUALITY_PRESETS[state.qualityIndex].post ? 'postprocessed' : 'standard'; },
   get state() {
     return {

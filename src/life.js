@@ -4,6 +4,15 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinnedModel } from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
+const REAL_PEOPLE_ASSETS = [
+  { name: 'casual-man', url: './assets/people-real/casual-man.glb' },
+  { name: 'casual-woman', url: './assets/people-real/casual-woman.glb' },
+  { name: 'business-man', url: './assets/people-real/business-man.glb' },
+  { name: 'business-woman', url: './assets/people-real/business-woman.glb' },
+  { name: 'construction-worker', url: './assets/people-real/construction-worker.glb' },
+  { name: 'doctor', url: './assets/people-real/doctor.glb' }
+];
+
 const HUMAN_MODEL_URL = './assets/people/quaternius-human.glb';
 const CAR_COLORS = [0xd8d9da, 0x2a2d31, 0x8f979d, 0xb43a34, 0x2f5680, 0xc9b28c, 0x3f6a55, 0x6e7377];
 const SKIN_TONES = [0xf0c8a0, 0xd9a878, 0xb98a60, 0x8d6242, 0xf5d6b8];
@@ -132,6 +141,7 @@ function buildCarVisual({ type, color }) {
   const paintParts = [];
   const trimParts = [];
   const glassParts = [];
+  let steeringWheelPivot = null;
   const headParts = [];
   const tailParts = [];
 
@@ -194,7 +204,7 @@ function buildCarVisual({ type, color }) {
     paintParts.push(cleanBox(boxPart(bodyWidth * 0.9, 0.07, roofStart - roofEnd + 0.12, 0, roofY - 0.005, roofCenter, paintColor), null));
     // Dark interior headliner so the cabin ceiling reads as a car interior, not open sky.
     trimParts.push(cleanBox(boxPart(bodyWidth * 0.82, 0.025, roofStart - roofEnd - 0.02, 0, roofY - 0.052, roofCenter, new THREE.Color(0x1b2026)), null));
-    const pillarColor = paintColor.clone().multiplyScalar(0.9);
+    const pillarColor = new THREE.Color(0x18222b);
     const frontDz = cabinFront - roofStart;
     const frontDy = (roofY - 0.04) - 0.98;
     const frontLen = Math.hypot(frontDz, frontDy) + 0.05;
@@ -205,9 +215,9 @@ function buildCarVisual({ type, color }) {
     const rearAngle = -Math.atan2(rearDy, rearDz);
     for (const side of [-1, 1]) {
       const px = side * (bodyWidth * 0.43);
-      paintParts.push(cleanBox(boxPart(0.06, 0.08, frontLen, px, (0.98 + roofY - 0.04) / 2, (cabinFront + roofStart) / 2, pillarColor, frontAngle, 0, 0), null));
-      paintParts.push(cleanBox(boxPart(0.06, 0.08, rearLen, px, (0.98 + roofY - 0.04) / 2, cabinRear - 0.06, pillarColor, rearAngle, 0, 0), null));
-      paintParts.push(cleanBox(boxPart(0.07, (roofY - 1.0), 0.11, px, (roofY + 0.98) / 2, roofCenter, pillarColor), null));
+      paintParts.push(cleanBox(boxPart(0.035, 0.055, frontLen, px, (0.98 + roofY - 0.04) / 2, (cabinFront + roofStart) / 2, pillarColor, frontAngle, 0, 0), null));
+      paintParts.push(cleanBox(boxPart(0.035, 0.055, rearLen, px, (0.98 + roofY - 0.04) / 2, cabinRear - 0.06, pillarColor, rearAngle, 0, 0), null));
+      paintParts.push(cleanBox(boxPart(0.045, (roofY - 1.0), 0.075, px, (roofY + 0.98) / 2, roofCenter, pillarColor), null));
       // Side mirrors.
       paintParts.push(cleanBox(boxPart(0.16, 0.11, 0.24, side * (bodyWidth / 2 + 0.11), 1.04, cabinFront - 0.22, paintColor), null));
       // Door handles.
@@ -220,12 +230,29 @@ function buildCarVisual({ type, color }) {
     }
     // Dashboard and steering wheel (left-hand drive).
     trimParts.push(cleanBox(boxPart(bodyWidth * 0.9, 0.14, 0.34, 0, 0.99, 0.6, trimColor), null));
-    const steeringGeometry = new THREE.TorusGeometry(0.18, 0.022, 8, 22).toNonIndexed();
-    steeringGeometry.deleteAttribute('uv');
-    steeringGeometry.rotateX(-0.45);
-    steeringGeometry.translate(0.34, 1.09, 0.46);
-    colored(steeringGeometry, trimColor);
-    trimParts.push(steeringGeometry);
+    steeringWheelPivot = new THREE.Group();
+    steeringWheelPivot.position.set(0.34, 1.09, 0.46);
+    const steeringWheelTilt = new THREE.Group();
+    steeringWheelTilt.rotation.x = -0.45;
+    steeringWheelPivot.add(steeringWheelTilt);
+    const steeringWheelMaterial = new THREE.MeshStandardMaterial({ color: 0x10161b, roughness: 0.68, metalness: 0.18 });
+    const steeringWheelRing = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.022, 10, 28), steeringWheelMaterial);
+    steeringWheelRing.castShadow = true;
+    steeringWheelTilt.add(steeringWheelRing);
+    const steeringHub = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.055, 16), steeringWheelMaterial);
+    steeringHub.rotation.x = Math.PI / 2;
+    steeringHub.position.z = 0.012;
+    steeringWheelTilt.add(steeringHub);
+    const steeringSpokeMaterial = new THREE.MeshStandardMaterial({ color: 0x252d34, roughness: 0.62, metalness: 0.32 });
+    const lowerSpoke = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.17, 0.035), steeringSpokeMaterial);
+    lowerSpoke.position.set(0, -0.09, 0.018);
+    steeringWheelTilt.add(lowerSpoke);
+    for (const side of [-1, 1]) {
+      const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.032, 0.035), steeringSpokeMaterial);
+      spoke.position.set(side * 0.075, 0.035, 0.018);
+      spoke.rotation.z = side * -0.22;
+      steeringWheelTilt.add(spoke);
+    }
     trimParts.push(cleanBox(boxPart(0.05, 0.05, 0.3, 0.34, 1.04, 0.63, trimColor), null));
 
     // Bumpers, grille, sills, plates.
@@ -264,6 +291,7 @@ function buildCarVisual({ type, color }) {
   trimMesh.castShadow = true;
   group.add(trimMesh);
 
+  if (steeringWheelPivot) group.add(steeringWheelPivot);
   const glassMesh = new THREE.Mesh(glassGeometry, CAR_SHARED_MATERIALS.glass);
   group.add(glassMesh);
 
@@ -290,6 +318,7 @@ function buildCarVisual({ type, color }) {
 
   return {
     group,
+    steeringWheel: steeringWheelPivot,
     wheelMesh,
     wheelPositions,
     wheelRadius,
@@ -325,6 +354,7 @@ function createVehicle(scene, { type = 'sedan', color, x = 0, z = 0, heading = 0
   const visual = buildCarVisual({ type, color });
   const vehicle = {
     group: visual.group,
+    steeringWheel: visual.steeringWheel,
     wheelMesh: visual.wheelMesh,
     wheelPositions: visual.wheelPositions,
     wheelRadius: visual.wheelRadius,
@@ -360,6 +390,42 @@ function createVehicle(scene, { type = 'sedan', color, x = 0, z = 0, heading = 0
   updateWheelMatrices(vehicle);
   scene.add(vehicle.group);
   return vehicle;
+}
+
+function setupTexturedPedestrianModel(gltf, slot, index) {
+  const walkClip = gltf.animations.find(clip => /walk/i.test(clip.name)) || gltf.animations[0];
+  const idleClip = gltf.animations.find(clip => /idle/i.test(clip.name)) || walkClip;
+  const sourceBounds = new THREE.Box3().setFromObject(gltf.scene);
+  const sourceSize = sourceBounds.getSize(new THREE.Vector3());
+  const sourceCenter = sourceBounds.getCenter(new THREE.Vector3());
+  if (!Number.isFinite(sourceSize.y) || sourceSize.y < 0.1) throw new Error('Invalid real pedestrian model bounds.');
+  const model = cloneSkinnedModel(gltf.scene);
+  const scaleJitter = 0.96 + ((index * 17) % 9) / 100;
+  const humanScale = (1.72 / sourceSize.y) * scaleJitter;
+  model.scale.multiplyScalar(humanScale);
+  model.position.set(
+    -sourceCenter.x * humanScale,
+    -sourceBounds.min.y * humanScale,
+    -sourceCenter.z * humanScale
+  );
+  model.rotation.y = 0;
+  model.traverse(object => {
+    if (!object.isMesh) return;
+    object.castShadow = slot.kind !== 'idle';
+    object.receiveShadow = true;
+    object.frustumCulled = false;
+  });
+  const holder = new THREE.Group();
+  holder.add(model);
+  holder.position.set(slot.x, 0.055, slot.z);
+  holder.visible = false;
+  return {
+    holder,
+    model,
+    modelHeight: sourceSize.y * humanScale,
+    walkClip,
+    idleClip
+  };
 }
 
 function setupPedestrianModel(gltf, slot, index) {
@@ -433,12 +499,14 @@ export class CityLife {
   constructor(scene, colliders = []) {
     this.scene = scene;
     this.colliders = Array.isArray(colliders) ? colliders : [];
-    this.staticGrid = buildSpatialGrid(this.colliders, 12);
     this.vehicles = [];
     this.trafficVehicles = [];
     this.people = [];
     this.realPeopleLoaded = false;
     this.realPeopleError = null;
+    this.realPeopleSource = 'pending';
+    this.realPeopleVariantCount = 0;
+    this.peopleVariantNames = [];
     this.elapsed = 0;
     this.night = false;
     this.activePedestrians = 22;
@@ -450,6 +518,7 @@ export class CityLife {
     this.buildTraffic();
     this.buildParkedCars();
     this.buildSignals();
+    this.staticGrid = buildSpatialGrid(this.colliders, 12);
     this.buildPedestrianSlots();
     this.peopleReady = this.loadRealPeople();
   }
@@ -530,6 +599,11 @@ export class CityLife {
       for (const axis of ['z', 'x']) {
         const px = axis === 'z' ? ix + 8.05 : ix - 8.05;
         const pz = axis === 'z' ? iz + 8.05 : iz + 8.05;
+        this.colliders.push({
+          minX: px - 0.18, maxX: px + 0.18,
+          minZ: pz - 0.18, maxZ: pz + 0.18,
+          type: 'traffic-light'
+        });
         const pole = new THREE.CylinderGeometry(0.075, 0.1, 4.7, 8).toNonIndexed();
         pole.deleteAttribute('uv');
         pole.translate(px, 2.35, pz);
@@ -633,17 +707,43 @@ export class CityLife {
   async loadRealPeople() {
     try {
       const loader = new GLTFLoader();
-      const gltf = await loader.loadAsync(HUMAN_MODEL_URL);
-      if (!gltf.scene || !gltf.animations?.length) throw new Error('The local human asset has no rigged animation clips.');
-      const bounds = new THREE.Box3().setFromObject(gltf.scene);
-      const height = bounds.getSize(new THREE.Vector3()).y;
-      if (!Number.isFinite(height) || height < 0.1) throw new Error('The rigged human GLB has invalid model bounds.');
+      const remoteResults = await Promise.allSettled(
+        REAL_PEOPLE_ASSETS.map(async asset => ({
+          ...asset,
+          gltf: await loader.loadAsync(asset.url)
+        }))
+      );
+      const remoteVariants = remoteResults
+        .filter(result => result.status === 'fulfilled')
+        .map(result => result.value)
+        .filter(item => item.gltf?.scene && item.gltf.animations?.length);
 
+      let variants = remoteVariants;
+      this.realPeopleSource = 'vinish-cc-by-4.0';
+      if (variants.length < 4) {
+        this.realPeopleError = remoteResults
+          .map((result, index) => result.status === 'rejected'
+            ? REAL_PEOPLE_ASSETS[index].name + ': ' + (result.reason?.message || String(result.reason))
+            : null)
+          .filter(Boolean)
+          .join('; ') || 'Fewer than four textured people models loaded.';
+        const fallback = await loader.loadAsync(HUMAN_MODEL_URL);
+        if (!fallback.scene || !fallback.animations?.length) throw new Error('The local fallback human asset has no rigged animation clips.');
+        variants = [{ name: 'quaternius-local-fallback', url: HUMAN_MODEL_URL, gltf: fallback }];
+        this.realPeopleSource = 'quaternius-local-fallback';
+      }
+
+      this.peopleVariantNames = variants.map(item => item.name);
+      this.realPeopleVariantCount = variants.length;
       for (const slot of this.people) {
-        const built = setupPedestrianModel(gltf, slot, slot.index);
+        const variant = variants[(slot.index * 5 + (slot.kind === 'idle' ? 1 : 0)) % variants.length];
+        const built = variant.name === 'quaternius-local-fallback'
+          ? setupPedestrianModel(variant.gltf, slot, slot.index)
+          : setupTexturedPedestrianModel(variant.gltf, slot, slot.index);
         slot.holder = built.holder;
         slot.model = built.model;
         slot.modelHeight = built.modelHeight;
+        slot.modelVariant = variant.name;
         slot.mixer = new THREE.AnimationMixer(built.model);
         slot.idleAction = slot.mixer.clipAction(built.idleClip);
         slot.idleAction.play();
@@ -656,13 +756,14 @@ export class CityLife {
         this.scene.add(slot.holder);
       }
       this.realPeopleLoaded = this.people.length === 32 && this.people.every(person => person.model);
-      return this.realPeopleLoaded;
+      if (!this.realPeopleLoaded) throw new Error('Not every pedestrian slot received a model.');
+      return true;
     } catch (error) {
       this.realPeopleError = error?.message || String(error);
       for (const slot of this.people) {
         if (slot.holder) slot.holder.visible = false;
       }
-      console.warn('TIA CITY local pedestrian asset could not be loaded:', this.realPeopleError);
+      console.warn('TIA CITY pedestrian models could not be loaded:', this.realPeopleError);
       return false;
     }
   }
@@ -681,7 +782,13 @@ export class CityLife {
       if (!vehicle.active || !vehicle.group.visible) continue;
       const distance = Math.hypot(vehicle.group.position.x - position.x, vehicle.group.position.z - position.z);
       if (distance > 30) continue;
-      result.push({ x: vehicle.group.position.x, z: vehicle.group.position.z, radius: Math.max(vehicle.halfWidth, vehicle.halfLength) + 0.25, type: 'vehicle' });
+      result.push({
+        x: vehicle.group.position.x,
+        z: vehicle.group.position.z,
+        radius: Math.max(vehicle.halfWidth, vehicle.halfLength) + 0.25,
+        type: 'vehicle',
+        vehicle
+      });
     }
     for (const person of this.people) {
       if (!person.holder || !person.holder.visible || person.index >= this.activePedestrians) continue;
@@ -775,6 +882,9 @@ export class CityLife {
     const maxSteer = 0.58 / (1 + Math.abs(vehicle.driveSpeed) * 0.16);
     const targetSteer = steer * maxSteer;
     vehicle.steerAngle = THREE.MathUtils.damp(vehicle.steerAngle, targetSteer, 8, delta);
+    if (vehicle.steeringWheel) {
+      vehicle.steeringWheel.rotation.z = THREE.MathUtils.clamp(vehicle.steerAngle * 1.35, -0.82, 0.82);
+    }
     if (Math.abs(vehicle.driveSpeed) > 0.05) {
       vehicle.heading += Math.tan(vehicle.steerAngle) / vehicle.wheelBase * vehicle.driveSpeed * delta;
     }
@@ -782,8 +892,10 @@ export class CityLife {
 
     const dirX = Math.sin(vehicle.heading);
     const dirZ = Math.cos(vehicle.heading);
-    const nextX = vehicle.group.position.x + dirX * vehicle.driveSpeed * delta;
-    const nextZ = vehicle.group.position.z + dirZ * vehicle.driveSpeed * delta;
+    const startX = vehicle.group.position.x;
+    const startZ = vehicle.group.position.z;
+    const nextX = startX + dirX * vehicle.driveSpeed * delta;
+    const nextZ = startZ + dirZ * vehicle.driveSpeed * delta;
     const cos = Math.cos(vehicle.heading);
     const sin = Math.sin(vehicle.heading);
     const offsets = [
@@ -794,20 +906,27 @@ export class CityLife {
       [-vehicle.halfWidth * 0.85, -vehicle.halfLength * 0.9]
     ];
     let blocked = false;
-    for (const [ox, oz] of offsets) {
-      const wx = nextX + ox * cos + oz * sin;
-      const wz = nextZ - ox * sin + oz * cos;
-      const nearby = querySpatialGrid(this.staticGrid, wx, wz, 0.7);
-      for (const box of nearby) {
-        if (circleIntersectsAABB(wx, wz, 0.35, box)) { blocked = true; break; }
+    const travelX = nextX - startX;
+    const travelZ = nextZ - startZ;
+    const sweepSteps = Math.max(1, Math.ceil(Math.hypot(travelX, travelZ) / 0.3));
+    for (let step = 1; step <= sweepSteps && !blocked; step++) {
+      const progress = step / sweepSteps;
+      const sampleX = startX + travelX * progress;
+      const sampleZ = startZ + travelZ * progress;
+      for (const [ox, oz] of offsets) {
+        const wx = sampleX + ox * cos + oz * sin;
+        const wz = sampleZ - ox * sin + oz * cos;
+        const nearby = querySpatialGrid(this.staticGrid, wx, wz, 0.7);
+        for (const box of nearby) {
+          if (circleIntersectsAABB(wx, wz, 0.35, box)) { blocked = true; break; }
+        }
+        if (blocked) break;
       }
       if (blocked) break;
-    }
-    if (!blocked) {
       for (const other of this.vehicles) {
         if (other === vehicle || !other.active || !other.group.visible) continue;
-        const dx = other.group.position.x - nextX;
-        const dz = other.group.position.z - nextZ;
+        const dx = other.group.position.x - sampleX;
+        const dz = other.group.position.z - sampleZ;
         const lx = dx * cos - dz * sin;
         const lz = dx * sin + dz * cos;
         if (Math.abs(lx) < vehicle.halfWidth + other.halfWidth + 0.08 && Math.abs(lz) < (vehicle.halfLength + other.halfLength) * 0.9 + 0.08) {
@@ -815,12 +934,11 @@ export class CityLife {
           break;
         }
       }
-    }
-    if (!blocked) {
+      if (blocked) break;
       for (const person of this.people) {
         if (!person.holder || !person.holder.visible || person.index >= this.activePedestrians) continue;
-        const dx = person.x - nextX;
-        const dz = person.z - nextZ;
+        const dx = person.x - sampleX;
+        const dz = person.z - sampleZ;
         const lx = dx * cos - dz * sin;
         const lz = dx * sin + dz * cos;
         if (Math.abs(lx) < vehicle.halfWidth + 0.45 && Math.abs(lz) < vehicle.halfLength + 0.45) {

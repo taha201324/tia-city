@@ -105,6 +105,10 @@ button{font:inherit}
 .guide-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px}
 .guide-grid div{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border:1px solid #ffffff14;border-radius:9px;background:#ffffff08;font-size:11px;color:#c6d2de}
 .guide-grid b{font-size:10px;color:#fff;background:#ffffff1a;border:1px solid #ffffff26;border-radius:5px;padding:4px 7px;direction:ltr;white-space:nowrap}
+.asset-credits{margin-top:14px;padding:12px 13px;border:1px solid #ffffff18;border-radius:10px;background:#ffffff08;color:#b8c5d2;font-size:10px;line-height:1.75}
+.asset-credits b{display:block;color:#f1f5f9;font-size:11px;margin-bottom:4px}
+.asset-credits p{margin:3px 0}
+.asset-credits a{color:#c7b5ff;text-decoration:underline;text-underline-offset:2px}
 
 button:focus-visible{outline:2px solid #c0b1ff;outline-offset:3px}
 

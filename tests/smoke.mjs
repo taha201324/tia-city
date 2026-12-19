@@ -35,7 +35,22 @@ try {
   await page.goto(BASE_URL, { waitUntil: 'domcontentloaded', timeout: 90000 });
   await page.waitForFunction(() => Boolean(window.TIA_CITY_TEST), null, { timeout: 120000, polling: 1000 });
   check('Game module and WebGL scene start', true);
-  await page.waitForFunction(() => window.TIA_CITY_TEST.realPeopleLoaded || window.TIA_CITY_TEST.realPeopleError, null, { timeout: 60000, polling: 1000 });
+  const loadedAssets = await page.evaluate(async () => {
+    const game = window.TIA_CITY_TEST;
+    const [peopleReady, treesReady] = await Promise.all([
+      game.life.peopleReady,
+      game.city.treeReady
+    ]);
+    return {
+      peopleReady,
+      treesReady,
+      peopleSource: game.realPeopleSource,
+      peopleVariants: game.realPeopleVariantCount,
+      treeVariants: game.city.realTreeVariants
+    };
+  });
+  check('External 3D asset loading completed', loadedAssets.peopleReady && loadedAssets.treesReady, JSON.stringify(loadedAssets));
+
 
   const initial = await page.evaluate(() => {
     const game = window.TIA_CITY_TEST;
@@ -67,17 +82,73 @@ try {
   check('Start screen is visible and HUD is hidden on the menu', initial.startVisible && initial.hudHidden && initial.startCardOverlap === 0);
   check('Graphics quality control is present', Boolean(initial.qualityButton));
 
+  const buildingRoadAudit = await page.evaluate(() => {
+    const buildings = window.TIA_CITY_TEST.city.colliders.filter(item => item.type === 'building');
+    const roadLines = [-140, -70, 0, 70, 140];
+    const halfRoad = 7;
+    const conflicts = [];
+    for (const building of buildings) {
+      for (const line of roadLines) {
+        const overlapsVerticalRoad = building.minX < line + halfRoad && building.maxX > line - halfRoad;
+        const overlapsHorizontalRoad = building.minZ < line + halfRoad && building.maxZ > line - halfRoad;
+        if (overlapsVerticalRoad || overlapsHorizontalRoad) {
+          conflicts.push({ building, roadLine: line, axis: overlapsVerticalRoad ? 'x' : 'z' });
+          break;
+        }
+      }
+    }
+    return { buildings: buildings.length, conflicts };
+  });
+  check('Procedural building footprints stay outside all road corridors', buildingRoadAudit.buildings > 0 && buildingRoadAudit.conflicts.length === 0, JSON.stringify({ buildings: buildingRoadAudit.buildings, conflicts: buildingRoadAudit.conflicts.slice(0, 3) }));
+
+  const treeStatus = await page.evaluate(() => {
+    const game = window.TIA_CITY_TEST;
+    let realTreeMeshes = 0;
+    game.scene.traverse(object => {
+      if (object.isInstancedMesh && object.name.startsWith('real-tree-')) realTreeMeshes++;
+    });
+    return {
+      loaded: game.realTreesLoaded,
+      variants: game.realTreeVariants,
+      realTreeMeshes,
+      error: game.realTreeError
+    };
+  });
+  check('At least two licensed real tree variants load as instanced 3D meshes', treeStatus.loaded && treeStatus.variants >= 2 && treeStatus.realTreeMeshes >= 3, JSON.stringify(treeStatus));
+
+  const collisionCoverage = await page.evaluate(() => {
+    const game = window.TIA_CITY_TEST;
+    const required = ['building', 'tree', 'bench', 'street-light', 'traffic-light', 'trash-bin', 'bus-stop'];
+    const previous = game.player.dynamicColliders;
+    game.player.setDynamicColliders([]);
+    const results = required.map(type => {
+      const collider = game.city.colliders.find(item => item.type === type);
+      if (!collider) return { type, present: false, blocked: false };
+      const x = (collider.minX + collider.maxX) / 2;
+      const z = (collider.minZ + collider.maxZ) / 2;
+      return { type, present: true, blocked: game.player.collides(x, z, 0.2) };
+    });
+    game.player.setDynamicColliders(previous);
+    return results;
+  });
+  check('World colliders cover buildings, trees, benches, street lights, traffic lights, bins and bus stops', collisionCoverage.every(item => item.present), JSON.stringify(collisionCoverage));
+  check('Player collision grid blocks every tagged world obstacle type', collisionCoverage.every(item => item.blocked), JSON.stringify(collisionCoverage));
+
   const pedestrianStatus = await page.evaluate(() => {
     const game = window.TIA_CITY_TEST;
     const people = game.life.people;
     const models = people.filter(person => person.model);
     const heights = models.map(person => person.modelHeight).filter(Number.isFinite);
-    let colored = 0;
-    for (const person of models) {
-      let hasColor = false;
-      person.model.traverse(object => { if (object.isMesh && object.geometry.attributes.color) hasColor = true; });
-      if (hasColor) colored++;
-    }
+    const variants = new Set(models.map(person => person.modelVariant).filter(Boolean));
+    const texturedModels = models.filter(person => {
+      let hasTexturedSkinnedMesh = false;
+      person.model.traverse(object => {
+        if (!object.isSkinnedMesh) return;
+        const materials = Array.isArray(object.material) ? object.material : [object.material];
+        if (materials.some(material => material?.map)) hasTexturedSkinnedMesh = true;
+      });
+      return hasTexturedSkinnedMesh;
+    }).length;
     const activeWalkers = people.filter(person => person.kind === 'walk' && person.holder && person.index < game.life.activePedestrians);
     const before = activeWalkers.map(person => ({ x: person.x, z: person.z, yaw: person.yaw }));
     for (let i = 0; i < 120; i++) game.life.update(1 / 60, i / 60, game.player.position);
@@ -101,11 +172,14 @@ try {
     });
     return {
       loaded: game.realPeopleLoaded,
+      source: game.realPeopleSource,
+      variantCount: game.realPeopleVariantCount,
+      variants: [...variants],
       error: game.realPeopleError,
       modeled: models.length,
       minHeight: heights.length ? Math.min(...heights) : 0,
       maxHeight: heights.length ? Math.max(...heights) : 0,
-      colored,
+      texturedModels,
       moved,
       reversed,
       walkers: before.length,
@@ -114,9 +188,9 @@ try {
       onSidewalk
     };
   });
-  check('All rigged pedestrians use the bundled human GLB', pedestrianStatus.loaded && pedestrianStatus.modeled === 32, JSON.stringify({ modeled: pedestrianStatus.modeled, error: pedestrianStatus.error }));
+  check('All 32 pedestrians use rigged models', pedestrianStatus.loaded && pedestrianStatus.modeled === 32, JSON.stringify({ modeled: pedestrianStatus.modeled, source: pedestrianStatus.source, error: pedestrianStatus.error }));
+  check('Face-textured civilian assets load with at least four distinct variants', pedestrianStatus.source === 'vinish-cc-by-4.0' && pedestrianStatus.variantCount >= 4 && pedestrianStatus.variants.length >= 4 && pedestrianStatus.texturedModels === 32, JSON.stringify({ source: pedestrianStatus.source, variants: pedestrianStatus.variants, textured: pedestrianStatus.texturedModels, remoteFailure: pedestrianStatus.error }));
   check('Pedestrian models are human scale', pedestrianStatus.minHeight >= 1.45 && pedestrianStatus.maxHeight <= 2.0, pedestrianStatus.minHeight.toFixed(2) + '–' + pedestrianStatus.maxHeight.toFixed(2) + 'm');
-  check('Pedestrians have painted skin/clothing vertex colors', pedestrianStatus.colored === 32, pedestrianStatus.colored + '/32');
   check('Walking pedestrians move along sidewalks', pedestrianStatus.moved >= Math.max(1, Math.floor(pedestrianStatus.walkers * 0.8)) && pedestrianStatus.onSidewalk, pedestrianStatus.moved + '/' + pedestrianStatus.walkers + ' active walkers moved; ' + pedestrianStatus.visiblePeople + ' people visible');
   check('No walking pedestrian moves backward', pedestrianStatus.reversed === 0, pedestrianStatus.reversed + ' reversed walkers');
 
@@ -297,7 +371,7 @@ try {
   void vehicleResult;
   await page.keyboard.press('f');
   await page.waitForFunction(() => window.TIA_CITY_TEST.player.isDriving, null, { timeout: 20000, polling: 150 });
-  const driving = await page.evaluate(() => {
+  const driving = await page.evaluate(async () => {
     const game = window.TIA_CITY_TEST;
     const vehicle = game.player.inVehicle;
     const panelMode = document.querySelector('#keyPanel')?.dataset.mode;
@@ -323,13 +397,161 @@ try {
     }
     game.keys.clear();
     const steeredHeading = vehicle.heading;
+
+    vehicle.group.position.set(0, 0, -40);
+    vehicle.heading = 0;
+    vehicle.group.rotation.y = 0;
+    vehicle.driveSpeed = 8;
+    vehicle.steerAngle = 0;
+    game.keys.add('KeyA');
+    for (let i = 0; i < 40; i++) game.life.driveVehicle(vehicle, 1 / 60, game.keys, game.player);
+    const aHeading = vehicle.heading;
+    game.player.update(1 / 60, new Set(), true);
+    const aView = new game.camera.position.constructor();
+    game.camera.getWorldDirection(aView);
+    const aViewX = aView.x;
+    game.keys.clear();
+
+    vehicle.group.position.set(0, 0, -40);
+    vehicle.heading = 0;
+    vehicle.group.rotation.y = 0;
+    vehicle.driveSpeed = 8;
+    vehicle.steerAngle = 0;
+    game.keys.add('KeyD');
+    for (let i = 0; i < 40; i++) game.life.driveVehicle(vehicle, 1 / 60, game.keys, game.player);
+    const dForwardHeading = vehicle.heading;
+    game.player.update(1 / 60, new Set(), true);
+    const dView = new game.camera.position.constructor();
+    game.camera.getWorldDirection(dView);
+    const dViewX = dView.x;
+    const steeringWheelAngle = vehicle.steeringWheel?.rotation.z ?? 0;
+    game.keys.clear();
+
     game.keys.add('Space');
     for (let i = 0; i < 90; i++) {
       game.life.driveVehicle(vehicle, 1 / 60, game.keys, game.player);
       game.player.update(1 / 60, game.keys, true);
     }
     game.keys.clear();
-    game.life.setDensity(0.5, 0.55);
+    const brakedSpeed = vehicle.driveSpeed;
+
+    vehicle.group.position.set(0, 0, -40);
+    vehicle.heading = 0;
+    vehicle.group.rotation.y = 0;
+    vehicle.driveSpeed = 5;
+    game.keys.add('KeyS');
+    for (let i = 0; i < 24; i++) game.life.driveVehicle(vehicle, 1 / 60, game.keys, game.player);
+    const speedAfterSBraking = vehicle.driveSpeed;
+    for (let i = 0; i < 90; i++) game.life.driveVehicle(vehicle, 1 / 60, game.keys, game.player);
+    const reverseSpeed = vehicle.driveSpeed;
+    game.keys.clear();
+
+    vehicle.group.position.set(0, 0, -40);
+    vehicle.heading = 0;
+    vehicle.group.rotation.y = 0;
+    vehicle.driveSpeed = -4;
+    vehicle.steerAngle = 0;
+    game.keys.add('KeyD');
+    for (let i = 0; i < 30; i++) game.life.driveVehicle(vehicle, 1 / 60, game.keys, game.player);
+    const reverseSteeredHeading = vehicle.heading;
+    game.keys.clear();
+
+    const { buildSpatialGrid } = await import('./src/collision.js');
+    const originalGrid = game.life.staticGrid;
+    const originalVehicle = {
+      x: vehicle.group.position.x,
+      z: vehicle.group.position.z,
+      heading: vehicle.heading,
+      driveSpeed: vehicle.driveSpeed,
+      steerAngle: vehicle.steerAngle,
+      rotation: vehicle.group.rotation.y
+    };
+    const otherStates = game.life.vehicles.filter(item => item !== vehicle).map(item => ({
+      item, active: item.active, visible: item.group.visible,
+      x: item.group.position.x, z: item.group.position.z, rotation: item.group.rotation.y
+    }));
+    const person = game.life.people.find(item => item.index < game.life.activePedestrians && item.holder);
+    const personState = person ? {
+      x: person.x, z: person.z,
+      holderX: person.holder.position.x,
+      holderZ: person.holder.position.z,
+      visible: person.holder.visible
+    } : null;
+    for (const other of game.life.vehicles) {
+      if (other !== vehicle) {
+        other.active = false;
+        other.group.visible = false;
+      }
+    }
+    for (const pedestrian of game.life.people) if (pedestrian.holder) pedestrian.holder.visible = false;
+
+    const wall = { minX: -1, maxX: 1, minZ: -4.8, maxZ: -4.4 };
+    game.life.staticGrid = buildSpatialGrid([wall], 12);
+    vehicle.group.position.set(0, 0, -8);
+    vehicle.heading = 0;
+    vehicle.group.rotation.y = 0;
+    vehicle.driveSpeed = 20;
+    game.keys.clear();
+    game.keys.add('KeyW');
+    game.life.driveVehicle(vehicle, 0.05, game.keys, game.player);
+    const wallBlocked = vehicle.group.position.z <= -7.99;
+    game.keys.clear();
+
+    game.life.staticGrid = buildSpatialGrid([], 12);
+    vehicle.group.position.set(0, 0, -8);
+    vehicle.heading = 0;
+    vehicle.group.rotation.y = 0;
+    vehicle.driveSpeed = 20;
+    if (person) {
+      person.x = 0;
+      person.z = -4.5;
+      person.holder.position.set(0, 0.055, -4.5);
+      person.holder.visible = true;
+    }
+    game.keys.add('KeyW');
+    game.life.driveVehicle(vehicle, 0.05, game.keys, game.player);
+    const pedestrianBlocked = vehicle.group.position.z <= -7.99;
+    game.keys.clear();
+
+    const blockerCar = game.life.vehicles.find(item => item !== vehicle);
+    let vehicleBlocked = false;
+    if (blockerCar) {
+      blockerCar.active = true;
+      blockerCar.group.visible = true;
+      blockerCar.group.position.set(0, 0, -3.5);
+      blockerCar.group.rotation.y = 0;
+      vehicle.group.position.set(0, 0, -8);
+      vehicle.heading = 0;
+      vehicle.group.rotation.y = 0;
+      vehicle.driveSpeed = 20;
+      game.keys.add('KeyW');
+      game.life.driveVehicle(vehicle, 0.05, game.keys, game.player);
+      vehicleBlocked = vehicle.group.position.z <= -7.99;
+      game.keys.clear();
+    }
+
+    game.life.staticGrid = originalGrid;
+    for (const state of otherStates) {
+      state.item.active = state.active;
+      state.item.group.visible = state.visible;
+      state.item.group.position.set(state.x, 0, state.z);
+      state.item.group.rotation.y = state.rotation;
+    }
+    if (person && personState) {
+      person.x = personState.x;
+      person.z = personState.z;
+      person.holder.position.set(personState.holderX, 0.055, personState.holderZ);
+      person.holder.visible = personState.visible;
+    }
+    vehicle.group.position.set(originalVehicle.x, 0, originalVehicle.z);
+    vehicle.heading = originalVehicle.heading;
+    vehicle.group.rotation.y = originalVehicle.rotation;
+    vehicle.driveSpeed = originalVehicle.driveSpeed;
+    vehicle.steerAngle = originalVehicle.steerAngle;
+    game.player.position.set(vehicle.group.position.x, 0, vehicle.group.position.z);
+    game.player.update(1 / 60, new Set(), true);
+
+    game.setQuality(game.qualityIndex);
     return {
       driving: game.player.isDriving,
       panelMode,
@@ -338,31 +560,72 @@ try {
       moved,
       forwardSpeed,
       steeredHeading,
-      brakedSpeed: vehicle.driveSpeed,
+      aHeading,
+      aViewX,
+      dForwardHeading,
+      dViewX,
+      steeringWheelAngle,
+      brakedSpeed,
+      speedAfterSBraking,
+      reverseSpeed,
+      reverseSteeredHeading,
+      wallBlocked,
+      pedestrianBlocked,
+      vehicleBlocked,
       engineAudio: game.engineAudioActive
     };
   });
   check('F enters a parked vehicle and switches the control panel', driving.driving && driving.panelMode === 'vehicle');
-  check('Driving camera stays first-person inside the vehicle', driving.cameraHeight > 1.0 && driving.cameraHeight < 2.2 && driving.cameraDistance < 1.0, driving.cameraHeight.toFixed(2) + 'm');
+  check('Driving camera stays inside the revised cockpit seating position', driving.cameraHeight > 1.0 && driving.cameraHeight < 2.2 && driving.cameraDistance < 1.0, driving.cameraHeight.toFixed(2) + 'm');
   check('W accelerates and moves the vehicle', driving.moved > 1.5 && driving.forwardSpeed > 3, driving.moved.toFixed(2) + 'm, ' + driving.forwardSpeed.toFixed(1) + ' m/s');
-  check('D steers the vehicle', Math.abs(driving.steeredHeading) > 0.08, driving.steeredHeading.toFixed(3) + ' rad');
+  check('A turns the vehicle left from the driver camera', driving.aHeading < -0.05 && driving.aViewX < -0.05, JSON.stringify({ heading: driving.aHeading, viewX: driving.aViewX }));
+  check('D turns the vehicle right from the driver camera', driving.dForwardHeading > 0.05 && driving.dViewX > 0.05, JSON.stringify({ heading: driving.dForwardHeading, viewX: driving.dViewX }));
+  check('Steering wheel visibly follows steering input', driving.steeringWheelAngle > 0.05, driving.steeringWheelAngle.toFixed(3) + ' rad');
   check('Space brakes the vehicle', Math.abs(driving.brakedSpeed) < Math.abs(driving.forwardSpeed) * 0.4, driving.brakedSpeed.toFixed(2) + ' m/s');
+  check('S brakes forward motion and then engages reverse', driving.speedAfterSBraking >= -0.1 && driving.speedAfterSBraking < 5 && driving.reverseSpeed < -0.5, JSON.stringify({ braking: driving.speedAfterSBraking, reverse: driving.reverseSpeed }));
+  check('D steering changes naturally while reversing', driving.reverseSteeredHeading < -0.04, driving.reverseSteeredHeading.toFixed(3) + ' rad');
+  check('Swept vehicle collision prevents crossing a wall', driving.wallBlocked);
+  check('Vehicle collision stops before a pedestrian', driving.pedestrianBlocked);
+  check('Vehicle collision stops before another vehicle', driving.vehicleBlocked);
   check('Engine audio starts while driving', driving.engineAudio);
 
+  await page.evaluate(() => {
+    const game = window.TIA_CITY_TEST;
+    const vehicle = game.player.inVehicle;
+    vehicle.group.position.set(-3.1, 0, -45);
+    vehicle.heading = Math.PI;
+    vehicle.group.rotation.y = Math.PI;
+    vehicle.driveSpeed = 0;
+    vehicle.steerAngle = 0;
+    game.player.update(1 / 60, new Set(), true);
+    window.__TIA_EXIT_TEST_VEHICLE = vehicle;
+  });
   await page.keyboard.press('f');
   await page.waitForFunction(() => !window.TIA_CITY_TEST.player.isDriving, null, { timeout: 20000, polling: 150 });
   const exitState = await page.evaluate(() => {
     const game = window.TIA_CITY_TEST;
-    const vehicle = game.life.vehicles.find(item => item.parked && !item.isBus && Math.hypot(item.group.position.x - game.player.position.x, item.group.position.z - game.player.position.z) < 6);
+    const vehicle = window.__TIA_EXIT_TEST_VEHICLE;
+    const dx = game.player.position.x - vehicle.group.position.x;
+    const dz = game.player.position.z - vehicle.group.position.z;
+    const cos = Math.cos(vehicle.group.rotation.y);
+    const sin = Math.sin(vehicle.group.rotation.y);
+    const localX = dx * cos - dz * sin;
+    const localZ = dx * sin + dz * cos;
     return {
       driving: game.player.isDriving,
       panelMode: document.querySelector('#keyPanel')?.dataset.mode,
       engineAudio: game.engineAudioActive,
       position: game.player.position.toArray(),
+      localX,
+      localZ,
+      sideExit: Math.abs(localX) >= vehicle.halfWidth + 0.3 && Math.abs(localZ) <= 0.6,
+      collisionFree: !game.player.collides(game.player.position.x, game.player.position.z, 0.4),
       reenterable: Boolean(game.life.getNearestVehicle(game.player.position, 5.5)?.vehicle)
     };
   });
   check('F exits the vehicle and restores on-foot controls', !exitState.driving && exitState.panelMode === 'on-foot' && !exitState.engineAudio);
+  check('Vehicle exit places player beside the car, not inside it', exitState.sideExit, JSON.stringify({ localX: exitState.localX, localZ: exitState.localZ }));
+  check('Vehicle exit position is clear of collision geometry', exitState.collisionFree);
   check('Exited vehicle stays enterable again', exitState.reenterable);
 
   const perf = await page.evaluate(async () => {
