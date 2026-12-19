@@ -315,7 +315,7 @@ try {
   void vehicleResult;
   await page.keyboard.press('f');
   await page.waitForFunction(() => window.TIA_CITY_TEST.player.isDriving, null, { timeout: 20000, polling: 150 });
-  const driving = await page.evaluate(() => {
+  const driving = await page.evaluate(async () => {
     const game = window.TIA_CITY_TEST;
     const vehicle = game.player.inVehicle;
     const panelMode = document.querySelector('#keyPanel')?.dataset.mode;
