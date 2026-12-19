@@ -433,7 +433,6 @@ export class CityLife {
   constructor(scene, colliders = []) {
     this.scene = scene;
     this.colliders = Array.isArray(colliders) ? colliders : [];
-    this.staticGrid = buildSpatialGrid(this.colliders, 12);
     this.vehicles = [];
     this.trafficVehicles = [];
     this.people = [];
@@ -450,6 +449,7 @@ export class CityLife {
     this.buildTraffic();
     this.buildParkedCars();
     this.buildSignals();
+    this.staticGrid = buildSpatialGrid(this.colliders, 12);
     this.buildPedestrianSlots();
     this.peopleReady = this.loadRealPeople();
   }
@@ -530,6 +530,11 @@ export class CityLife {
       for (const axis of ['z', 'x']) {
         const px = axis === 'z' ? ix + 8.05 : ix - 8.05;
         const pz = axis === 'z' ? iz + 8.05 : iz + 8.05;
+        this.colliders.push({
+          minX: px - 0.18, maxX: px + 0.18,
+          minZ: pz - 0.18, maxZ: pz + 0.18,
+          type: 'traffic-light'
+        });
         const pole = new THREE.CylinderGeometry(0.075, 0.1, 4.7, 8).toNonIndexed();
         pole.deleteAttribute('uv');
         pole.translate(px, 2.35, pz);
@@ -835,32 +840,6 @@ export class CityLife {
         if (!person.holder || !person.holder.visible || person.index >= this.activePedestrians) continue;
         const dx = person.x - sampleX;
         const dz = person.z - sampleZ;
-        const lx = dx * cos - dz * sin;
-        const lz = dx * sin + dz * cos;
-        if (Math.abs(lx) < vehicle.halfWidth + 0.45 && Math.abs(lz) < vehicle.halfLength + 0.45) {
-          blocked = true;
-          break;
-        }
-      }
-    }
-    if (!blocked) {
-      for (const other of this.vehicles) {
-        if (other === vehicle || !other.active || !other.group.visible) continue;
-        const dx = other.group.position.x - nextX;
-        const dz = other.group.position.z - nextZ;
-        const lx = dx * cos - dz * sin;
-        const lz = dx * sin + dz * cos;
-        if (Math.abs(lx) < vehicle.halfWidth + other.halfWidth + 0.08 && Math.abs(lz) < (vehicle.halfLength + other.halfLength) * 0.9 + 0.08) {
-          blocked = true;
-          break;
-        }
-      }
-    }
-    if (!blocked) {
-      for (const person of this.people) {
-        if (!person.holder || !person.holder.visible || person.index >= this.activePedestrians) continue;
-        const dx = person.x - nextX;
-        const dz = person.z - nextZ;
         const lx = dx * cos - dz * sin;
         const lz = dx * sin + dz * cos;
         if (Math.abs(lx) < vehicle.halfWidth + 0.45 && Math.abs(lz) < vehicle.halfLength + 0.45) {
