@@ -236,11 +236,12 @@ export class TIALabTower {
 
   createMaterials() {
     return {
-      glass: new THREE.MeshPhysicalMaterial({ color: 0x6d5bd0, roughness: 0.08, metalness: 0.18, transparent: true, opacity: 0.34, clearcoat: 1, clearcoatRoughness: 0.04, side: THREE.DoubleSide, depthWrite: false }),
+      facadeCore: new THREE.MeshStandardMaterial({ color: 0x222a52, roughness: 0.4, metalness: 0.45 }),
+      glass: new THREE.MeshPhysicalMaterial({ color: 0x6d5bd0, roughness: 0.08, metalness: 0.18, transparent: true, opacity: 0.4, clearcoat: 1, clearcoatRoughness: 0.04, side: THREE.DoubleSide, depthWrite: false }),
       glassDark: new THREE.MeshPhysicalMaterial({ color: 0x161b38, roughness: 0.1, metalness: 0.25, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }),
       metal: new THREE.MeshStandardMaterial({ color: 0x7d849c, roughness: 0.34, metalness: 0.72 }),
       darkMetal: new THREE.MeshStandardMaterial({ color: 0x151a2d, roughness: 0.45, metalness: 0.55 }),
-      purple: new THREE.MeshStandardMaterial({ color: 0x8b6cff, roughness: 0.28, metalness: 0.4, emissive: 0x4a2fb0, emissiveIntensity: 0.7 }),
+      purple: new THREE.MeshStandardMaterial({ color: 0x8b6cff, roughness: 0.28, metalness: 0.4, emissive: 0x4a2fb0, emissiveIntensity: 0.4 }),
       purpleBright: new THREE.MeshStandardMaterial({ color: 0xc4a8ff, roughness: 0.18, metalness: 0.25, emissive: 0x9a72ff, emissiveIntensity: 1.2 }),
       white: new THREE.MeshStandardMaterial({ color: 0xe9edff, roughness: 0.55, metalness: 0.08 }),
       floor: new THREE.MeshStandardMaterial({ color: 0x39415e, roughness: 0.38, metalness: 0.35 }),
@@ -274,69 +275,75 @@ export class TIALabTower {
     const m = this.materials;
     const exterior = this.exterior;
 
-    // Plaza ring around the tower. The centre stays open for the lobby floor.
-    this.addBox(56, 0.18, 12, m.floorLobby, 0, 0.09, 27);
-    this.addBox(56, 0.18, 12, m.floorLobby, 0, 0.09, -27);
-    this.addBox(12, 0.18, 36, m.floorLobby, -27, 0.09, 0);
-    this.addBox(12, 0.18, 36, m.floorLobby, 27, 0.09, 0);
-    for (let i = 0; i < 4; i++) {
-      this.addBox(22 + i * 1.3, 0.22, 1.7, m.darkMetal, 0, 0.12 + i * 0.18, 27.5 + i * 1.7);
-    }
-    this.addBox(12, 0.08, 31, m.floor, 0, 1.02, 38);
-    this.addBox(0.35, 0.05, 31, m.purpleBright, -3.8, 1.07, 38);
-    this.addBox(0.35, 0.05, 31, m.purpleBright, 3.8, 1.07, 38);
+    // Paved collar around the tower. It stays inside the city block (the tower sits on the
+    // block at 105,105) so nothing spills over the sidewalk or the road, and every prop
+    // below stands on this slab instead of floating above it.
+    const COLLAR = 2.6;
+    const collarMid = HALF - 0.8 + COLLAR / 2; // slab spans 22.2 .. 24.8 from the centre
+    this.addBox(2 * (HALF - 0.8 + COLLAR), 0.18, COLLAR, m.floorLobby, 0, 0.09, collarMid);
+    this.addBox(2 * (HALF - 0.8 + COLLAR), 0.18, COLLAR, m.floorLobby, 0, 0.09, -collarMid);
+    this.addBox(COLLAR, 0.18, 2 * (HALF - 0.8), m.floorLobby, -collarMid, 0.09, 0);
+    this.addBox(COLLAR, 0.18, 2 * (HALF - 0.8), m.floorLobby, collarMid, 0.09, 0);
+    // Flush light inlay marking the entrance path (no raised walkway across the street).
+    this.addBox(0.3, 0.04, COLLAR, m.purpleBright, -3.9, 0.2, collarMid);
+    this.addBox(0.3, 0.04, COLLAR, m.purpleBright, 3.9, 0.2, collarMid);
 
-    // Plaza planters and benches.
+    // Entrance planters and benches, standing on the collar.
     for (const side of [-1, 1]) {
-      for (const z of [30, 42]) {
-        const px = side * 12.5;
-        this.addBox(4.8, 0.9, 4.8, m.darkMetal, px, 1.38, z);
-        this.addBox(4.2, 0.25, 4.2, m.green, px, 1.86, z);
-        addCollider(this.cityColliders, localWorldX(px), localWorldZ(z), 4.8, 4.8);
-        const px2 = side * 21.2;
-        this.addBox(0.24, 2.8, 0.24, m.darkMetal, px2, 2.42, z + 2.2);
-        this.addBox(0.35, 0.18, 2.6, m.purpleBright, px2, 3.86, z + 2.2);
-      }
-      const bx = side * 15.5;
-      this.addBox(3.2, 0.16, 0.7, m.white, bx, 1.3, 23.5);
-      this.addBox(3.2, 0.16, 0.7, m.white, bx, 1.85, 23.5);
-      this.addBox(0.2, 0.75, 0.6, m.darkMetal, bx - 1.2, 1.55, 23.5);
-      this.addBox(0.2, 0.75, 0.6, m.darkMetal, bx + 1.2, 1.55, 23.5);
-      addCollider(this.cityColliders, localWorldX(bx), localWorldZ(23.5), 3.4, 0.8);
+      const px = side * 11.5;
+      this.addBox(2.2, 0.55, 2.0, m.darkMetal, px, 0.45, collarMid);
+      this.addBox(1.8, 0.16, 1.6, m.green, px, 0.8, collarMid);
+      addCollider(this.cityColliders, localWorldX(px), localWorldZ(collarMid), 2.2, 2.0);
+      const bx = side * 16.5;
+      this.addBox(3.2, 0.14, 0.7, m.white, bx, 0.5, collarMid);
+      this.addBox(3.2, 0.5, 0.12, m.white, bx, 0.82, collarMid + 0.3);
+      this.addBox(0.2, 0.42, 0.6, m.darkMetal, bx - 1.2, 0.27, collarMid);
+      this.addBox(0.2, 0.42, 0.6, m.darkMetal, bx + 1.2, 0.27, collarMid);
+      addCollider(this.cityColliders, localWorldX(bx), localWorldZ(collarMid), 3.4, 0.9);
     }
 
     // Tower core and glass curtain wall.
-    this.addBox(44, 1.2, 44, m.darkMetal, 0, 9.6, 0);
     this.addBox(44, 1.2, 44, m.darkMetal, 0, 78.8, 0);
+    // Opaque core just behind the glass. Without it the glass showed the far-side fins, the
+    // slab edges of the opposite walls and the lobby light columns, which read as clutter.
+    // Faces point outward, so the camera inside the tower never sees them.
+    this.addBox(43.5, 78.7, 43.5, m.facadeCore, 0, 39.45, 0);
+    const bays = [-21, -17.5, -14, -10.5, -7, -3.5, 0, 3.5, 7, 10.5, 14, 17.5, 21];
+    const piers = [-21, -10.5, 10.5, 21];
     for (let floor = 0; floor <= MAX_FLOOR; floor++) {
-      const y = floor === 0 ? 4.2 : floor * FLOOR_HEIGHT + 3.5;
-      const h = floor === 0 ? 8.2 : 6.2;
+      const y = floor === 0 ? 3.7 : floor * FLOOR_HEIGHT + 3.5;
+      const h = floor === 0 ? 7.2 : 6.2;
       for (const side of [-1, 1]) {
         this.addBox(42, h, 0.22, m.glass, 0, y, side * 22);
         this.addBox(0.22, h, 42, m.glass, side * 22, y, 0);
-        this.addBox(44, 0.24, 0.42, m.darkMetal, 0, floor * FLOOR_HEIGHT, side * 22);
-        this.addBox(0.42, 0.24, 44, m.darkMetal, side * 22, floor * FLOOR_HEIGHT, 0);
-      }
-      // Purple structural fins.
-      for (const x of [-21, -14, -7, 0, 7, 14, 21]) {
-        this.addBox(0.18, h, 0.48, m.purple, x, y, 22.08);
-        this.addBox(0.18, h, 0.48, m.purple, x, y, -22.08);
-      }
-      for (const z of [-21, -14, -7, 0, 7, 14, 21]) {
-        this.addBox(0.48, h, 0.18, m.purple, 22.08, y, z);
-        this.addBox(0.48, h, 0.18, m.purple, -22.08, y, z);
+        // Spandrel band at every floor line gives the facade a clear horizontal rhythm.
+        this.addBox(44.4, 0.8, 0.6, m.darkMetal, 0, floor * FLOOR_HEIGHT, side * 22);
+        this.addBox(0.6, 0.8, 44.4, m.darkMetal, side * 22, floor * FLOOR_HEIGHT, 0);
+        // Fine mullions divide the glass into regular bays; the entrance bay stays clear.
+        for (const x of bays) {
+          if (piers.includes(x)) continue;
+          if (!(side === 1 && floor === 0 && Math.abs(x) < 4)) this.addBox(0.1, h, 0.2, m.darkMetal, x, y, side * 22.06);
+          this.addBox(0.2, h, 0.1, m.darkMetal, side * 22.06, y, x);
+        }
+        // Slim purple piers: few, evenly spaced, no longer running through the doorway.
+        for (const x of piers) {
+          this.addBox(0.5, h, 0.5, m.purple, x, y, side * 22.12);
+          this.addBox(0.5, h, 0.5, m.purple, side * 22.12, y, x);
+        }
       }
     }
 
-    // Lobby entrance, canopy and illuminated sign.
+    // Lobby entrance: dark portal, deep canopy that projects over the collar, and a solid sign board.
     this.addBox(7.2, 7.4, 0.5, m.darkMetal, 0, 4.7, 22.3);
     this.addBox(4.8, 6.4, 0.12, m.glassDark, 0, 4.25, 22.6);
-    this.addBox(8.8, 0.5, 4.6, m.darkMetal, 0, 8.7, 20.6);
-    this.addBox(8.0, 0.08, 4.0, m.purpleBright, 0, 8.42, 20.6);
-    this.addTextPlane('TIA LAB', 16, 4.2, 0, 11.5, 22.9, exterior, {
-      background: '#120b29', border: '#8b6cff', color: '#ffffff', subtitle: 'SCIENCE · TECHNOLOGY · DISCOVERY', subtitleColor: '#bba5ff'
+    this.addBox(10, 0.5, 4.2, m.darkMetal, 0, 8.7, 24.2);
+    this.addBox(9.4, 0.08, 3.6, m.purpleBright, 0, 8.42, 24.2);
+    this.addBox(20.8, 5.6, 0.36, m.darkMetal, 0, 13.4, 22.5);
+    this.addTextPlane('TIA LAB', 20, 5.2, 0, 13.4, 22.73, exterior, {
+      background: '#120b29', border: '#8b6cff', color: '#ffffff', subtitle: 'SCIENCE · TECHNOLOGY · DISCOVERY', subtitleColor: '#bba5ff', width: 960, height: 250
     });
-    this.addTextPlane('TIA LAB', 13, 3.4, 0, 10.8, -22.9, exterior, {
+    this.addBox(14.4, 4.6, 0.36, m.darkMetal, 0, 10.8, -22.5);
+    this.addTextPlane('TIA LAB', 13.6, 4.2, 0, 10.8, -22.73, exterior, {
       background: '#120b29', border: '#8b6cff', color: '#ffffff', subtitle: 'پژوهشگاه علم و فناوری', subtitleColor: '#bba5ff', ry: Math.PI
     });
 
@@ -351,13 +358,6 @@ export class TIALabTower {
     this.beacon = new THREE.Mesh(new THREE.SphereGeometry(1.3, 18, 12), m.purpleBright);
     this.beacon.position.set(0, 137.5, 0);
     exterior.add(this.beacon);
-
-    // Vertical lobby light columns.
-    for (const side of [-1, 1]) {
-      for (const z of [-18, -6, 6, 18]) {
-        this.addBox(0.28, 16, 0.28, m.purpleBright, side * 18.5, 9, z);
-      }
-    }
 
     // Exterior collision: four walls, front wall has the entrance gap.
     addCollider(this.cityColliders, localWorldX(0), localWorldZ(-HALF), 46, 0.8);
@@ -471,6 +471,13 @@ export class TIALabTower {
   buildLobby(group) {
     const m = this.materials;
     this.addFloorShell(group, 0);
+    // Vertical lobby light columns. They belong to the lobby, so they are only visible from
+    // inside instead of showing through the facade glass.
+    for (const side of [-1, 1]) {
+      for (const z of [-18, -6, 6, 18]) {
+        box(0.28, 6.3, 0.28, m.purpleBright, side * 18.5, 3.15, z, group);
+      }
+    }
     // Central holographic TIA LAB mark.
     this.hologram = new THREE.Group();
     this.hologram.position.set(0, 0, 6);
