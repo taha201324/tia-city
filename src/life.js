@@ -203,7 +203,7 @@ function buildCarVisual({ type, color }) {
     paintParts.push(cleanBox(boxPart(bodyWidth * 0.9, 0.07, roofStart - roofEnd + 0.12, 0, roofY - 0.005, roofCenter, paintColor), null));
     // Dark interior headliner so the cabin ceiling reads as a car interior, not open sky.
     trimParts.push(cleanBox(boxPart(bodyWidth * 0.82, 0.025, roofStart - roofEnd - 0.02, 0, roofY - 0.052, roofCenter, new THREE.Color(0x1b2026)), null));
-    const pillarColor = paintColor.clone().multiplyScalar(0.9);
+    const pillarColor = new THREE.Color(0x18222b);
     const frontDz = cabinFront - roofStart;
     const frontDy = (roofY - 0.04) - 0.98;
     const frontLen = Math.hypot(frontDz, frontDy) + 0.05;
@@ -214,9 +214,9 @@ function buildCarVisual({ type, color }) {
     const rearAngle = -Math.atan2(rearDy, rearDz);
     for (const side of [-1, 1]) {
       const px = side * (bodyWidth * 0.43);
-      paintParts.push(cleanBox(boxPart(0.06, 0.08, frontLen, px, (0.98 + roofY - 0.04) / 2, (cabinFront + roofStart) / 2, pillarColor, frontAngle, 0, 0), null));
-      paintParts.push(cleanBox(boxPart(0.06, 0.08, rearLen, px, (0.98 + roofY - 0.04) / 2, cabinRear - 0.06, pillarColor, rearAngle, 0, 0), null));
-      paintParts.push(cleanBox(boxPart(0.07, (roofY - 1.0), 0.11, px, (roofY + 0.98) / 2, roofCenter, pillarColor), null));
+      paintParts.push(cleanBox(boxPart(0.035, 0.055, frontLen, px, (0.98 + roofY - 0.04) / 2, (cabinFront + roofStart) / 2, pillarColor, frontAngle, 0, 0), null));
+      paintParts.push(cleanBox(boxPart(0.035, 0.055, rearLen, px, (0.98 + roofY - 0.04) / 2, cabinRear - 0.06, pillarColor, rearAngle, 0, 0), null));
+      paintParts.push(cleanBox(boxPart(0.045, (roofY - 1.0), 0.075, px, (roofY + 0.98) / 2, roofCenter, pillarColor), null));
       // Side mirrors.
       paintParts.push(cleanBox(boxPart(0.16, 0.11, 0.24, side * (bodyWidth / 2 + 0.11), 1.04, cabinFront - 0.22, paintColor), null));
       // Door handles.
@@ -229,12 +229,29 @@ function buildCarVisual({ type, color }) {
     }
     // Dashboard and steering wheel (left-hand drive).
     trimParts.push(cleanBox(boxPart(bodyWidth * 0.9, 0.14, 0.34, 0, 0.99, 0.6, trimColor), null));
-    const steeringGeometry = new THREE.TorusGeometry(0.18, 0.022, 8, 22).toNonIndexed();
-    steeringGeometry.deleteAttribute('uv');
-    steeringGeometry.rotateX(-0.45);
-    steeringGeometry.translate(0.34, 1.09, 0.46);
-    colored(steeringGeometry, trimColor);
-    trimParts.push(steeringGeometry);
+    const steeringWheelPivot = new THREE.Group();
+    steeringWheelPivot.position.set(0.34, 1.09, 0.46);
+    const steeringWheelTilt = new THREE.Group();
+    steeringWheelTilt.rotation.x = -0.45;
+    steeringWheelPivot.add(steeringWheelTilt);
+    const steeringWheelMaterial = new THREE.MeshStandardMaterial({ color: 0x10161b, roughness: 0.68, metalness: 0.18 });
+    const steeringWheelRing = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.022, 10, 28), steeringWheelMaterial);
+    steeringWheelRing.castShadow = true;
+    steeringWheelTilt.add(steeringWheelRing);
+    const steeringHub = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.055, 16), steeringWheelMaterial);
+    steeringHub.rotation.x = Math.PI / 2;
+    steeringHub.position.z = 0.012;
+    steeringWheelTilt.add(steeringHub);
+    const steeringSpokeMaterial = new THREE.MeshStandardMaterial({ color: 0x252d34, roughness: 0.62, metalness: 0.32 });
+    const lowerSpoke = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.17, 0.035), steeringSpokeMaterial);
+    lowerSpoke.position.set(0, -0.09, 0.018);
+    steeringWheelTilt.add(lowerSpoke);
+    for (const side of [-1, 1]) {
+      const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.032, 0.035), steeringSpokeMaterial);
+      spoke.position.set(side * 0.075, 0.035, 0.018);
+      spoke.rotation.z = side * -0.22;
+      steeringWheelTilt.add(spoke);
+    }
     trimParts.push(cleanBox(boxPart(0.05, 0.05, 0.3, 0.34, 1.04, 0.63, trimColor), null));
 
     // Bumpers, grille, sills, plates.
@@ -273,6 +290,7 @@ function buildCarVisual({ type, color }) {
   trimMesh.castShadow = true;
   group.add(trimMesh);
 
+  group.add(steeringWheelPivot);
   const glassMesh = new THREE.Mesh(glassGeometry, CAR_SHARED_MATERIALS.glass);
   group.add(glassMesh);
 
@@ -299,6 +317,7 @@ function buildCarVisual({ type, color }) {
 
   return {
     group,
+    steeringWheel: steeringWheelPivot,
     wheelMesh,
     wheelPositions,
     wheelRadius,
@@ -334,6 +353,7 @@ function createVehicle(scene, { type = 'sedan', color, x = 0, z = 0, heading = 0
   const visual = buildCarVisual({ type, color });
   const vehicle = {
     group: visual.group,
+    steeringWheel: visual.steeringWheel,
     wheelMesh: visual.wheelMesh,
     wheelPositions: visual.wheelPositions,
     wheelRadius: visual.wheelRadius,
@@ -861,6 +881,9 @@ export class CityLife {
     const maxSteer = 0.58 / (1 + Math.abs(vehicle.driveSpeed) * 0.16);
     const targetSteer = steer * maxSteer;
     vehicle.steerAngle = THREE.MathUtils.damp(vehicle.steerAngle, targetSteer, 8, delta);
+    if (vehicle.steeringWheel) {
+      vehicle.steeringWheel.rotation.z = THREE.MathUtils.clamp(vehicle.steerAngle * 1.35, -0.82, 0.82);
+    }
     if (Math.abs(vehicle.driveSpeed) > 0.05) {
       vehicle.heading += Math.tan(vehicle.steerAngle) / vehicle.wheelBase * vehicle.driveSpeed * delta;
     }
