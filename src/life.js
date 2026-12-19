@@ -1052,7 +1052,9 @@ export class CityLife {
         ? Math.abs(playerPosition.x - vehicle.lane)
         : Math.abs(playerPosition.z - vehicle.lane);
       if (!playerInVehicle && playerLaneOffset < 4.8 && playerAhead > 0.5 && playerAhead < 27) {
-        targetSpeed = 0;
+        const stoppingBuffer = 5.5;
+        const safeApproachSpeed = Math.sqrt(Math.max(0, 2 * 4.5 * (playerAhead - stoppingBuffer)));
+        targetSpeed = Math.min(targetSpeed, safeApproachSpeed);
         vehicle.yieldingToPlayer = true;
       }
 
@@ -1067,7 +1069,9 @@ export class CityLife {
             ? Math.abs(person.x - vehicle.lane)
             : Math.abs(person.z - vehicle.lane);
           if (personAhead > -1 && personAhead < 16 && laneOffset < 2.5) {
-            targetSpeed = 0;
+            const stoppingBuffer = 4.5;
+            const safeApproachSpeed = Math.sqrt(Math.max(0, 2 * 4.5 * (personAhead - stoppingBuffer)));
+            targetSpeed = Math.min(targetSpeed, safeApproachSpeed);
             vehicle.yieldingToPedestrian = true;
             break;
           }
@@ -1106,7 +1110,7 @@ export class CityLife {
       const yielding = vehicle.yieldingToPlayer || vehicle.yieldingToPedestrian;
       vehicle.speed = vehicle.speed < targetSpeed
         ? THREE.MathUtils.damp(vehicle.speed, targetSpeed, 0.9, delta)
-        : THREE.MathUtils.damp(vehicle.speed, targetSpeed, yielding ? 7.5 : 2.4, delta);
+        : THREE.MathUtils.damp(vehicle.speed, targetSpeed, yielding ? 5.5 : 2.4, delta);
       if (targetSpeed === 0 && vehicle.speed < (yielding ? 0.2 : 0.12)) vehicle.speed = 0;
 
       vehicle.pos += vehicle.dir * vehicle.speed * delta;
