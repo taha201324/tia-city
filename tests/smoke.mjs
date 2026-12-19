@@ -79,20 +79,25 @@ try {
       if (hasColor) colored++;
     }
     const activeWalkers = people.filter(person => person.kind === 'walk' && person.holder && person.index < game.life.activePedestrians);
-    const before = activeWalkers.map(person => ({ x: person.x, z: person.z }));
+    const before = activeWalkers.map(person => ({ x: person.x, z: person.z, yaw: person.yaw }));
     for (let i = 0; i < 120; i++) game.life.update(1 / 60, i / 60, game.player.position);
-    const after = activeWalkers.map(person => ({ x: person.x, z: person.z }));
+    const after = activeWalkers.map(person => ({ x: person.x, z: person.z, yaw: person.yaw }));
     let moved = 0;
+    let reversed = 0;
     for (let i = 0; i < before.length; i++) {
-      if (Math.hypot(after[i].x - before[i].x, after[i].z - before[i].z) > 0.4) moved++;
+      const dx = after[i].x - before[i].x;
+      const dz = after[i].z - before[i].z;
+      if (Math.hypot(dx, dz) > 0.4) moved++;
+      const movementAngle = Math.atan2(dx, dz);
+      if (Math.hypot(dx, dz) > 0.4 && Math.abs(Math.atan2(Math.sin(after[i].yaw - movementAngle), Math.cos(after[i].yaw - movementAngle))) > 1.2) reversed++;
     }
     const visiblePeople = people.filter(person => person.holder && person.holder.visible).length;
     const onSidewalk = activeWalkers.every(person => {
       const along = person.axis === 'z' ? person.z : person.x;
       const coord = person.axis === 'z' ? person.x : person.z;
       let offset = Infinity;
-      for (const line of [0, 70]) offset = Math.min(offset, Math.abs(Math.abs(coord - line) - 8.55));
-      return offset < 0.5 && Math.abs(along) > 7 && Math.abs(along) < 63;
+      for (const line of [-70, 0, 70]) offset = Math.min(offset, Math.abs(Math.abs(coord - line) - 8.55));
+      return offset < 0.65 && Math.abs(along) > 6 && Math.abs(along) < 135;
     });
     return {
       loaded: game.realPeopleLoaded,
@@ -102,16 +107,18 @@ try {
       maxHeight: heights.length ? Math.max(...heights) : 0,
       colored,
       moved,
+      reversed,
       walkers: before.length,
       activeLimit: game.life.activePedestrians,
       visiblePeople,
       onSidewalk
     };
   });
-  check('All 22 pedestrians use the bundled rigged human GLB', pedestrianStatus.loaded && pedestrianStatus.modeled === 22, JSON.stringify({ modeled: pedestrianStatus.modeled, error: pedestrianStatus.error }));
+  check('All rigged pedestrians use the bundled human GLB', pedestrianStatus.loaded && pedestrianStatus.modeled === 32, JSON.stringify({ modeled: pedestrianStatus.modeled, error: pedestrianStatus.error }));
   check('Pedestrian models are human scale', pedestrianStatus.minHeight >= 1.45 && pedestrianStatus.maxHeight <= 2.0, pedestrianStatus.minHeight.toFixed(2) + '–' + pedestrianStatus.maxHeight.toFixed(2) + 'm');
-  check('Pedestrians have painted skin/clothing vertex colors', pedestrianStatus.colored === 22, pedestrianStatus.colored + '/22');
+  check('Pedestrians have painted skin/clothing vertex colors', pedestrianStatus.colored === 32, pedestrianStatus.colored + '/32');
   check('Walking pedestrians move along sidewalks', pedestrianStatus.moved >= Math.max(1, Math.floor(pedestrianStatus.walkers * 0.8)) && pedestrianStatus.onSidewalk, pedestrianStatus.moved + '/' + pedestrianStatus.walkers + ' active walkers moved; ' + pedestrianStatus.visiblePeople + ' people visible');
+  check('No walking pedestrian moves backward', pedestrianStatus.reversed === 0, pedestrianStatus.reversed + ' reversed walkers');
 
   const traffic = await page.evaluate(() => {
     const game = window.TIA_CITY_TEST;

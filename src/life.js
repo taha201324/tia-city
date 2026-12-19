@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { buildSpatialGrid, querySpatialGrid, circleIntersectsAABB, resolveCircleAgainstBoxes } from './collision.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinnedModel } from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -431,7 +432,8 @@ function setupPedestrianModel(gltf, slot, index) {
 export class CityLife {
   constructor(scene, colliders = []) {
     this.scene = scene;
-    this.colliders = colliders;
+    this.colliders = Array.isArray(colliders) ? colliders : [];
+    this.staticGrid = buildSpatialGrid(this.colliders, 12);
     this.vehicles = [];
     this.trafficVehicles = [];
     this.people = [];
@@ -441,6 +443,7 @@ export class CityLife {
     this.night = false;
     this.activePedestrians = 22;
     this.activeTraffic = 21;
+    this.pedestrianGridCell = 4;
     this.cabinPitch = 0;
     this.cabinRoll = 0;
 
@@ -469,7 +472,7 @@ export class CityLife {
       const heading = lane.axis === 'z'
         ? (lane.dir > 0 ? 0 : Math.PI)
         : (lane.dir > 0 ? Math.PI / 2 : -Math.PI / 2);
-      for (let slot = 0; slot < 2; slot++) {
+      for (let slot = 0; slot < 3; slot++) {
         const type = CAR_TYPES[(index + slot) % CAR_TYPES.length];
         const pos = -150 + ((slot * 150 + index * 21) % 300);
         const color = CAR_COLORS[(index * 3 + slot) % CAR_COLORS.length];
@@ -576,12 +579,13 @@ export class CityLife {
   buildPedestrianSlots() {
     let index = 0;
     const lanes = [];
-    for (const line of [0, 70]) {
+    const segments = [[-133, -77], [-63, -7], [7, 63], [77, 133]];
+    for (const roadLine of [-70, 0, 70]) {
       for (const side of [-1, 1]) {
-        const coord = line + side * 8.55;
-        for (const [from, to] of TILE_EDGES) {
-          lanes.push({ axis: 'z', coord, from, to });
-          lanes.push({ axis: 'x', coord, from, to });
+        const coord = roadLine + side * 8.55;
+        for (const [from, to] of segments) {
+          lanes.push({ axis: 'z', coord, from: from + 1.5, to: to - 1.5 });
+          lanes.push({ axis: 'x', coord, from: from + 1.5, to: to - 1.5 });
         }
       }
     }
@@ -589,31 +593,38 @@ export class CityLife {
       { x: 9.55, z: -31.6, yaw: -Math.PI / 2 },
       { x: 9.75, z: 50.2, yaw: 0 },
       { x: -9.55, z: 46.8, yaw: Math.PI / 2 },
-      { x: 9.5, z: 37.5, yaw: -Math.PI / 2 }
+      { x: 9.5, z: 37.5, yaw: -Math.PI / 2 },
+      { x: -31.6, z: 9.55, yaw: Math.PI },
+      { x: 50.2, z: 9.75, yaw: -Math.PI / 2 },
+      { x: 46.8, z: -9.55, yaw: -Math.PI / 2 },
+      { x: 37.5, z: 9.5, yaw: Math.PI }
     ];
     for (const spot of idleSpots) {
       this.people.push({
-        kind: 'idle', x: spot.x, z: spot.z, baseX: spot.x, baseZ: spot.z, yaw: spot.yaw,
+        kind: 'idle', state: 'Idle', x: spot.x, z: spot.z, baseX: spot.x, baseZ: spot.z, yaw: spot.yaw,
         phase: index * 1.7, speed: 0, index, mixer: null, model: null, holder: null,
-        interactionUntil: 0, walkAction: null, idleAction: null
+        interactionUntil: 0, walkAction: null, idleAction: null,
+        velocityX: 0, velocityZ: 0, avoidTimer: 0, turnTimer: 0, turnFrom: 0, turnTo: 0
       });
       index++;
     }
-    while (index < 22) {
+    while (index < 32) {
       const lane = lanes[index % lanes.length];
-      const offset = 0.22 * (((index * 7) % 5) - 2);
-      const from = lane.from + 1.2;
-      const to = lane.to - 1.2;
+      const offset = 0.18 * (((index * 7) % 5) - 2);
+      const coord = lane.coord + offset;
+      const from = Math.min(lane.from, lane.to);
+      const to = Math.max(lane.from, lane.to);
       const start = from + ((index * 17) % 100) / 100 * (to - from);
       const dir = (index % 2 === 0) ? 1 : -1;
-      const x = lane.axis === 'z' ? lane.coord + offset : start;
-      const z = lane.axis === 'z' ? start : lane.coord + offset;
+      const x = lane.axis === 'z' ? coord : start;
+      const z = lane.axis === 'z' ? start : coord;
       this.people.push({
-        kind: 'walk', axis: lane.axis, coord: lane.coord + offset, from, to, start, dir,
+        kind: 'walk', state: 'Walking', axis: lane.axis, coord, from, to, start, dir,
         pos: start, x, z, baseX: x, baseZ: z, yaw: 0,
-        phase: index * 1.3, speed: 1.05 + ((index * 13) % 9) * 0.05, index,
+        phase: index * 1.3, speed: 1.0 + ((index * 13) % 7) * 0.06, index,
         mixer: null, model: null, holder: null, interactionUntil: 0,
-        walkAction: null, idleAction: null, turning: 0, turnFrom: 0, turnTo: 0
+        walkAction: null, idleAction: null, turning: 0, turnFrom: 0, turnTo: 0,
+        velocityX: 0, velocityZ: 0, avoidTimer: 0, turnTimer: 0
       });
       index++;
     }
@@ -644,7 +655,7 @@ export class CityLife {
         else slot.idleAction.setEffectiveWeight(0);
         this.scene.add(slot.holder);
       }
-      this.realPeopleLoaded = this.people.length === 22 && this.people.every(person => person.model);
+      this.realPeopleLoaded = this.people.length === 32 && this.people.every(person => person.model);
       return this.realPeopleLoaded;
     } catch (error) {
       this.realPeopleError = error?.message || String(error);
@@ -657,10 +668,28 @@ export class CityLife {
   }
 
   pointCollides(px, pz, pad = 0.2) {
-    for (const box of this.colliders) {
+    const nearby = querySpatialGrid(this.staticGrid, px, pz, pad + 1);
+    for (const box of nearby) {
       if (px > box.minX - pad && px < box.maxX + pad && pz > box.minZ - pad && pz < box.maxZ + pad) return true;
     }
     return false;
+  }
+
+  getDynamicColliders(position) {
+    const result = [];
+    for (const vehicle of this.vehicles) {
+      if (!vehicle.active || !vehicle.group.visible) continue;
+      const distance = Math.hypot(vehicle.group.position.x - position.x, vehicle.group.position.z - position.z);
+      if (distance > 30) continue;
+      result.push({ x: vehicle.group.position.x, z: vehicle.group.position.z, radius: Math.max(vehicle.halfWidth, vehicle.halfLength) + 0.25, type: 'vehicle' });
+    }
+    for (const person of this.people) {
+      if (!person.holder || !person.holder.visible || person.index >= this.activePedestrians) continue;
+      const distance = Math.hypot(person.x - position.x, person.z - position.z);
+      if (distance > 30) continue;
+      result.push({ x: person.x, z: person.z, radius: 0.45, type: 'person' });
+    }
+    return result;
   }
 
   getNearestVehicle(position, maxDistance = 5.5) {
@@ -759,25 +788,42 @@ export class CityLife {
     const sin = Math.sin(vehicle.heading);
     const offsets = [
       [0, 0],
-      [vehicle.halfWidth * 0.9, vehicle.halfLength * 0.95],
-      [-vehicle.halfWidth * 0.9, vehicle.halfLength * 0.95],
-      [vehicle.halfWidth * 0.9, -vehicle.halfLength * 0.95],
-      [-vehicle.halfWidth * 0.9, -vehicle.halfLength * 0.95]
+      [vehicle.halfWidth * 0.85, vehicle.halfLength * 0.9],
+      [-vehicle.halfWidth * 0.85, vehicle.halfLength * 0.9],
+      [vehicle.halfWidth * 0.85, -vehicle.halfLength * 0.9],
+      [-vehicle.halfWidth * 0.85, -vehicle.halfLength * 0.9]
     ];
     let blocked = false;
     for (const [ox, oz] of offsets) {
       const wx = nextX + ox * cos + oz * sin;
       const wz = nextZ - ox * sin + oz * cos;
-      if (this.pointCollides(wx, wz, 0.1)) { blocked = true; break; }
+      const nearby = querySpatialGrid(this.staticGrid, wx, wz, 0.7);
+      for (const box of nearby) {
+        if (circleIntersectsAABB(wx, wz, 0.35, box)) { blocked = true; break; }
+      }
+      if (blocked) break;
     }
     if (!blocked) {
       for (const other of this.vehicles) {
-        if (other === vehicle || !other.active || other.driven || !other.group.visible) continue;
+        if (other === vehicle || !other.active || !other.group.visible) continue;
         const dx = other.group.position.x - nextX;
         const dz = other.group.position.z - nextZ;
         const lx = dx * cos - dz * sin;
         const lz = dx * sin + dz * cos;
-        if (Math.abs(lx) < vehicle.halfWidth + other.halfWidth && Math.abs(lz) < (vehicle.halfLength + other.halfLength) * 0.9) {
+        if (Math.abs(lx) < vehicle.halfWidth + other.halfWidth + 0.08 && Math.abs(lz) < (vehicle.halfLength + other.halfLength) * 0.9 + 0.08) {
+          blocked = true;
+          break;
+        }
+      }
+    }
+    if (!blocked) {
+      for (const person of this.people) {
+        if (!person.holder || !person.holder.visible || person.index >= this.activePedestrians) continue;
+        const dx = person.x - nextX;
+        const dz = person.z - nextZ;
+        const lx = dx * cos - dz * sin;
+        const lz = dx * sin + dz * cos;
+        if (Math.abs(lx) < vehicle.halfWidth + 0.45 && Math.abs(lz) < vehicle.halfLength + 0.45) {
           blocked = true;
           break;
         }
@@ -787,7 +833,8 @@ export class CityLife {
       vehicle.group.position.x = THREE.MathUtils.clamp(nextX, -204, 204);
       vehicle.group.position.z = THREE.MathUtils.clamp(nextZ, -204, 204);
     } else {
-      vehicle.driveSpeed = -vehicle.driveSpeed * 0.18;
+      vehicle.driveSpeed *= 0.15;
+      if (Math.abs(vehicle.driveSpeed) < 0.05) vehicle.driveSpeed = 0;
     }
 
     vehicle.wheelSpin -= vehicle.driveSpeed * delta / vehicle.wheelRadius;
@@ -909,71 +956,154 @@ export class CityLife {
     }
 
     // Pedestrians.
-    let activePedIndex = 0;
     for (const person of this.people) {
       if (!person.holder || !person.model) continue;
       const active = person.index < this.activePedestrians;
       const interaction = person.interactionUntil > elapsed;
       if (!active) {
+        person.state = 'Idle';
         person.holder.visible = false;
         continue;
       }
       if (person.kind === 'idle') {
+        person.state = interaction ? 'Waiting' : 'Idle';
         person.holder.position.set(person.baseX, 0.055, person.baseZ);
         const distance = Math.hypot(playerPosition.x - person.baseX, playerPosition.z - person.baseZ);
         person.holder.visible = distance < 140;
-        person.holder.rotation.y = interaction ? Math.atan2(playerPosition.x - person.baseX, playerPosition.z - person.baseZ) + Math.PI : person.yaw;
+        person.holder.rotation.y = interaction
+          ? Math.atan2(playerPosition.x - person.baseX, playerPosition.z - person.baseZ)
+          : person.yaw;
         person.walkAction.setEffectiveWeight(0);
         person.idleAction.setEffectiveWeight(1);
         if (distance < 90) person.mixer.update(delta);
         continue;
       }
 
-      if (!interaction) {
+      if (interaction) {
+        person.state = 'Waiting';
+        person.walkAction.setEffectiveWeight(0);
+        person.idleAction.setEffectiveWeight(1);
+      } else {
+        person.walkAction.setEffectiveWeight(1);
+        person.idleAction.setEffectiveWeight(0);
+
         if (person.turning > 0) {
+          person.state = 'RecalculatingPath';
           person.turning = Math.max(0, person.turning - delta);
-          const progress = 1 - person.turning / 0.9;
+          const progress = 1 - person.turning / 0.7;
           person.yaw = person.turnFrom + (person.turnTo - person.turnFrom) * progress;
           person.walkAction.timeScale = 0.35;
-        } else {
-          person.pos += person.dir * person.speed * delta;
-          const limit = person.dir > 0 ? person.to : person.from;
-          if ((person.dir > 0 && person.pos >= limit) || (person.dir < 0 && person.pos <= limit)) {
-            person.pos = limit;
-            person.dir *= -1;
-            person.turning = 0.9;
-            person.turnFrom = person.yaw;
-            const nextTarget = person.axis === 'z'
-              ? (person.dir > 0 ? 0 : Math.PI)
-              : (person.dir > 0 ? Math.PI / 2 : -Math.PI / 2);
-            person.turnTo = nextTarget;
+          if (person.turning <= 0) {
+            person.pos = person.dir > 0 ? person.from : person.to;
+            if (person.axis === 'z') { person.x = person.coord; person.z = person.pos; }
+            else { person.x = person.pos; person.z = person.coord; }
+            person.state = 'Walking';
           }
-          const dx = person.axis === 'z' ? 0 : person.dir;
-          const dz = person.axis === 'z' ? person.dir : 0;
-          person.yaw = Math.atan2(dx, dz) + Math.PI;
-          person.walkAction.timeScale = 0.72 + person.speed * 0.22;
-        }
-        if (person.axis === 'z') {
-          person.x = person.coord;
-          person.z = person.pos;
         } else {
-          person.x = person.pos;
-          person.z = person.coord;
+          const movementX = person.axis === 'z' ? 0 : person.dir;
+          const movementZ = person.axis === 'z' ? person.dir : 0;
+          const nextX = person.x + movementX * person.speed * delta;
+          const nextZ = person.z + movementZ * person.speed * delta;
+
+          // Vehicle avoidance: stop if a car is close ahead.
+          let vehicleAhead = false;
+          for (const vehicle of this.vehicles) {
+            if (!vehicle.active || !vehicle.group.visible) continue;
+            const vx = vehicle.group.position.x - person.x;
+            const vz = vehicle.group.position.z - person.z;
+            const forwardDot = vx * movementX + vz * movementZ;
+            if (forwardDot > 0 && forwardDot < 7 && Math.hypot(vx, vz) < 4.2) {
+              vehicleAhead = true;
+              break;
+            }
+          }
+
+          let blocked = vehicleAhead;
+          if (!blocked) {
+            // Static world obstacles.
+            const nearby = querySpatialGrid(this.staticGrid, nextX, nextZ, 0.6);
+            for (const box of nearby) {
+              if (circleIntersectsAABB(nextX, nextZ, 0.42, box)) { blocked = true; break; }
+            }
+          }
+          if (!blocked) {
+            // Other pedestrians.
+            for (const other of this.people) {
+              if (other === person || !other.holder || !other.holder.visible) continue;
+              if (other.index >= this.activePedestrians) continue;
+              if (Math.hypot(other.x - nextX, other.z - nextZ) < 0.72) { blocked = true; break; }
+            }
+          }
+
+          if (vehicleAhead) {
+            person.state = 'AvoidingVehicle';
+            person.avoidTimer += delta;
+            person.walkAction.timeScale = 0.15;
+            if (person.avoidTimer > 2.0) {
+              person.dir *= -1;
+              person.turning = 0.7;
+              person.turnFrom = person.yaw;
+              const nextTarget = person.axis === 'z'
+                ? (person.dir > 0 ? 0 : Math.PI)
+                : (person.dir > 0 ? Math.PI / 2 : -Math.PI / 2);
+              person.turnTo = nextTarget;
+              person.avoidTimer = 0;
+              person.state = 'RecalculatingPath';
+            }
+          } else if (blocked) {
+            person.state = 'AvoidingObstacle';
+            person.avoidTimer += delta;
+            person.walkAction.timeScale = 0.2;
+            if (person.avoidTimer > 0.45) {
+              person.dir *= -1;
+              person.turning = 0.7;
+              person.turnFrom = person.yaw;
+              const nextTarget = person.axis === 'z'
+                ? (person.dir > 0 ? 0 : Math.PI)
+                : (person.dir > 0 ? Math.PI / 2 : -Math.PI / 2);
+              person.turnTo = nextTarget;
+              person.avoidTimer = 0;
+              person.state = 'RecalculatingPath';
+            }
+          } else {
+            person.state = 'Walking';
+            person.avoidTimer = 0;
+            person.pos += person.dir * person.speed * delta;
+            const limit = person.dir > 0 ? person.to : person.from;
+            if ((person.dir > 0 && person.pos >= limit) || (person.dir < 0 && person.pos <= limit)) {
+              person.pos = limit;
+              person.dir *= -1;
+              person.turning = 0.7;
+              person.turnFrom = person.yaw;
+              const nextTarget = person.axis === 'z'
+                ? (person.dir > 0 ? 0 : Math.PI)
+                : (person.dir > 0 ? Math.PI / 2 : -Math.PI / 2);
+              person.turnTo = nextTarget;
+              person.state = 'RecalculatingPath';
+            }
+            const dx = person.axis === 'z' ? 0 : person.dir;
+            const dz = person.axis === 'z' ? person.dir : 0;
+            person.yaw = Math.atan2(dx, dz);
+            person.walkAction.timeScale = Math.max(0.75, Math.min(1.35, person.speed / 1.0));
+            if (person.axis === 'z') {
+              person.x = person.coord;
+              person.z = person.pos;
+            } else {
+              person.x = person.pos;
+              person.z = person.coord;
+            }
+          }
         }
       }
 
       person.holder.position.set(person.x, 0.055, person.z);
-      const distance = Math.hypot(playerPosition.x - person.x - person.z * 0, playerPosition.z - person.z);
+      const distance = Math.hypot(playerPosition.x - person.x, playerPosition.z - person.z);
       person.holder.visible = distance < 150;
       person.holder.rotation.y = interaction
-        ? Math.atan2(playerPosition.x - person.x, playerPosition.z - person.z) + Math.PI
+        ? Math.atan2(playerPosition.x - person.x, playerPosition.z - person.z)
         : person.yaw;
-      person.walkAction.setEffectiveWeight(interaction ? 0 : 1);
-      person.idleAction.setEffectiveWeight(interaction ? 1 : 0);
       if (distance < 95) person.mixer.update(delta);
-      activePedIndex++;
     }
-    void activePedIndex;
   }
 
   setDensity(trafficFactor, pedestrianFactor) {
