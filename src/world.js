@@ -1034,7 +1034,7 @@ export function buildCity(scene) {
     streetBatch.add('metal', UNIT_CYLINDER, composeMatrix(bx, 0.55, bz, 0.62, 0.9, 0.62), new THREE.Color(0x4d6661));
     streetBatch.add('metal', UNIT_CYLINDER, composeMatrix(bx, 1.05, bz, 0.72, 0.12, 0.72), metalColor);
   }
-  const busStops = [[10.3, -34, Math.PI / 2], [-10.3, 48, -Math.PI / 2], [82, 104.3, Math.PI], [-82, -104.3, 0]];
+  const busStops = [[10.3, -34, Math.PI / 2], [-10.3, 48, -Math.PI / 2], [78, 104.3, Math.PI], [-82, -104.3, 0]];
   for (const [x, z, rotation] of busStops) {
     colliders.push({ minX: x - 2.0, maxX: x + 2.0, minZ: z - 1.0, maxZ: z + 1.0, type: 'bus-stop' });
     const base = composeMatrix(x, 0, z, 1, 1, 1, 0, rotation, 0);

@@ -101,6 +101,17 @@ try {
   });
   check('Procedural building footprints stay outside all road corridors', buildingRoadAudit.buildings > 0 && buildingRoadAudit.conflicts.length === 0, JSON.stringify({ buildings: buildingRoadAudit.buildings, conflicts: buildingRoadAudit.conflicts.slice(0, 3) }));
 
+  const towerFootprintAudit = await page.evaluate(() => {
+    const footprint = { minX: 82, maxX: 128, minZ: 82, maxZ: 128 };
+    const types = new Set(['building', 'tree', 'street-light', 'bus-stop']);
+    return window.TIA_CITY_TEST.city.colliders.filter(item =>
+      types.has(item.type) &&
+      item.maxX > footprint.minX && item.minX < footprint.maxX &&
+      item.maxZ > footprint.minZ && item.minZ < footprint.maxZ
+    ).map(item => ({ type: item.type, minX: item.minX, maxX: item.maxX, minZ: item.minZ, maxZ: item.maxZ }));
+  });
+  check('No city building, tree, street light or bus stop intersects the TIA LAB footprint', towerFootprintAudit.length === 0, JSON.stringify(towerFootprintAudit));
+
   const treeStatus = await page.evaluate(() => {
     const game = window.TIA_CITY_TEST;
     let realTreeMeshes = 0;
