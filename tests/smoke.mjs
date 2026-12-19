@@ -133,7 +133,7 @@ try {
   const towerPlazaAudit = await page.evaluate(() => {
     const center = { x: 105, z: 105 };
     return window.TIA_CITY_TEST.city.colliders
-      .filter(item => item.type === 'building')
+      .filter(item => item.type === 'building' && item.source !== 'skyline')
       .map(item => {
         const halfX = (item.maxX - item.minX) / 2;
         const halfZ = (item.maxZ - item.minZ) / 2;

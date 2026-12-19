@@ -208,9 +208,10 @@ const tower = new TIALabTower(scene, city.colliders, {
     city.setTowerInteriorMode(cityInteriorMode);
   }
 });
-city.loadRealTrees();
+const treeAssetsReady = city.loadRealTrees();
 const player = new FirstPersonPlayer(camera, city.colliders);
 const life = new CityLife(scene, city.colliders);
+const pedestrianAssetsReady = life.peopleReady;
 let cityInteriorMode = false;
 player.setStaticColliders(city.colliders);
 
@@ -1143,9 +1144,11 @@ window.addEventListener('resize', () => {
 });
 
 // ---------- Initial application ----------
-document.querySelector('#loading')?.classList.add('hidden');
+const loadingScreen = document.querySelector('#loading');
+const loadingStatus = loadingScreen?.querySelector('span');
+if (loadingStatus) loadingStatus.textContent = 'در حال بارگذاری مدل‌های سه‌بعدی شهر...';
 setHudVisible(false);
-setStartScreenVisible(true);
+setStartScreenVisible(false);
 updateBottomHint();
 updateClockUi();
 updateSoundButton();
@@ -1154,6 +1157,29 @@ applyQuality();
 updateControlPanel();
 syncSettingsUi();
 switchSettingsTab('graphics');
+
+// Never expose the start screen while the city is still missing its real trees
+// or pedestrians. Every loader has a timeout and a local fallback path.
+Promise.allSettled([treeAssetsReady, pedestrianAssetsReady]).then(() => {
+  const missingAssets = [];
+  if (!city.realTreesLoaded) missingAssets.push('trees');
+  if (!life.realPeopleLoaded) missingAssets.push('pedestrians');
+  if (missingAssets.length) {
+    console.warn('TIA CITY finished loading with fallback assets:', missingAssets.join(', '), {
+      treeError: city.realTreeError,
+      peopleError: life.realPeopleError
+    });
+  }
+  if (loadingStatus) {
+    loadingStatus.textContent = missingAssets.length
+      ? 'مدل‌های جایگزین آماده‌اند؛ شهر در حال ورود است...'
+      : 'درخت‌ها و عابران آماده‌اند؛ شهر آماده است.';
+  }
+  requestAnimationFrame(() => {
+    loadingScreen?.classList.add('hidden');
+    setStartScreenVisible(true);
+  });
+});
 
 // ---------- Test interface ----------
 window.__TIA_CAPTURE_MODE = false;

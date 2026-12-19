@@ -5,15 +5,25 @@ import { clone as cloneSkinnedModel } from 'three/addons/utils/SkeletonUtils.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const REAL_PEOPLE_ASSETS = [
-  { name: 'casual-man', url: './assets/people-real/casual-man.glb' },
-  { name: 'casual-woman', url: './assets/people-real/casual-woman.glb' },
-  { name: 'business-man', url: './assets/people-real/business-man.glb' },
-  { name: 'business-woman', url: './assets/people-real/business-woman.glb' },
-  { name: 'construction-worker', url: './assets/people-real/construction-worker.glb' },
-  { name: 'doctor', url: './assets/people-real/doctor.glb' }
+  { name: 'casual-man', url: new URL('../assets/people-real/casual-man.glb', import.meta.url).href },
+  { name: 'casual-woman', url: new URL('../assets/people-real/casual-woman.glb', import.meta.url).href },
+  { name: 'business-man', url: new URL('../assets/people-real/business-man.glb', import.meta.url).href },
+  { name: 'business-woman', url: new URL('../assets/people-real/business-woman.glb', import.meta.url).href },
+  { name: 'construction-worker', url: new URL('../assets/people-real/construction-worker.glb', import.meta.url).href },
+  { name: 'doctor', url: new URL('../assets/people-real/doctor.glb', import.meta.url).href }
 ];
 
-const HUMAN_MODEL_URL = './assets/people/quaternius-human.glb';
+const HUMAN_MODEL_URL = new URL('../assets/people/quaternius-human.glb', import.meta.url).href;
+
+function loadGLTFWithTimeout(loader, url, label, timeoutMs = 12000) {
+  let timeoutId;
+  return Promise.race([
+    loader.loadAsync(url),
+    new Promise((_, reject) => {
+      timeoutId = setTimeout(() => reject(new Error(label + ' model timed out after ' + timeoutMs + 'ms')), timeoutMs);
+    })
+  ]).finally(() => clearTimeout(timeoutId));
+}
 const CAR_COLORS = [0xd8d9da, 0x2a2d31, 0x8f979d, 0xb43a34, 0x2f5680, 0xc9b28c, 0x3f6a55, 0x6e7377];
 const SKIN_TONES = [0xf0c8a0, 0xd9a878, 0xb98a60, 0x8d6242, 0xf5d6b8];
 const HAIR_TONES = [0x221913, 0x3b2a1c, 0x5a3c25, 0x87673d, 0x161616, 0x6b5a4b];
@@ -718,7 +728,7 @@ export class CityLife {
       const remoteResults = await Promise.allSettled(
         REAL_PEOPLE_ASSETS.map(async asset => ({
           ...asset,
-          gltf: await loader.loadAsync(asset.url)
+          gltf: await loadGLTFWithTimeout(loader, asset.url, asset.name)
         }))
       );
       const remoteVariants = remoteResults
@@ -728,14 +738,14 @@ export class CityLife {
 
       let variants = remoteVariants;
       this.realPeopleSource = 'vinish-cc-by-4.0';
-      if (variants.length < 4) {
+      if (variants.length === 0) {
         this.realPeopleError = remoteResults
           .map((result, index) => result.status === 'rejected'
             ? REAL_PEOPLE_ASSETS[index].name + ': ' + (result.reason?.message || String(result.reason))
             : null)
           .filter(Boolean)
-          .join('; ') || 'Fewer than four textured people models loaded.';
-        const fallback = await loader.loadAsync(HUMAN_MODEL_URL);
+          .join('; ') || 'No compatible textured pedestrian model could be loaded.';
+        const fallback = await loadGLTFWithTimeout(loader, HUMAN_MODEL_URL, 'Local fallback human', 10000);
         if (!fallback.scene || !fallback.animations?.length) throw new Error('The local fallback human asset has no rigged animation clips.');
         variants = [{ name: 'quaternius-local-fallback', url: HUMAN_MODEL_URL, gltf: fallback }];
         this.realPeopleSource = 'quaternius-local-fallback';

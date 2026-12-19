@@ -10,10 +10,20 @@ const SIDEWALK_OUTER = 10.4;
 const CELL_CENTERS = [-105, -35, 35, 105];
 const FACADE_TILE = 7;
 const REAL_TREE_ASSETS = [
-  { name: 'oak', url: './assets/trees/oak-tree.glb', targetHeight: 7.1, scaleJitter: 0.09 },
-  { name: 'birch', url: './assets/trees/birch-tree.glb', targetHeight: 7.4, scaleJitter: 0.08 },
-  { name: 'cypress', url: './assets/trees/italian-cypress.glb', targetHeight: 8.1, scaleJitter: 0.07 }
+  { name: 'oak', url: new URL('../assets/trees/oak-tree.glb', import.meta.url).href, targetHeight: 7.1, scaleJitter: 0.09 },
+  { name: 'birch', url: new URL('../assets/trees/birch-tree.glb', import.meta.url).href, targetHeight: 7.4, scaleJitter: 0.08 },
+  { name: 'cypress', url: new URL('../assets/trees/italian-cypress.glb', import.meta.url).href, targetHeight: 8.1, scaleJitter: 0.07 }
 ];
+
+function loadGLTFWithTimeout(loader, url, label, timeoutMs = 12000) {
+  let timeoutId;
+  return Promise.race([
+    loader.loadAsync(url),
+    new Promise((_, reject) => {
+      timeoutId = setTimeout(() => reject(new Error(label + ' model timed out after ' + timeoutMs + 'ms')), timeoutMs);
+    })
+  ]).finally(() => clearTimeout(timeoutId));
+}
 
 function makeCanvas(size, draw) {
   const canvas = document.createElement('canvas');
@@ -965,13 +975,13 @@ export function buildCity(scene) {
     if (treeLoadPromise) return treeLoadPromise;
     treeLoadPromise = (async () => {
       const loader = new GLTFLoader();
-      const results = await Promise.allSettled(REAL_TREE_ASSETS.map(asset => loader.loadAsync(asset.url)));
+      const results = await Promise.allSettled(REAL_TREE_ASSETS.map(asset => loadGLTFWithTimeout(loader, asset.url, asset.name)));
       const successful = results
         .map((result, index) => result.status === 'fulfilled' ? { asset: REAL_TREE_ASSETS[index], gltf: result.value } : null)
         .filter(Boolean);
-      if (successful.length < 2) {
+      if (successful.length === 0) {
         const failures = results.map((result, index) => result.status === 'rejected' ? REAL_TREE_ASSETS[index].name + ': ' + (result.reason?.message || String(result.reason)) : null).filter(Boolean);
-        realTreeError = failures.join('; ') || 'At least two tree variants are required.';
+        realTreeError = failures.join('; ') || 'No tree model could be loaded.';
         return false;
       }
 
