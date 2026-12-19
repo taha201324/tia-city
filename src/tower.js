@@ -227,6 +227,7 @@ export class TIALabTower {
     this.interactions = Array.from({ length: MAX_FLOOR + 1 }, () => []);
     this.elevatorDoorPanels = [];
     this.stairDoorPanels = [];
+    this.stairTraversalArmed = true;
     this.elevatorCar = null;
     this.elevatorRide = null;
     this.inside = false;
@@ -568,16 +569,21 @@ export class TIALabTower {
     if (!this.inside || this.elevatorRide || !player) return;
     const x = player.position.x - TOWER_X;
     const z = player.position.z - TOWER_Z;
-    // The player must be inside the enclosed stair room. Walking in the public
-    // corridor can never change floor or expose the player to an open shaft.
-    if (x < -19.2 || x > -8.8 || z < -4.9 || z > 4.9) return;
+    // Leave the room to re-arm the next traversal. This prevents a floor change
+    // at the landing from immediately counting as another climb.
+    if (x < -19.2 || x > -8.8 || z < -4.9 || z > 4.9) {
+      this.stairTraversalArmed = true;
+      return;
+    }
+    if (!this.stairTraversalArmed) return;
     if (this.activeFloor < MAX_FLOOR && z <= 4.45 && z >= -4.65) {
       const progress = clamp((4.45 - z) / 9.1, 0, 1);
       player.setBaseY(this.activeFloor * FLOOR_HEIGHT + progress * FLOOR_HEIGHT);
       if (progress >= 0.985) {
         const nextFloor = this.activeFloor + 1;
         this.setFloor(nextFloor, { reposition: false, announce: false });
-        player.position.set(TOWER_X - 14, nextFloor * FLOOR_HEIGHT, TOWER_Z + 4.55);
+        player.position.set(TOWER_X - 14, nextFloor * FLOOR_HEIGHT, TOWER_Z - 4.55);
+        this.stairTraversalArmed = false;
         this.onToast(`به پاگرد طبقه ${nextFloor} رسیدی؛ درِ خروج به محیط اصلی روبه‌رویت است.`);
       }
     } else if (this.activeFloor > 0 && z >= -4.45 && z <= 4.65) {
@@ -587,6 +593,7 @@ export class TIALabTower {
         const nextFloor = this.activeFloor - 1;
         this.setFloor(nextFloor, { reposition: false, announce: false });
         player.position.set(TOWER_X - 14, nextFloor * FLOOR_HEIGHT, TOWER_Z + 4.55);
+        this.stairTraversalArmed = false;
         this.onToast(nextFloor === 0 ? 'به لابی اصلی برگشتی' : `به پاگرد طبقه ${nextFloor} رسیدی.`);
       }
     }
