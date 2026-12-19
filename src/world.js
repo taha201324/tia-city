@@ -950,14 +950,17 @@ export function buildCity(scene) {
       }
 
       const bySpecies = new Map(successful.map((entry, index) => [REAL_TREE_ASSETS.indexOf(entry.asset), { ...entry, index }]));
+      const placementsBySpecies = new Map(successful.map(entry => [REAL_TREE_ASSETS.indexOf(entry.asset), []]));
+      treePlacements.forEach((placement, index) => {
+        const destination = bySpecies.has(placement.species)
+          ? placement.species
+          : REAL_TREE_ASSETS.indexOf(successful[index % successful.length].asset);
+        placementsBySpecies.get(destination).push(placement);
+      });
       const sharedMaterials = new Map();
-      for (let species = 0; species < REAL_TREE_ASSETS.length; species++) {
-        const placements = treePlacements.filter((item, index) => {
-          if (item.species === species) return true;
-          return !bySpecies.has(species) && index % REAL_TREE_ASSETS.length === species;
-        });
+      for (const [species, chosen] of bySpecies) {
+        const placements = placementsBySpecies.get(species) || [];
         if (!placements.length) continue;
-        const chosen = bySpecies.get(species) || successful[species % successful.length];
         const root = chosen.gltf.scene;
         root.updateMatrixWorld(true);
         const bounds = new THREE.Box3().setFromObject(root);
