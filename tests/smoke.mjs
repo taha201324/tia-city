@@ -67,6 +67,24 @@ try {
   check('Start screen is visible and HUD is hidden on the menu', initial.startVisible && initial.hudHidden && initial.startCardOverlap === 0);
   check('Graphics quality control is present', Boolean(initial.qualityButton));
 
+  const collisionCoverage = await page.evaluate(() => {
+    const game = window.TIA_CITY_TEST;
+    const required = ['building', 'tree', 'bench', 'street-light', 'traffic-light', 'trash-bin', 'bus-stop'];
+    const previous = game.player.dynamicColliders;
+    game.player.setDynamicColliders([]);
+    const results = required.map(type => {
+      const collider = game.city.colliders.find(item => item.type === type);
+      if (!collider) return { type, present: false, blocked: false };
+      const x = (collider.minX + collider.maxX) / 2;
+      const z = (collider.minZ + collider.maxZ) / 2;
+      return { type, present: true, blocked: game.player.collides(x, z, 0.2) };
+    });
+    game.player.setDynamicColliders(previous);
+    return results;
+  });
+  check('World colliders cover buildings, trees, benches, street lights, traffic lights, bins and bus stops', collisionCoverage.every(item => item.present), JSON.stringify(collisionCoverage));
+  check('Player collision grid blocks every tagged world obstacle type', collisionCoverage.every(item => item.blocked), JSON.stringify(collisionCoverage));
+
   const pedestrianStatus = await page.evaluate(() => {
     const game = window.TIA_CITY_TEST;
     const people = game.life.people;
@@ -352,6 +370,101 @@ try {
     const reverseSteeredHeading = vehicle.heading;
     game.keys.clear();
 
+    const { buildSpatialGrid } = await import('./src/collision.js');
+    const originalGrid = game.life.staticGrid;
+    const originalVehicle = {
+      x: vehicle.group.position.x,
+      z: vehicle.group.position.z,
+      heading: vehicle.heading,
+      driveSpeed: vehicle.driveSpeed,
+      steerAngle: vehicle.steerAngle,
+      rotation: vehicle.group.rotation.y
+    };
+    const otherStates = game.life.vehicles.filter(item => item !== vehicle).map(item => ({
+      item, active: item.active, visible: item.group.visible,
+      x: item.group.position.x, z: item.group.position.z, rotation: item.group.rotation.y
+    }));
+    const person = game.life.people.find(item => item.index < game.life.activePedestrians && item.holder);
+    const personState = person ? {
+      x: person.x, z: person.z,
+      holderX: person.holder.position.x,
+      holderZ: person.holder.position.z,
+      visible: person.holder.visible
+    } : null;
+    for (const other of game.life.vehicles) {
+      if (other !== vehicle) {
+        other.active = false;
+        other.group.visible = false;
+      }
+    }
+    for (const pedestrian of game.life.people) if (pedestrian.holder) pedestrian.holder.visible = false;
+
+    const wall = { minX: -1, maxX: 1, minZ: -4.8, maxZ: -4.4 };
+    game.life.staticGrid = buildSpatialGrid([wall], 12);
+    vehicle.group.position.set(0, 0, -8);
+    vehicle.heading = 0;
+    vehicle.group.rotation.y = 0;
+    vehicle.driveSpeed = 20;
+    game.keys.clear();
+    game.keys.add('KeyW');
+    game.life.driveVehicle(vehicle, 0.05, game.keys, game.player);
+    const wallBlocked = vehicle.group.position.z <= -7.99;
+    game.keys.clear();
+
+    game.life.staticGrid = buildSpatialGrid([], 12);
+    vehicle.group.position.set(0, 0, -8);
+    vehicle.heading = 0;
+    vehicle.group.rotation.y = 0;
+    vehicle.driveSpeed = 20;
+    if (person) {
+      person.x = 0;
+      person.z = -4.5;
+      person.holder.position.set(0, 0.055, -4.5);
+      person.holder.visible = true;
+    }
+    game.keys.add('KeyW');
+    game.life.driveVehicle(vehicle, 0.05, game.keys, game.player);
+    const pedestrianBlocked = vehicle.group.position.z <= -7.99;
+    game.keys.clear();
+
+    const blockerCar = game.life.vehicles.find(item => item !== vehicle);
+    let vehicleBlocked = false;
+    if (blockerCar) {
+      blockerCar.active = true;
+      blockerCar.group.visible = true;
+      blockerCar.group.position.set(0, 0, -3.5);
+      blockerCar.group.rotation.y = 0;
+      vehicle.group.position.set(0, 0, -8);
+      vehicle.heading = 0;
+      vehicle.group.rotation.y = 0;
+      vehicle.driveSpeed = 20;
+      game.keys.add('KeyW');
+      game.life.driveVehicle(vehicle, 0.05, game.keys, game.player);
+      vehicleBlocked = vehicle.group.position.z <= -7.99;
+      game.keys.clear();
+    }
+
+    game.life.staticGrid = originalGrid;
+    for (const state of otherStates) {
+      state.item.active = state.active;
+      state.item.group.visible = state.visible;
+      state.item.group.position.set(state.x, 0, state.z);
+      state.item.group.rotation.y = state.rotation;
+    }
+    if (person && personState) {
+      person.x = personState.x;
+      person.z = personState.z;
+      person.holder.position.set(personState.holderX, 0.055, personState.holderZ);
+      person.holder.visible = personState.visible;
+    }
+    vehicle.group.position.set(originalVehicle.x, 0, originalVehicle.z);
+    vehicle.heading = originalVehicle.heading;
+    vehicle.group.rotation.y = originalVehicle.rotation;
+    vehicle.driveSpeed = originalVehicle.driveSpeed;
+    vehicle.steerAngle = originalVehicle.steerAngle;
+    game.player.position.set(vehicle.group.position.x, 0, vehicle.group.position.z);
+    game.player.update(1 / 60, new Set(), true);
+
     game.life.setDensity(0.5, 0.55);
     return {
       driving: game.player.isDriving,
@@ -365,6 +478,9 @@ try {
       speedAfterSBraking,
       reverseSpeed,
       reverseSteeredHeading,
+      wallBlocked,
+      pedestrianBlocked,
+      vehicleBlocked,
       engineAudio: game.engineAudioActive
     };
   });
@@ -375,6 +491,9 @@ try {
   check('Space brakes the vehicle', Math.abs(driving.brakedSpeed) < Math.abs(driving.forwardSpeed) * 0.4, driving.brakedSpeed.toFixed(2) + ' m/s');
   check('S brakes forward motion and then engages reverse', driving.speedAfterSBraking >= -0.1 && driving.speedAfterSBraking < 5 && driving.reverseSpeed < -0.5, JSON.stringify({ braking: driving.speedAfterSBraking, reverse: driving.reverseSpeed }));
   check('D steering changes naturally while reversing', driving.reverseSteeredHeading < -0.04, driving.reverseSteeredHeading.toFixed(3) + ' rad');
+  check('Swept vehicle collision prevents crossing a wall', driving.wallBlocked);
+  check('Vehicle collision stops before a pedestrian', driving.pedestrianBlocked);
+  check('Vehicle collision stops before another vehicle', driving.vehicleBlocked);
   check('Engine audio starts while driving', driving.engineAudio);
 
   await page.evaluate(() => {
