@@ -329,6 +329,29 @@ try {
       game.player.update(1 / 60, game.keys, true);
     }
     game.keys.clear();
+    const brakedSpeed = vehicle.driveSpeed;
+
+    vehicle.group.position.set(0, 0, -40);
+    vehicle.heading = 0;
+    vehicle.group.rotation.y = 0;
+    vehicle.driveSpeed = 5;
+    game.keys.add('KeyS');
+    for (let i = 0; i < 24; i++) game.life.driveVehicle(vehicle, 1 / 60, game.keys, game.player);
+    const speedAfterSBraking = vehicle.driveSpeed;
+    for (let i = 0; i < 90; i++) game.life.driveVehicle(vehicle, 1 / 60, game.keys, game.player);
+    const reverseSpeed = vehicle.driveSpeed;
+    game.keys.clear();
+
+    vehicle.group.position.set(0, 0, -40);
+    vehicle.heading = 0;
+    vehicle.group.rotation.y = 0;
+    vehicle.driveSpeed = -4;
+    vehicle.steerAngle = 0;
+    game.keys.add('KeyD');
+    for (let i = 0; i < 30; i++) game.life.driveVehicle(vehicle, 1 / 60, game.keys, game.player);
+    const reverseSteeredHeading = vehicle.heading;
+    game.keys.clear();
+
     game.life.setDensity(0.5, 0.55);
     return {
       driving: game.player.isDriving,
@@ -338,7 +361,10 @@ try {
       moved,
       forwardSpeed,
       steeredHeading,
-      brakedSpeed: vehicle.driveSpeed,
+      brakedSpeed,
+      speedAfterSBraking,
+      reverseSpeed,
+      reverseSteeredHeading,
       engineAudio: game.engineAudioActive
     };
   });
@@ -347,22 +373,47 @@ try {
   check('W accelerates and moves the vehicle', driving.moved > 1.5 && driving.forwardSpeed > 3, driving.moved.toFixed(2) + 'm, ' + driving.forwardSpeed.toFixed(1) + ' m/s');
   check('D steers the vehicle', Math.abs(driving.steeredHeading) > 0.08, driving.steeredHeading.toFixed(3) + ' rad');
   check('Space brakes the vehicle', Math.abs(driving.brakedSpeed) < Math.abs(driving.forwardSpeed) * 0.4, driving.brakedSpeed.toFixed(2) + ' m/s');
+  check('S brakes forward motion and then engages reverse', driving.speedAfterSBraking >= -0.1 && driving.speedAfterSBraking < 5 && driving.reverseSpeed < -0.5, JSON.stringify({ braking: driving.speedAfterSBraking, reverse: driving.reverseSpeed }));
+  check('D steering changes naturally while reversing', driving.reverseSteeredHeading < -0.04, driving.reverseSteeredHeading.toFixed(3) + ' rad');
   check('Engine audio starts while driving', driving.engineAudio);
 
+  await page.evaluate(() => {
+    const game = window.TIA_CITY_TEST;
+    const vehicle = game.player.inVehicle;
+    vehicle.group.position.set(-3.1, 0, -45);
+    vehicle.heading = Math.PI;
+    vehicle.group.rotation.y = Math.PI;
+    vehicle.driveSpeed = 0;
+    vehicle.steerAngle = 0;
+    game.player.update(1 / 60, new Set(), true);
+    window.__TIA_EXIT_TEST_VEHICLE = vehicle;
+  });
   await page.keyboard.press('f');
   await page.waitForFunction(() => !window.TIA_CITY_TEST.player.isDriving, null, { timeout: 20000, polling: 150 });
   const exitState = await page.evaluate(() => {
     const game = window.TIA_CITY_TEST;
-    const vehicle = game.life.vehicles.find(item => item.parked && !item.isBus && Math.hypot(item.group.position.x - game.player.position.x, item.group.position.z - game.player.position.z) < 6);
+    const vehicle = window.__TIA_EXIT_TEST_VEHICLE;
+    const dx = game.player.position.x - vehicle.group.position.x;
+    const dz = game.player.position.z - vehicle.group.position.z;
+    const cos = Math.cos(vehicle.group.rotation.y);
+    const sin = Math.sin(vehicle.group.rotation.y);
+    const localX = dx * cos - dz * sin;
+    const localZ = dx * sin + dz * cos;
     return {
       driving: game.player.isDriving,
       panelMode: document.querySelector('#keyPanel')?.dataset.mode,
       engineAudio: game.engineAudioActive,
       position: game.player.position.toArray(),
+      localX,
+      localZ,
+      sideExit: Math.abs(localX) >= vehicle.halfWidth + 0.3 && Math.abs(localZ) <= 0.6,
+      collisionFree: !game.player.collides(game.player.position.x, game.player.position.z, 0.4),
       reenterable: Boolean(game.life.getNearestVehicle(game.player.position, 5.5)?.vehicle)
     };
   });
   check('F exits the vehicle and restores on-foot controls', !exitState.driving && exitState.panelMode === 'on-foot' && !exitState.engineAudio);
+  check('Vehicle exit places player beside the car, not inside it', exitState.sideExit, JSON.stringify({ localX: exitState.localX, localZ: exitState.localZ }));
+  check('Vehicle exit position is clear of collision geometry', exitState.collisionFree);
   check('Exited vehicle stays enterable again', exitState.reenterable);
 
   const perf = await page.evaluate(async () => {
