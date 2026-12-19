@@ -236,7 +236,7 @@ export class TIALabTower {
     this.elevatorDoorPanels = [];
     this.stairDoorPanels = [];
     this.stairTraversalArmed = true;
-    this.stairTraversalDirection = null;
+    this.stairTraversalActive = null;
     this.elevatorCar = null;
     this.elevatorRide = null;
     this.inside = false;
@@ -485,48 +485,63 @@ export class TIALabTower {
       background: '#120b29', border: '#8b6cff', color: '#ffffff', width: 420, height: 100, font: '800 38px Vazirmatn, Arial'
     });
 
-    // A fully enclosed, dedicated stairwell in the west service bay.
-    // It has its own walls, landing doors and a single visible flight. The main
-    // corridor and public floor remain clear of stair geometry.
+    // Dedicated enclosed stairwell in the west service bay. The only public
+    // opening is one opaque door; the two flights remain completely inside.
     const stairWall = m.wallDark;
     const stairX = -14;
-    const stairZ = 0;
-    const stairHeight = 7.0;
-    box(11.5, 0.22, 12.0, m.floor, stairX, -0.02, stairZ, group);
-    box(11.5, 0.22, 12.0, m.wallDark, stairX, 7.08, stairZ, group);
-    for (const wallX of [-19.75, -8.25]) {
-      box(0.42, 7.0, 4.1, stairWall, wallX, 3.5, -3.75, group);
-      box(0.42, 7.0, 4.1, stairWall, wallX, 3.5, 3.75, group);
-      addCollider(this.floorColliders[floor], localWorldX(wallX), localWorldZ(-3.75), 0.42, 4.1);
-      addCollider(this.floorColliders[floor], localWorldX(wallX), localWorldZ(3.75), 0.42, 4.1);
-    }
+    const stairDoorX = -8.25;
+    box(11.5, 0.22, 12.0, m.floor, stairX, -0.02, 0, group);
+
+    // West wall is solid. The east wall has one 3.2m doorway into the public floor.
+    box(0.42, 7.0, 12.0, stairWall, -19.75, 3.5, 0, group);
+    box(0.42, 7.0, 4.1, stairWall, stairDoorX, 3.5, -3.75, group);
+    box(0.42, 7.0, 4.1, stairWall, stairDoorX, 3.5, 3.75, group);
     box(11.5, 7.0, 0.42, stairWall, stairX, 3.5, -5.8, group);
     box(11.5, 7.0, 0.42, stairWall, stairX, 3.5, 5.8, group);
+    addCollider(this.floorColliders[floor], localWorldX(-19.75), localWorldZ(0), 0.42, 12.0);
+    addCollider(this.floorColliders[floor], localWorldX(stairDoorX), localWorldZ(-3.75), 0.42, 4.1);
+    addCollider(this.floorColliders[floor], localWorldX(stairDoorX), localWorldZ(3.75), 0.42, 4.1);
     addCollider(this.floorColliders[floor], localWorldX(stairX), localWorldZ(-5.8), 11.5, 0.42);
     addCollider(this.floorColliders[floor], localWorldX(stairX), localWorldZ(5.8), 11.5, 0.42);
-    // Door frames on both ends of the stair room. Sliding leaves are animated
-    // independently and remain separate from static geometry merging.
-    const stairDoors = [];
-    for (const doorX of [-19.75, -8.25]) {
-      box(0.22, 3.6, 0.22, m.purpleBright, doorX, 1.8, -1.55, group);
-      box(0.22, 3.6, 0.22, m.purpleBright, doorX, 1.8, 1.55, group);
-      box(0.22, 0.22, 3.2, m.darkMetal, doorX, 3.55, 0, group);
-      const left = box(0.12, 3.25, 1.45, m.glassDark, doorX, 1.65, -0.72, group);
-      const right = box(0.12, 3.25, 1.45, m.glassDark, doorX, 1.65, 0.72, group);
-      left.userData.keepSeparate = true;
-      right.userData.keepSeparate = true;
-      stairDoors.push({ left, right, closedLeft: -0.72, closedRight: 0.72, x: doorX, open: false });
-    }
-    this.stairDoorPanels[floor] = stairDoors;
-    // Wide, legible stair treads rise through the enclosed shaft.
+
+    // Opaque double sliding door. It opens automatically when approached, so the
+    // stairs cannot be seen from the public lobby while the door is closed.
+    box(0.22, 3.6, 0.22, m.purpleBright, stairDoorX, 1.8, -1.55, group);
+    box(0.22, 3.6, 0.22, m.purpleBright, stairDoorX, 1.8, 1.55, group);
+    box(0.22, 0.22, 3.2, m.darkMetal, stairDoorX, 3.55, 0, group);
+    const stairLeftDoor = box(0.12, 3.25, 1.45, m.darkMetal, stairDoorX, 1.65, -0.72, group);
+    const stairRightDoor = box(0.12, 3.25, 1.45, m.darkMetal, stairDoorX, 1.65, 0.72, group);
+    stairLeftDoor.userData.keepSeparate = true;
+    stairRightDoor.userData.keepSeparate = true;
+    this.stairDoorPanels[floor] = [{
+      left: stairLeftDoor, right: stairRightDoor,
+      closedLeft: -0.72, closedRight: 0.72, x: stairDoorX, open: false
+    }];
+
+    // Two separate flights branch from the landing: right side goes up, left side
+    // goes down. Both flights are confined to the stair room, never the main corridor.
+    const upX = -12;
+    const downX = -16;
     for (let i = 0; i < 14; i++) {
       const progress = i / 13;
-      box(3.7, 0.2, 1.0, m.floor, stairX, 0.25 + progress * 6.45, 4.25 - i * 0.65, group);
+      if (floor < MAX_FLOOR) {
+        box(3.2, 0.2, 0.9, m.floor, upX, 0.25 + progress * 6.45, 4.25 - i * 0.65, group);
+      }
+      if (floor > 0) {
+        box(3.2, 0.2, 0.9, m.floor, downX, -0.25 - progress * 6.45, -4.25 + i * 0.65, group);
+      }
     }
-    box(0.12, 0.9, 10.2, m.metal, -16.05, 3.5, 0, group);
-    box(0.12, 0.9, 10.2, m.metal, -11.95, 3.5, 0, group);
-    // The wider public corridor is kept free; doors are the only access to the stairwell.
-    this.interactions[floor].push({ type: 'stairs', direction: floor < MAX_FLOOR ? 'up' : 'down', x: localWorldX(-8.1), z: localWorldZ(0), radius: 2.8, label: 'درِ راه‌پله' });
+    if (floor < MAX_FLOOR) {
+      box(0.12, 0.85, 8.5, m.metal, upX - 1.72, 3.5, 0, group);
+      box(0.12, 0.85, 8.5, m.metal, upX + 1.72, 3.5, 0, group);
+      this.interactions[floor].push({ type: 'stairs', direction: 'up', x: localWorldX(-12), z: localWorldZ(4.25), radius: 2.4, label: 'راه‌پله بالا' });
+    }
+    if (floor > 0) {
+      box(0.12, 0.85, 8.5, m.metal, downX - 1.72, -3.5, 0, group);
+      box(0.12, 0.85, 8.5, m.metal, downX + 1.72, -3.5, 0, group);
+      this.interactions[floor].push({ type: 'stairs', direction: 'down', x: localWorldX(-16), z: localWorldZ(-4.25), radius: 2.4, label: 'راه‌پله پایین' });
+    }
+    this.interactions[floor].push({ type: 'info', x: localWorldX(stairDoorX), z: localWorldZ(0), radius: 2.8, label: 'راه‌پله', info: 'facilities' });
     this.interactions[floor].push({ type: 'elevator', x: localWorldX(-2.4), z: localWorldZ(-16.5), radius: 2.7, label: 'آسانسور' });
   }
 
@@ -578,42 +593,57 @@ export class TIALabTower {
     if (!this.inside || this.elevatorRide || !player) return;
     const x = player.position.x - TOWER_X;
     const z = player.position.z - TOWER_Z;
-    // Leave the room to re-arm the next traversal. This prevents a floor change
-    // at the landing from immediately counting as another climb.
-    if (x < -19.2 || x > -8.8 || z < -4.9 || z > 4.9) {
-      this.stairTraversalArmed = true;
-      this.stairTraversalDirection = null;
+    const insideStairRoom = x > -19.2 && x < -8.8 && z > -4.9 && z < 4.9;
+
+    // Leaving through the only doorway re-arms the next trip.
+    if (!insideStairRoom) {
+      if (x > -8.4) {
+        this.stairTraversalArmed = true;
+        this.stairTraversalActive = null;
+      }
       return;
     }
     if (!this.stairTraversalArmed) return;
-    if (!this.stairTraversalDirection) this.stairTraversalDirection = x > -14 ? 'up' : 'down';
-    // Only the actual flight changes elevation. Moving through the landing doors
-    // and the public corridor never alters the player's height.
-    if (x < -16.2 || x > -11.8) return;
-    if (this.stairTraversalDirection === 'up' && this.activeFloor < MAX_FLOOR) {
-      const progress = clamp((4.45 - z) / 9.1, 0, 1);
+
+    // The player must reach the bottom landing before climbing, or the upper landing
+    // before descending. Walking through the room itself never changes elevation.
+    if (!this.stairTraversalActive) {
+      if (this.activeFloor < MAX_FLOOR && x > -13.7 && x < -10.3 && z > 3.7) {
+        this.stairTraversalActive = 'up';
+        player.setBaseY(this.activeFloor * FLOOR_HEIGHT);
+      } else if (this.activeFloor > 0 && x > -17.7 && x < -14.3 && z < -3.7) {
+        this.stairTraversalActive = 'down';
+        player.setBaseY(this.activeFloor * FLOOR_HEIGHT);
+      } else {
+        return;
+      }
+    }
+
+    if (this.stairTraversalActive === 'up' && this.activeFloor < MAX_FLOOR) {
+      const progress = clamp((4.25 - z) / 8.5, 0, 1);
       player.setBaseY(this.activeFloor * FLOOR_HEIGHT + progress * FLOOR_HEIGHT);
       if (progress >= 0.985) {
         const nextFloor = this.activeFloor + 1;
         this.setFloor(nextFloor, { reposition: false, announce: false });
-        player.position.set(TOWER_X - 14, nextFloor * FLOOR_HEIGHT, TOWER_Z);
+        player.position.set(TOWER_X - 12, nextFloor * FLOOR_HEIGHT, TOWER_Z - 4.55);
+        this.stairTraversalActive = null;
         this.stairTraversalArmed = false;
-        this.stairTraversalDirection = null;
-        this.onToast(`به پاگرد طبقه ${nextFloor} رسیدی؛ درِ خروج به محیط اصلی روبه‌رویت است.`);
+        this.onToast(`از راه‌پله به طبقه ${nextFloor} رسیدی؛ از درِ پاگرد وارد محیط اصلی شو.`);
       }
-    } else if (this.stairTraversalDirection === 'down' && this.activeFloor > 0) {
-      const progress = clamp((z + 4.45) / 9.1, 0, 1);
+    } else if (this.stairTraversalActive === 'down' && this.activeFloor > 0) {
+      const progress = clamp((z + 4.25) / 8.5, 0, 1);
       player.setBaseY(this.activeFloor * FLOOR_HEIGHT - progress * FLOOR_HEIGHT);
       if (progress >= 0.985) {
         const nextFloor = this.activeFloor - 1;
         this.setFloor(nextFloor, { reposition: false, announce: false });
-        player.position.set(TOWER_X - 14, nextFloor * FLOOR_HEIGHT, TOWER_Z);
+        player.position.set(TOWER_X - 16, nextFloor * FLOOR_HEIGHT, TOWER_Z + 4.55);
+        this.stairTraversalActive = null;
         this.stairTraversalArmed = false;
-        this.stairTraversalDirection = null;
-        this.onToast(nextFloor === 0 ? 'به لابی اصلی برگشتی' : `به پاگرد طبقه ${nextFloor} رسیدی.`);
+        this.onToast(nextFloor === 0 ? 'از راه‌پله به لابی اصلی برگشتی.' : `از راه‌پله به طبقه ${nextFloor} رسیدی.`);
       }
     }
   }
+
   buildLobby(group) {
     const m = this.materials;
     this.addFloorShell(group, 0);
@@ -654,10 +684,10 @@ export class TIALabTower {
 
     // Information kiosks with the project story.
     const kiosks = [
-      { x: -13, z: 4, title: 'بنیان‌گذار', info: 'founder' },
-      { x: 13, z: 4, title: 'تاریخچه', info: 'history' },
-      { x: -13, z: -5, title: 'چشم‌انداز', info: 'vision' },
-      { x: 13, z: -5, title: 'امکانات', info: 'facilities' }
+      { x: 14, z: 11.5, title: 'بنیان‌گذار', info: 'founder' },
+      { x: 14, z: 4, title: 'تاریخچه', info: 'history' },
+      { x: 14, z: -5, title: 'چشم‌انداز', info: 'vision' },
+      { x: 14, z: -14, title: 'امکانات', info: 'facilities' }
     ];
     for (const kiosk of kiosks) {
       box(3.2, 1.15, 1.2, m.darkMetal, kiosk.x, 0.64, kiosk.z, group);
@@ -684,9 +714,12 @@ export class TIALabTower {
       box(4.2, 0.9, 0.2, m.darkMetal, side * 14, 1.2, 15.55, group);
       box(3.4, 0.5, 1.0, m.purple, side * 14, 0.65, 18, group);
       addCollider(this.floorColliders[0], localWorldX(side * 14), localWorldZ(15), 4.4, 1.5);
-      box(2.6, 0.8, 2.6, m.darkMetal, side * 18, 1.4, 3, group);
-      box(2.2, 0.2, 2.2, m.green, side * 18, 1.88, 3, group);
-      addCollider(this.floorColliders[0], localWorldX(side * 18), localWorldZ(3), 2.7, 2.7);
+      // Keep the west service bay clear for the enclosed stairwell.
+      if (side > 0) {
+        box(2.6, 0.8, 2.6, m.darkMetal, 18, 1.4, 3, group);
+        box(2.2, 0.2, 2.2, m.green, 18, 1.88, 3, group);
+        addCollider(this.floorColliders[0], localWorldX(18), localWorldZ(3), 2.7, 2.7);
+      }
     }
 
     // Floor guide board.
@@ -709,10 +742,14 @@ export class TIALabTower {
         box(0.42, 6.2, to - from, m.wall, x, 3.1, (from + to) / 2, group);
         addCollider(colliders, localWorldX(x), localWorldZ((from + to) / 2), 0.42, to - from);
       }
-      // Room partition wall.
-      for (const z of [0]) {
-        box(18, 6.2, 0.42, m.wall, side * 13, 3.1, z, group);
-        addCollider(colliders, localWorldX(side * 13), localWorldZ(z), 18, 0.42);
+      // Room partition wall. The west side stops at the stairwell's solid back
+      // wall so the partition cannot cut through the dedicated stair room.
+      if (side < 0) {
+        box(2.0, 6.2, 0.42, m.wall, -21, 3.1, 0, group);
+        addCollider(colliders, localWorldX(-21), localWorldZ(0), 2.0, 0.42);
+      } else {
+        box(18, 6.2, 0.42, m.wall, 13, 3.1, 0, group);
+        addCollider(colliders, localWorldX(13), localWorldZ(0), 18, 0.42);
       }
     }
 
