@@ -1072,6 +1072,13 @@ export class CityLife {
     for (const vehicle of this.vehicles) {
       const active = vehicle.active && !vehicle.driven && !vehicle.parked && activeTraffic.includes(vehicle);
       vehicle.group.visible = active || vehicle.driven || vehicle.parked || vehicle === this.bus && vehicle.active && !vehicle.parked;
+      if (!vehicle.driven && playerPosition) {
+        // Cars beyond fog-dominated range are skipped in rendering (they keep simulating).
+        const cullX = vehicle.group.position.x - playerPosition.x;
+        const cullZ = vehicle.group.position.z - playerPosition.z;
+        const cullRange = vehicle.parked ? 125 : 175;
+        if (cullX * cullX + cullZ * cullZ > cullRange * cullRange) vehicle.group.visible = false;
+      }
       if (!vehicle.active) {
         vehicle.group.visible = false;
         continue;
@@ -1188,7 +1195,7 @@ export class CityLife {
         person.state = interaction ? 'Waiting' : 'Idle';
         person.holder.position.set(person.baseX, 0.055, person.baseZ);
         const distance = Math.hypot(playerPosition.x - person.baseX, playerPosition.z - person.baseZ);
-        person.holder.visible = distance < 140;
+        person.holder.visible = distance < 100;
         person.holder.rotation.y = interaction
           ? Math.atan2(playerPosition.x - person.baseX, playerPosition.z - person.baseZ)
           : person.yaw;

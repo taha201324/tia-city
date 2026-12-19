@@ -302,16 +302,16 @@ export class TIALabTower {
 
   createMaterials() {
     return {
-      facadeCore: new THREE.MeshStandardMaterial({ color: 0x222a52, roughness: 0.4, metalness: 0.45, side: THREE.DoubleSide, emissive: 0x2b2aa0, emissiveIntensity: 0 }),
-      glass: new THREE.MeshPhysicalMaterial({ color: 0x6d5bd0, roughness: 0.08, metalness: 0.18, transparent: true, opacity: 0.4, emissive: 0x4a3bd0, emissiveIntensity: 0, clearcoat: 1, clearcoatRoughness: 0.04, side: THREE.DoubleSide, depthWrite: false }),
+      facadeCore: new THREE.MeshStandardMaterial({ color: 0x222a52, roughness: 0.4, metalness: 0.45, side: THREE.DoubleSide, emissive: 0x2a2470, emissiveIntensity: 0 }),
+      glass: new THREE.MeshPhysicalMaterial({ color: 0x6d5bd0, roughness: 0.08, metalness: 0.18, transparent: true, opacity: 0.4, emissive: 0x5b4bb8, emissiveIntensity: 0, clearcoat: 1, clearcoatRoughness: 0.04, side: THREE.DoubleSide, depthWrite: false }),
       glassDark: new THREE.MeshPhysicalMaterial({ color: 0x161b38, roughness: 0.1, metalness: 0.25, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }),
       metal: new THREE.MeshStandardMaterial({ color: 0x7d849c, roughness: 0.34, metalness: 0.72 }),
       darkMetal: new THREE.MeshStandardMaterial({ color: 0x151a2d, roughness: 0.45, metalness: 0.55 }),
       purple: new THREE.MeshStandardMaterial({ color: 0x8b6cff, roughness: 0.28, metalness: 0.4, emissive: 0x4a2fb0, emissiveIntensity: 0.4 }),
       purpleBright: new THREE.MeshStandardMaterial({ color: 0xc4a8ff, roughness: 0.18, metalness: 0.25, emissive: 0x9a72ff, emissiveIntensity: 1.2 }),
       white: new THREE.MeshStandardMaterial({ color: 0xe9edff, roughness: 0.55, metalness: 0.08 }),
-      floor: new THREE.MeshStandardMaterial({ color: 0x39415e, roughness: 0.38, metalness: 0.35 }),
-      floorLobby: new THREE.MeshStandardMaterial({ color: 0x2e2450, roughness: 0.12, metalness: 0.45 }),
+      floor: new THREE.MeshStandardMaterial({ color: 0x2f3652, roughness: 0.34, metalness: 0.3, envMapIntensity: 0.35 }),
+      floorLobby: new THREE.MeshStandardMaterial({ color: 0x241b44, roughness: 0.16, metalness: 0.4, envMapIntensity: 0.3 }),
       lightPanel: new THREE.MeshStandardMaterial({ color: 0xf1ecff, roughness: 0.5, emissive: 0xd9ceff, emissiveIntensity: 1.1 }),
       leaf: new THREE.MeshStandardMaterial({ color: 0x2f7a46, roughness: 0.8 }),
       pot: new THREE.MeshStandardMaterial({ color: 0xe3e0f2, roughness: 0.35, metalness: 0.1 }),
@@ -1021,8 +1021,8 @@ export class TIALabTower {
     this.night = Boolean(night);
     this.beaconPulse += delta;
     // Lit offices at night: the glass and the core behind it glow softly after dark.
-    this.materials.glass.emissiveIntensity = this.night ? 0.55 : 0;
-    this.materials.facadeCore.emissiveIntensity = this.night ? 0.45 : 0;
+    this.materials.glass.emissiveIntensity = this.night ? 0.22 : 0;
+    this.materials.facadeCore.emissiveIntensity = this.night ? 0.3 : 0;
     if (this.beacon) {
       const pulse = 1.2 + Math.sin(this.beaconPulse * 2.2) * 0.35;
       this.beacon.scale.setScalar(pulse);
