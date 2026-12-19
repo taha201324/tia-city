@@ -236,42 +236,6 @@ try {
   check('Traffic vehicles drive on the roads', traffic.moved > 2, traffic.moved.toFixed(2) + 'm');
   check('Traffic signals alternate between road directions', traffic.states.length >= 3, traffic.states.join(', '));
 
-  const playerYield = await page.evaluate(() => {
-    const game = window.TIA_CITY_TEST;
-    const player = game.player;
-    const car = game.life.trafficVehicles.find(vehicle => vehicle.axis === 'z' && vehicle.active && !vehicle.driven && !vehicle.parked);
-    if (!car) return { found: false, yielding: false, stopped: false };
-    const savedPlayer = player.position.clone();
-    const saved = {
-      x: car.group.position.x, z: car.group.position.z, pos: car.pos,
-      speed: car.speed, baseSpeed: car.baseSpeed, dir: car.dir, lane: car.lane, yielding: car.yieldingToPlayer
-    };
-    car.dir = 1;
-    car.lane = -3.1;
-    car.pos = -45;
-    car.group.position.set(-3.1, 0, -45);
-    car.speed = 9;
-    car.baseSpeed = 9;
-    player.position.set(-3.1, 0, -37);
-    for (let i = 0; i < 90; i++) game.life.update(1 / 60, 30 + i / 60, player.position);
-    const result = {
-      found: true,
-      yielding: car.yieldingToPlayer === true,
-      stopped: car.speed < 1.0,
-      speed: car.speed
-    };
-    player.position.copy(savedPlayer);
-    car.group.position.set(saved.x, 0, saved.z);
-    car.pos = saved.pos;
-    car.speed = saved.speed;
-    car.baseSpeed = saved.baseSpeed;
-    car.dir = saved.dir;
-    car.lane = saved.lane;
-    car.yieldingToPlayer = saved.yielding;
-    return result;
-  });
-  check('Traffic yields and brakes when the player crosses a road lane', playerYield.found && playerYield.yielding && playerYield.stopped, JSON.stringify(playerYield));
-
   const movement = await page.evaluate(() => {
     const game = window.TIA_CITY_TEST;
     const player = game.player;
@@ -713,6 +677,42 @@ try {
   });
   check('Renderer uses WebGL2', perf.webgl2);
   check('Economy preset keeps draw calls low', perf.drawCalls < 250, perf.drawCalls + ' draw calls, ' + perf.meshes + ' meshes');
+
+  const playerYield = await page.evaluate(() => {
+    const game = window.TIA_CITY_TEST;
+    const player = game.player;
+    const car = game.life.trafficVehicles.find(vehicle => vehicle.axis === 'z' && vehicle.active && !vehicle.driven && !vehicle.parked);
+    if (!car) return { found: false, yielding: false, stopped: false };
+    const savedPlayer = player.position.clone();
+    const saved = {
+      x: car.group.position.x, z: car.group.position.z, pos: car.pos,
+      speed: car.speed, baseSpeed: car.baseSpeed, dir: car.dir, lane: car.lane, yielding: car.yieldingToPlayer
+    };
+    car.dir = 1;
+    car.lane = -3.1;
+    car.pos = -45;
+    car.group.position.set(-3.1, 0, -45);
+    car.speed = 9;
+    car.baseSpeed = 9;
+    player.position.set(-3.1, 0, -37);
+    for (let i = 0; i < 90; i++) game.life.update(1 / 60, 30 + i / 60, player.position);
+    const result = {
+      found: true,
+      yielding: car.yieldingToPlayer === true,
+      stopped: car.speed < 1.0,
+      speed: car.speed
+    };
+    player.position.copy(savedPlayer);
+    car.group.position.set(saved.x, 0, saved.z);
+    car.pos = saved.pos;
+    car.speed = saved.speed;
+    car.baseSpeed = saved.baseSpeed;
+    car.dir = saved.dir;
+    car.lane = saved.lane;
+    car.yieldingToPlayer = saved.yielding;
+    return result;
+  });
+  check('Traffic yields and brakes when the player crosses a road lane', playerYield.found && playerYield.yielding && playerYield.stopped, JSON.stringify(playerYield));
 
   check('No console or page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   check('No failed asset or module requests', failedRequests.length === 0, failedRequests.slice(0, 3).join(' | '));
