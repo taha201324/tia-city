@@ -21,8 +21,9 @@
 - `npm run test:smoke`: 60/60 passed, including real trees, pedestrians and the merged gameplay fixes.
 - `npm run test:tower`: 13/13 passed.
 - `npm run build`: passed.
-- Tower visual captures: exterior, lobby, floor 1, floor 7, floor 10 and a lab panel.
-- `npm run test:visual`: 33/34 scenarios captured before the environment crashes on scenario 34 (`setViewportSize` in SwiftShader Chromium). The same crash happens on the original code.
+- Tower visual captures: exterior, lobby, all ten floors and three lab panels.
+- `npm run test:visual`: 34/34 scenarios passed, 231 draw calls in the economy preset.
+- `npm run test:collision`: 8/8 passed.
 
 ## Known limitations
 - Responsive viewport resize crashes the SwiftShader Chromium process in this environment.
