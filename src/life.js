@@ -141,6 +141,7 @@ function buildCarVisual({ type, color }) {
   const paintParts = [];
   const trimParts = [];
   const glassParts = [];
+  let steeringWheelPivot = null;
   const headParts = [];
   const tailParts = [];
 
@@ -229,7 +230,7 @@ function buildCarVisual({ type, color }) {
     }
     // Dashboard and steering wheel (left-hand drive).
     trimParts.push(cleanBox(boxPart(bodyWidth * 0.9, 0.14, 0.34, 0, 0.99, 0.6, trimColor), null));
-    const steeringWheelPivot = new THREE.Group();
+    steeringWheelPivot = new THREE.Group();
     steeringWheelPivot.position.set(0.34, 1.09, 0.46);
     const steeringWheelTilt = new THREE.Group();
     steeringWheelTilt.rotation.x = -0.45;
