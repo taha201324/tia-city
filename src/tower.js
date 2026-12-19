@@ -165,9 +165,17 @@ function clamp(value, min, max) {
 }
 
 function addStairOpeningSlab(group, material, y) {
-  // Main floor plates stay continuous. The stairwell is a separate enclosed room,
-  // so the public floor never has an exposed hole to fall through.
-  box(44, 0.24, 44, material, 0, y, 0, group);
+  if (y < 0) {
+    // The public floor is continuous, so the lobby and corridors have no open shaft.
+    box(44, 0.24, 44, material, 0, y, 0, group);
+    return;
+  }
+  // Only the enclosed stairwell has a vertical opening through the ceiling plate.
+  // Its surrounding walls keep the opening inaccessible from the public floor.
+  box(44, 0.24, 16, material, 0, y, -14, group);
+  box(44, 0.24, 16, material, 0, y, 14, group);
+  box(30, 0.24, 12, material, 7, y, 0, group);
+  box(2, 0.24, 12, material, -21, y, 0, group);
 }
 
 function mergeStaticGroup(group, skip = new Set()) {
@@ -228,6 +236,7 @@ export class TIALabTower {
     this.elevatorDoorPanels = [];
     this.stairDoorPanels = [];
     this.stairTraversalArmed = true;
+    this.stairTraversalDirection = null;
     this.elevatorCar = null;
     this.elevatorRide = null;
     this.inside = false;
@@ -573,10 +582,12 @@ export class TIALabTower {
     // at the landing from immediately counting as another climb.
     if (x < -19.2 || x > -8.8 || z < -4.9 || z > 4.9) {
       this.stairTraversalArmed = true;
+      this.stairTraversalDirection = null;
       return;
     }
     if (!this.stairTraversalArmed) return;
-    if (this.activeFloor < MAX_FLOOR && z <= 4.45 && z >= -4.65) {
+    if (!this.stairTraversalDirection) this.stairTraversalDirection = z >= 0 ? 'up' : 'down';
+    if (this.stairTraversalDirection === 'up' && this.activeFloor < MAX_FLOOR) {
       const progress = clamp((4.45 - z) / 9.1, 0, 1);
       player.setBaseY(this.activeFloor * FLOOR_HEIGHT + progress * FLOOR_HEIGHT);
       if (progress >= 0.985) {
@@ -584,9 +595,10 @@ export class TIALabTower {
         this.setFloor(nextFloor, { reposition: false, announce: false });
         player.position.set(TOWER_X - 14, nextFloor * FLOOR_HEIGHT, TOWER_Z - 4.55);
         this.stairTraversalArmed = false;
+        this.stairTraversalDirection = null;
         this.onToast(`به پاگرد طبقه ${nextFloor} رسیدی؛ درِ خروج به محیط اصلی روبه‌رویت است.`);
       }
-    } else if (this.activeFloor > 0 && z >= -4.45 && z <= 4.65) {
+    } else if (this.stairTraversalDirection === 'down' && this.activeFloor > 0) {
       const progress = clamp((z + 4.45) / 9.1, 0, 1);
       player.setBaseY(this.activeFloor * FLOOR_HEIGHT - progress * FLOOR_HEIGHT);
       if (progress >= 0.985) {
@@ -594,6 +606,7 @@ export class TIALabTower {
         this.setFloor(nextFloor, { reposition: false, announce: false });
         player.position.set(TOWER_X - 14, nextFloor * FLOOR_HEIGHT, TOWER_Z + 4.55);
         this.stairTraversalArmed = false;
+        this.stairTraversalDirection = null;
         this.onToast(nextFloor === 0 ? 'به لابی اصلی برگشتی' : `به پاگرد طبقه ${nextFloor} رسیدی.`);
       }
     }
