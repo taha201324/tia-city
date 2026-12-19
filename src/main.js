@@ -201,7 +201,13 @@ scene.add(clouds);
 // ---------- City, player, life ----------
 scene.environmentIntensity = 0.5;
 const city = buildCity(scene);
-const tower = new TIALabTower(scene, city.colliders, { onToast: message => { if (message) showToast(message); updateBottomHint(); } });
+const tower = new TIALabTower(scene, city.colliders, {
+  onToast: message => { if (message) showToast(message); updateBottomHint(); },
+  onInteriorChange: enabled => {
+    cityInteriorMode = Boolean(enabled);
+    city.setTowerInteriorMode(cityInteriorMode);
+  }
+});
 city.loadRealTrees();
 const player = new FirstPersonPlayer(camera, city.colliders);
 const life = new CityLife(scene, city.colliders);
