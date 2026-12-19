@@ -952,6 +952,18 @@ export class CityLife {
         const lz = dx * sin + dz * cos;
         if (Math.abs(lx) < vehicle.halfWidth + 0.45 && Math.abs(lz) < vehicle.halfLength + 0.45) {
           blocked = true;
+          // A person always gets the right of way. The vehicle stops and the
+          // pedestrian turns back along the sidewalk instead of being struck.
+          const awayDir = person.dir * -1;
+          person.dir = awayDir;
+          person.turning = 0.7;
+          person.turnFrom = person.yaw;
+          person.turnTo = person.axis === 'z'
+            ? (awayDir > 0 ? 0 : Math.PI)
+            : (awayDir > 0 ? Math.PI / 2 : -Math.PI / 2);
+          person.avoidTimer = 0;
+          person.state = 'RecalculatingPath';
+          person.walkAction.timeScale = 0.2;
           break;
         }
       }
@@ -1028,6 +1040,40 @@ export class CityLife {
 
       let targetSpeed = vehicle.baseSpeed;
       const aheadVector = vehicle.axis === 'z' ? vehicle.group.position.z : vehicle.group.position.x;
+      vehicle.yieldingToPlayer = false;
+      vehicle.yieldingToPedestrian = false;
+
+      // A person standing in a traffic lane has right of way. Cars brake early
+      // and remain stopped until the crossing is clear.
+      const playerAhead = vehicle.axis === 'z'
+        ? (playerPosition.z - aheadVector) * vehicle.dir
+        : (playerPosition.x - aheadVector) * vehicle.dir;
+      const playerLaneOffset = vehicle.axis === 'z'
+        ? Math.abs(playerPosition.x - vehicle.lane)
+        : Math.abs(playerPosition.z - vehicle.lane);
+      if (playerLaneOffset < 4.8 && playerAhead > 0.5 && playerAhead < 27) {
+        targetSpeed = 0;
+        vehicle.yieldingToPlayer = true;
+      }
+
+      // Pedestrians also receive priority when they step into the carriageway.
+      if (!vehicle.yieldingToPlayer) {
+        for (const person of this.people) {
+          if (!person.holder || !person.holder.visible || person.index >= this.activePedestrians) continue;
+          const personAhead = vehicle.axis === 'z'
+            ? (person.z - aheadVector) * vehicle.dir
+            : (person.x - aheadVector) * vehicle.dir;
+          const laneOffset = vehicle.axis === 'z'
+            ? Math.abs(person.x - vehicle.lane)
+            : Math.abs(person.z - vehicle.lane);
+          if (personAhead > -1 && personAhead < 16 && laneOffset < 2.5) {
+            targetSpeed = 0;
+            vehicle.yieldingToPedestrian = true;
+            break;
+          }
+        }
+      }
+
       // Red light check.
       if (vehicle.axis === 'z' || vehicle.axis === 'x') {
         const nextIntersection = vehicle.dir > 0
@@ -1057,10 +1103,11 @@ export class CityLife {
         }
         if (gap < 9) targetSpeed = Math.min(targetSpeed, Math.max(0, (gap - 5.5) * 2.4));
       }
+      const yielding = vehicle.yieldingToPlayer || vehicle.yieldingToPedestrian;
       vehicle.speed = vehicle.speed < targetSpeed
         ? THREE.MathUtils.damp(vehicle.speed, targetSpeed, 0.9, delta)
-        : THREE.MathUtils.damp(vehicle.speed, targetSpeed, 2.4, delta);
-      if (targetSpeed === 0 && vehicle.speed < 0.12) vehicle.speed = 0;
+        : THREE.MathUtils.damp(vehicle.speed, targetSpeed, yielding ? 7.5 : 2.4, delta);
+      if (targetSpeed === 0 && vehicle.speed < (yielding ? 0.2 : 0.12)) vehicle.speed = 0;
 
       vehicle.pos += vehicle.dir * vehicle.speed * delta;
       if (vehicle.pos > bounds) vehicle.pos -= bounds * 2;
