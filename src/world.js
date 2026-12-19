@@ -676,6 +676,7 @@ export function buildCity(scene) {
       const bx = cx + Math.cos(angle) * 9.8;
       const bz = cz + Math.sin(angle) * 9.8;
       const ry = -angle + Math.PI / 2;
+      colliders.push({ minX: bx - 1.15, maxX: bx + 1.15, minZ: bz - 0.45, maxZ: bz + 0.45 });
       const cos = Math.cos(ry);
       const sin = Math.sin(ry);
       batch.add('wood', UNIT_BOX, composeMatrix(bx, 0.62, bz, 2.1, 0.13, 0.52, 0, ry, 0), new THREE.Color(0xffffff));
@@ -905,17 +906,25 @@ export function buildCity(scene) {
     pools.frustumCulled = false;
     animated.pools = pools;
   }
+  for (const trunk of props.trunks) {
+    colliders.push({ minX: trunk.p[0] - 0.35, maxX: trunk.p[0] + 0.35, minZ: trunk.p[2] - 0.35, maxZ: trunk.p[2] + 0.35 });
+  }
+  for (const lamp of props.lamps) {
+    colliders.push({ minX: lamp.p[0] - 0.25, maxX: lamp.p[0] + 0.25, minZ: lamp.p[2] - 0.25, maxZ: lamp.p[2] + 0.25 });
+  }
   addInstances(scene, new THREE.CylinderGeometry(0.5, 0.62, 1, 8).toNonIndexed(), materials.trunk, props.trunks, true);
   const crowns = addInstances(scene, new THREE.IcosahedronGeometry(1, 1).toNonIndexed(), materials.foliage, props.crowns, true);
 
   // Street bins & bus shelters (merged).
   const streetBatch = new GeometryBatch();
   for (const [bx, bz] of [[-10.1, -24], [10.1, 58], [-80.1, 28], [80.1, -96], [150.1, 82], [-150.1, -82]]) {
+    colliders.push({ minX: bx - 0.45, maxX: bx + 0.45, minZ: bz - 0.45, maxZ: bz + 0.45 });
     streetBatch.add('metal', UNIT_CYLINDER, composeMatrix(bx, 0.55, bz, 0.62, 0.9, 0.62), new THREE.Color(0x4d6661));
     streetBatch.add('metal', UNIT_CYLINDER, composeMatrix(bx, 1.05, bz, 0.72, 0.12, 0.72), metalColor);
   }
   const busStops = [[10.3, -34, Math.PI / 2], [-10.3, 48, -Math.PI / 2], [82, 104.3, Math.PI], [-82, -104.3, 0]];
   for (const [x, z, rotation] of busStops) {
+    colliders.push({ minX: x - 2.0, maxX: x + 2.0, minZ: z - 1.0, maxZ: z + 1.0 });
     const base = composeMatrix(x, 0, z, 1, 1, 1, 0, rotation, 0);
     streetBatch.add('metal', UNIT_BOX, base.clone().multiply(composeMatrix(-1.75, 1.45, -0.62, 0.1, 2.7, 0.1)), metalColor);
     streetBatch.add('metal', UNIT_BOX, base.clone().multiply(composeMatrix(1.75, 1.45, -0.62, 0.1, 2.7, 0.1)), metalColor);

@@ -1,9 +1,12 @@
 import * as THREE from 'three';
+import { buildSpatialGrid, querySpatialGrid, circleIntersectsAABB, resolveCircleAgainstBoxes, resolveCircleAgainstCircles } from './collision.js';
 
 export class FirstPersonPlayer {
   constructor(camera, colliders) {
     this.camera = camera;
-    this.colliders = colliders;
+    this.colliders = Array.isArray(colliders) ? colliders : [];
+    this.collisionGrid = buildSpatialGrid(this.colliders, 12);
+    this.dynamicColliders = [];
     this.position = new THREE.Vector3(9.0, 0, 20.5);
     this.velocity = new THREE.Vector3();
     this.yaw = Math.PI;
@@ -57,9 +60,22 @@ export class FirstPersonPlayer {
     this.camera.rotation.z = 0;
   }
 
+  setStaticColliders(colliders) {
+    this.colliders = Array.isArray(colliders) ? colliders : [];
+    this.collisionGrid = buildSpatialGrid(this.colliders, 12);
+  }
+
+  setDynamicColliders(colliders) {
+    this.dynamicColliders = Array.isArray(colliders) ? colliders : [];
+  }
+
   collides(x, z, radius = this.radius) {
-    for (const box of this.colliders) {
-      if (x + radius > box.minX && x - radius < box.maxX && z + radius > box.minZ && z - radius < box.maxZ) return true;
+    const nearby = querySpatialGrid(this.collisionGrid, x, z, radius + 2);
+    for (const box of nearby) {
+      if (circleIntersectsAABB(x, z, radius, box)) return true;
+    }
+    for (const other of this.dynamicColliders) {
+      if (Math.hypot(x - other.x, z - other.z) < radius + (other.radius || 0.4)) return true;
     }
     return false;
   }

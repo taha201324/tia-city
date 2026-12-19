@@ -407,10 +407,10 @@ async function run() {
         moved
       };
     });
-    assert(ped.loaded && ped.modeled === 22, 'All 22 pedestrian slots must use the bundled rigged human model.');
+    assert(ped.loaded && ped.modeled === 32, 'All rigged pedestrian slots must use the bundled human model.');
     assert(ped.fallback === 0, 'Mannequin fallback pedestrians must not exist.');
     assert(ped.minHeight >= 1.45 && ped.maxHeight <= 2.0, 'Pedestrian heights are not human scale.');
-    assert(ped.colored === 22, 'Every pedestrian must have skin and clothing colors.');
+    assert(ped.colored === 32, 'Every pedestrian must have skin and clothing colors.');
     assert(ped.walkers >= 6 && ped.moved >= Math.ceil(ped.walkers * 0.8), 'Walking pedestrians did not move along the sidewalks.');
     return `${ped.modeled} rigged humans (${ped.minHeight.toFixed(2)}–${ped.maxHeight.toFixed(2)}m), ${ped.active} active in economy preset, ${ped.moved}/${ped.walkers} walkers moved.`;
   });

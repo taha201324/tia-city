@@ -533,7 +533,7 @@ function applyQuality() {
   life.setDensity(preset.traffic, preset.peds);
   if (rainPoints) rainPoints.geometry.setDrawRange(0, preset.rain);
   if (preset.post) createPostProcessing();
-  if (composer) {
+  if (composer && preset.post) {
     composer.setPixelRatio(Math.min(devicePixelRatio, preset.pixelRatio));
     composer.setSize(innerWidth, innerHeight);
     if (ssaoPass) ssaoPass.kernelRadius = state.qualityIndex >= 3 ? 18 : 14;
@@ -1087,12 +1087,16 @@ document.addEventListener('visibilitychange', () => {
 });
 
 window.addEventListener('resize', () => {
-  camera.aspect = innerWidth / innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight);
-  if (composer) {
-    composer.setSize(innerWidth, innerHeight);
-    composer.setPixelRatio(Math.min(devicePixelRatio, QUALITY_PRESETS[state.qualityIndex].pixelRatio));
+  try {
+    camera.aspect = innerWidth / innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth, innerHeight);
+    if (composer && QUALITY_PRESETS[state.qualityIndex].post) {
+      composer.setSize(innerWidth, innerHeight);
+      composer.setPixelRatio(Math.min(devicePixelRatio, QUALITY_PRESETS[state.qualityIndex].pixelRatio));
+    }
+  } catch (error) {
+    console.warn('Resize failed:', error);
   }
 });
 
@@ -1206,6 +1210,7 @@ function animate() {
 
   const simulate = !state.paused && !state.settingsOpen;
   if (simulate) {
+    player.setDynamicColliders(life.getDynamicColliders(player.position));
     elapsed += delta;
     if (state.autoTime) state.timeHours = (state.timeHours + delta * 0.025) % 24;
   }

@@ -1,0 +1,99 @@
+// Central collision helpers used by the player, vehicles and pedestrians.
+// Static world colliders are axis-aligned boxes; dynamic entities use circles.
+
+export function buildSpatialGrid(colliders, cellSize = 12) {
+  const grid = new Map();
+  const list = Array.isArray(colliders) ? colliders : [];
+  for (const collider of list) {
+    const minCellX = Math.floor(collider.minX / cellSize);
+    const maxCellX = Math.floor(collider.maxX / cellSize);
+    const minCellZ = Math.floor(collider.minZ / cellSize);
+    const maxCellZ = Math.floor(collider.maxZ / cellSize);
+    for (let cx = minCellX; cx <= maxCellX; cx++) {
+      for (let cz = minCellZ; cz <= maxCellZ; cz++) {
+        const key = cx + ':' + cz;
+        if (!grid.has(key)) grid.set(key, []);
+        grid.get(key).push(collider);
+      }
+    }
+  }
+  return { cellSize, grid, colliders: list };
+}
+
+export function querySpatialGrid(gridObject, x, z, radius = 0.5) {
+  if (!gridObject) return [];
+  const cellSize = gridObject.cellSize || 12;
+  const result = [];
+  const seen = new Set();
+  const minCellX = Math.floor((x - radius) / cellSize);
+  const maxCellX = Math.floor((x + radius) / cellSize);
+  const minCellZ = Math.floor((z - radius) / cellSize);
+  const maxCellZ = Math.floor((z + radius) / cellSize);
+  for (let cx = minCellX; cx <= maxCellX; cx++) {
+    for (let cz = minCellZ; cz <= maxCellZ; cz++) {
+      const cell = gridObject.grid.get(cx + ':' + cz);
+      if (!cell) continue;
+      for (const collider of cell) {
+        if (seen.has(collider)) continue;
+        seen.add(collider);
+        result.push(collider);
+      }
+    }
+  }
+  return result;
+}
+
+export function circleIntersectsAABB(cx, cz, radius, box) {
+  const nearestX = Math.max(box.minX, Math.min(cx, box.maxX));
+  const nearestZ = Math.max(box.minZ, Math.min(cz, box.maxZ));
+  return Math.hypot(cx - nearestX, cz - nearestZ) < radius;
+}
+
+export function resolveCircleAgainstBoxes(position, radius, gridObject) {
+  for (let pass = 0; pass < 4; pass++) {
+    const nearby = querySpatialGrid(gridObject, position.x, position.z, radius + 2);
+    let moved = false;
+    for (const box of nearby) {
+      if (!circleIntersectsAABB(position.x, position.z, radius, box)) continue;
+      const nearestX = Math.max(box.minX, Math.min(position.x, box.maxX));
+      const nearestZ = Math.max(box.minZ, Math.min(position.z, box.maxZ));
+      let dx = position.x - nearestX;
+      let dz = position.z - nearestZ;
+      const distance = Math.hypot(dx, dz);
+      if (distance < 0.0001) {
+        const pushX = Math.min(position.x - box.minX, box.maxX - position.x);
+        const pushZ = Math.min(position.z - box.minZ, box.maxZ - position.z);
+        if (pushX < pushZ) {
+          position.x += position.x < (box.minX + box.maxX) * 0.5 ? -(radius + 0.02) : (radius + 0.02);
+        } else {
+          position.z += position.z < (box.minZ + box.maxZ) * 0.5 ? -(radius + 0.02) : (radius + 0.02);
+        }
+        moved = true;
+        continue;
+      }
+      const penetration = radius - distance;
+      position.x += (dx / distance) * penetration;
+      position.z += (dz / distance) * penetration;
+      moved = true;
+    }
+    if (!moved) break;
+  }
+}
+
+export function resolveCircleAgainstCircles(position, radius, circles) {
+  for (let pass = 0; pass < 3; pass++) {
+    let moved = false;
+    for (const other of circles) {
+      const dx = position.x - other.x;
+      const dz = position.z - other.z;
+      const distance = Math.hypot(dx, dz);
+      const minimum = radius + (other.radius || 0.4);
+      if (distance >= minimum || distance < 0.0001) continue;
+      const penetration = minimum - distance;
+      position.x += (dx / distance) * penetration;
+      position.z += (dz / distance) * penetration;
+      moved = true;
+    }
+    if (!moved) break;
+  }
+}
