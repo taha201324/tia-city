@@ -736,11 +736,11 @@ export class TIALabTower {
     const colliders = this.floorColliders[floor];
     // Glass inner wall along the corridor, with a central door gap.
     box(0.08, 4.8, 2.1, m.glassRoom, side * 9.6, 2.6, z - 2.55, group);
-    box(0.08, 4.8, 2.1, m.glassRoom, side * 8.4, 2.6, z + 2.55, group);
+    box(0.08, 4.8, 2.1, m.glassRoom, side * 9.6, 2.6, z + 2.55, group);
     // Door frame and threshold.
-    box(0.2, 4.9, 0.2, accent, side * 8.4, 2.55, z - 1.5, group);
-    box(0.2, 4.9, 0.2, accent, side * 8.4, 2.55, z + 1.5, group);
-    box(0.2, 0.2, 3.0, m.purpleBright, side * 8.4, 0.1, z, group);
+    box(0.2, 4.9, 0.2, accent, side * 9.6, 2.55, z - 1.5, group);
+    box(0.2, 4.9, 0.2, accent, side * 9.6, 2.55, z + 1.5, group);
+    box(0.2, 0.2, 3.0, m.purpleBright, side * 9.6, 0.1, z, group);
 
     // Sign on the corridor wall, facing the player.
     this.addTextPlane(lab.section.replace(/-/g, ' ').toUpperCase(), 4.4, 0.95, side * 3.78, 4.45, z, group, {
