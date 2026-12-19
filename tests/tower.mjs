@@ -59,6 +59,20 @@ try {
   check('Player can walk through the main door into the tower lobby', entry.inside && entry.enteredAt !== null && entry.floor === 0, JSON.stringify(entry));
   check('Lobby has real wall and prop colliders', entry.colliders > 8, String(entry.colliders));
 
+  const interiorVisibility = await page.evaluate(() => {
+    const game = window.TIA_CITY_TEST;
+    return {
+      inside: game.tower.inside,
+      cityMode: game.city.towerInteriorVisibility,
+      visibleSkyline: game.scene.getObjectByName('city-skyline-background')?.visible
+    };
+  });
+  check('Entering TIA LAB immediately hides all city buildings and the skyline', interiorVisibility.inside
+    && interiorVisibility.cityMode.active
+    && interiorVisibility.cityMode.visibleBuildingCells === 0
+    && !interiorVisibility.cityMode.skylineVisible
+    && interiorVisibility.visibleSkyline === false, JSON.stringify(interiorVisibility));
+
   const floors = await page.evaluate(() => {
     const game = window.TIA_CITY_TEST;
     const t = game.tower;
@@ -200,6 +214,10 @@ try {
     return { inside: t.inside, leftAt, baseY: player.baseY, z: player.position.z, colliders: player.colliders.length };
   });
   check('Player can walk back out to the city', !exit.inside && exit.leftAt !== null && exit.baseY === 0 && exit.z > 129, JSON.stringify(exit));
+  const exteriorVisibility = await page.evaluate(() => window.TIA_CITY_TEST.city.towerInteriorVisibility);
+  check('Exiting TIA LAB restores city buildings and skyline', !exteriorVisibility.active
+    && exteriorVisibility.visibleBuildingCells > 0
+    && exteriorVisibility.skylineVisible, JSON.stringify(exteriorVisibility));
 
   check('No console or page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   const passed = results.filter(result => result.pass).length;
