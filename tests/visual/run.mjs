@@ -442,10 +442,10 @@ async function run() {
         details
       };
     });
-    assert(ped.loaded && ped.modeled === 40, 'All 40 rigged pedestrian slots must use the bundled human model.');
+    assert(ped.loaded && ped.modeled === 72, 'All 72 rigged pedestrian slots must use the bundled human model.');
     assert(ped.fallback === 0, 'Mannequin fallback pedestrians must not exist.');
     assert(ped.minHeight >= 1.45 && ped.maxHeight <= 2.0, 'Pedestrian heights are not human scale.');
-    assert(ped.textured === 40, 'Every pedestrian must have textured face/skin and clothing materials.');
+    assert(ped.textured === 72, 'Every pedestrian must have textured face/skin and clothing materials.');
     assert(ped.walkers >= ped.expectedWalkers, 'Economy preset did not expose its expected active walkers: ' + JSON.stringify({ active: ped.active, walkers: ped.walkers, expected: ped.expectedWalkers }));
     assert(ped.walkers > 0 && ped.moved >= Math.ceil(ped.walkers * 0.8), 'Walking pedestrians did not move along the sidewalks: ' + JSON.stringify({ moved: ped.moved, walkers: ped.walkers, details: ped.details }));
     return `${ped.modeled} rigged humans (${ped.minHeight.toFixed(2)}–${ped.maxHeight.toFixed(2)}m), ${ped.active} active in economy preset, ${ped.moved}/${ped.walkers} walkers moved.`;

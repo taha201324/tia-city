@@ -550,14 +550,18 @@ export class CityLife {
       { axis: 'x', roadLine: -140, dir: 1, lane: -136.9 },
       { axis: 'x', roadLine: -140, dir: -1, lane: -143.1 }
     ];
+    const CARS_PER_LANE = 5;
     let index = 0;
-    for (const lane of lanes) {
-      const heading = lane.axis === 'z'
-        ? (lane.dir > 0 ? 0 : Math.PI)
-        : (lane.dir > 0 ? Math.PI / 2 : -Math.PI / 2);
-      for (let slot = 0; slot < 3; slot++) {
+    // Slot-major order keeps every road populated when a lower density preset only activates
+    // the first part of the list.
+    for (let slot = 0; slot < CARS_PER_LANE; slot++) {
+      for (let laneIndex = 0; laneIndex < lanes.length; laneIndex++) {
+        const lane = lanes[laneIndex];
+        const heading = lane.axis === 'z'
+          ? (lane.dir > 0 ? 0 : Math.PI)
+          : (lane.dir > 0 ? Math.PI / 2 : -Math.PI / 2);
         const type = CAR_TYPES[(index + slot) % CAR_TYPES.length];
-        const pos = -150 + ((slot * 150 + index * 21) % 300);
+        const pos = -150 + ((slot * 60 + laneIndex * 21) % 300);
         const color = CAR_COLORS[(index * 3 + slot) % CAR_COLORS.length];
         const x = lane.axis === 'z' ? lane.lane : pos;
         const z = lane.axis === 'z' ? pos : lane.lane;
@@ -587,6 +591,27 @@ export class CityLife {
       { x: -5.55, z: -27, heading: Math.PI, color: 0x8f979d },
       { x: 74.45, z: 22, heading: -Math.PI / 2, color: 0x3f6a55 }
     ];
+    // Kerb-side parking along the blocks, away from intersections. The pattern is deterministic.
+    const parkedColors = [0x2f5680, 0xd8d9da, 0x2a2d31, 0xb43a34, 0x8f979d, 0x3f6a55, 0x7a5a3a, 0x6d7a8a, 0xc9b27c, 0x4a3f63];
+    const blockSegments = [[-133, -77], [-63, -7], [7, 63], [77, 133]];
+    let parkedIndex = 0;
+    for (const roadLine of [-70, 0, 70]) {
+      for (const side of [-1, 1]) {
+        for (const [from, to] of blockSegments) {
+          for (let along = from + 14; along <= to - 14; along += 11) {
+            parkedIndex++;
+            if ((parkedIndex * 7 + roadLine) % 4 !== 0) continue;
+            const alongRoadZ = { x: roadLine + side * 5.55, z: along, heading: side > 0 ? 0 : Math.PI };
+            const alongRoadX = { x: along, z: roadLine + side * 5.55, heading: side > 0 ? -Math.PI / 2 : Math.PI / 2 };
+            for (const candidate of [alongRoadZ, alongRoadX]) {
+              const clash = spots.some(spot => Math.hypot(spot.x - candidate.x, spot.z - candidate.z) < 6);
+              if (clash) continue;
+              spots.push({ ...candidate, color: parkedColors[(parkedIndex + spots.length) % parkedColors.length] });
+            }
+          }
+        }
+      }
+    }
     spots.forEach((spot, index) => {
       const vehicle = createVehicle(this.scene, {
         type: index % 3 === 1 ? 'hatch' : index % 4 === 3 ? 'van' : 'sedan',
@@ -685,7 +710,11 @@ export class CityLife {
       { x: -31.6, z: 9.55, yaw: Math.PI },
       { x: 50.2, z: 9.75, yaw: -Math.PI / 2 },
       { x: 46.8, z: -9.55, yaw: -Math.PI / 2 },
-      { x: 37.5, z: 9.5, yaw: Math.PI }
+      { x: 37.5, z: 9.5, yaw: Math.PI },
+      { x: -9.6, z: -52.4, yaw: Math.PI / 2 },
+      { x: 9.6, z: 22.4, yaw: -Math.PI / 2 },
+      { x: 79.6, z: 31.4, yaw: Math.PI / 2 },
+      { x: -61.0, z: 8.5, yaw: 0 }
     ];
     const addIdle = spot => {
       this.people.push({
@@ -699,7 +728,7 @@ export class CityLife {
     // Five idle people first, then walkers, so the economy preset still shows
     // a lively sidewalk with at least six walkers in its active range.
     for (const spot of idleSpots.slice(0, 5)) addIdle(spot);
-    while (index < 37) {
+    while (index < 65) {
       const lane = lanes[index % lanes.length];
       const offset = 0.18 * (((index * 7) % 5) - 2);
       const coord = lane.coord + offset;
@@ -773,7 +802,7 @@ export class CityLife {
         else slot.idleAction.setEffectiveWeight(0);
         this.scene.add(slot.holder);
       }
-      this.realPeopleLoaded = this.people.length === 40 && this.people.every(person => person.model);
+      this.realPeopleLoaded = this.people.length > 0 && this.people.every(person => person.model);
       if (!this.realPeopleLoaded) throw new Error('Not every pedestrian slot received a model.');
       return true;
     } catch (error) {

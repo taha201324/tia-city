@@ -232,11 +232,11 @@ try {
       onSidewalk
     };
   });
-  check('All 40 pedestrians use rigged models', pedestrianStatus.loaded && pedestrianStatus.modeled === 40, JSON.stringify({ modeled: pedestrianStatus.modeled, source: pedestrianStatus.source, error: pedestrianStatus.error }));
+  check('All pedestrians use rigged models', pedestrianStatus.loaded && pedestrianStatus.modeled === 72, JSON.stringify({ modeled: pedestrianStatus.modeled, source: pedestrianStatus.source, error: pedestrianStatus.error }));
   const usablePeopleModels = pedestrianStatus.source === 'vinish-cc-by-4.0'
-    ? pedestrianStatus.variantCount >= 1 && pedestrianStatus.variants.length >= 1 && pedestrianStatus.texturedModels === 40
-    : pedestrianStatus.source === 'quaternius-local-fallback' && pedestrianStatus.modeled === 40;
-  check('Textured people or the bundled rigged fallback render for all 40 pedestrians', usablePeopleModels, JSON.stringify({ source: pedestrianStatus.source, variants: pedestrianStatus.variants, textured: pedestrianStatus.texturedModels, modeled: pedestrianStatus.modeled, remoteFailure: pedestrianStatus.error }));
+    ? pedestrianStatus.variantCount >= 1 && pedestrianStatus.variants.length >= 1 && pedestrianStatus.texturedModels === 72
+    : pedestrianStatus.source === 'quaternius-local-fallback' && pedestrianStatus.modeled === 72;
+  check('Textured people or the bundled rigged fallback render for all 72 pedestrians', usablePeopleModels, JSON.stringify({ source: pedestrianStatus.source, variants: pedestrianStatus.variants, textured: pedestrianStatus.texturedModels, modeled: pedestrianStatus.modeled, remoteFailure: pedestrianStatus.error }));
   check('Pedestrian models are human scale', pedestrianStatus.minHeight >= 1.45 && pedestrianStatus.maxHeight <= 2.0, pedestrianStatus.minHeight.toFixed(2) + '–' + pedestrianStatus.maxHeight.toFixed(2) + 'm');
   check('Walking pedestrians move along sidewalks', pedestrianStatus.moved >= Math.max(1, Math.floor(pedestrianStatus.walkers * 0.8)) && pedestrianStatus.onSidewalk, pedestrianStatus.moved + '/' + pedestrianStatus.walkers + ' active walkers moved; ' + pedestrianStatus.visiblePeople + ' people visible');
   check('No walking pedestrian moves backward', pedestrianStatus.reversed === 0, pedestrianStatus.reversed + ' reversed walkers');

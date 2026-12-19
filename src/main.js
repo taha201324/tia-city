@@ -21,7 +21,7 @@ const WEATHER_MODES = ['clear', 'cloudy', 'rain', 'fog'];
 const WEATHER_LABELS = { clear: 'آفتابی', cloudy: 'ابری', rain: 'بارانی', fog: 'مه‌آلود' };
 const WEATHER_ICONS = { clear: '☀', cloudy: '⛅', rain: '☂', fog: '≋' };
 const QUALITY_PRESETS = [
-  { label: 'اقتصادی', pixelRatio: 0.75, shadows: false, shadowSize: 512, shadowArea: 45, far: 320, fogScale: 0.74, post: false, traffic: 0.37, peds: 0.27, rain: 900, anisotropy: 2 },
+  { label: 'اقتصادی', pixelRatio: 0.75, shadows: false, shadowSize: 512, shadowArea: 45, far: 320, fogScale: 0.74, post: false, traffic: 0.26, peds: 0.15, rain: 900, anisotropy: 2 },
   { label: 'متعادل', pixelRatio: 1.0, shadows: true, shadowSize: 1536, shadowArea: 58, far: 520, fogScale: 0.74, post: false, traffic: 0.93, peds: 1.0, rain: 1600, anisotropy: 4 },
   { label: 'فوق‌العاده', pixelRatio: 1.5, shadows: true, shadowSize: 3072, shadowArea: 78, far: 800, fogScale: 0.76, post: true, traffic: 1.0, peds: 1.0, rain: 2800, anisotropy: 8 },
   { label: 'حداکثر', pixelRatio: 2.0, shadows: true, shadowSize: 4096, shadowArea: 95, far: 1000, fogScale: 0.78, post: true, traffic: 1.0, peds: 1.0, rain: 3600, anisotropy: 16 }
