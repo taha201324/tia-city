@@ -77,7 +77,7 @@ Both test scripts and the QA workflow use `.github/workflows/ci.yml` and `.githu
 
 ## Third-party 3D assets
 
-TIA CITY loads the following game-ready assets at runtime. They are served by their authors, so an internet connection is required for these upgraded models. If a third-party model cannot be loaded, the game keeps its bundled fallback assets visible.
+The following game-ready assets are bundled locally in `assets/people-real/` and `assets/trees/`; the game does not request these models from a third-party host at runtime. The `Vendor licensed 3D assets` workflow downloads the original GLB files from the creator pages, validates their GLB headers, and commits them into the repository. If a bundled model cannot be loaded, the game keeps its original fallback assets visible.
 
 ### People
 
