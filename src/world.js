@@ -851,7 +851,12 @@ export function buildCity(scene) {
             const towerMax = 128;
             const overlapsTower = bx - width / 2 < towerMax && bx + width / 2 > towerMin
               && bz - depth / 2 < towerMax && bz + depth / 2 > towerMin;
-            if (overlapsTower) {
+            // Keep a real plaza around TIA LAB, not just a zero-overlap rectangle.
+            // This also removes the corner buildings that visually press against the facade.
+            const nearestTowerX = Math.max(0, Math.abs(bx - 105) - width / 2 - 1.2);
+            const nearestTowerZ = Math.max(0, Math.abs(bz - 105) - depth / 2 - 1.2);
+            const insideTowerPlaza = Math.hypot(nearestTowerX, nearestTowerZ) < 52;
+            if (overlapsTower || insideTowerPlaza) {
               buildingIndex++;
               continue;
             }
@@ -1087,7 +1092,8 @@ export function buildCity(scene) {
     night: false,
     wet: false,
     lodDistance: 120,
-    lampIntensity: 0
+    lampIntensity: 0,
+    towerInteriorMode: false
   };
 
   function applyLampState() {
@@ -1131,11 +1137,26 @@ export function buildCity(scene) {
       materials.window.roughness = level === 0 ? 0.2 : 0.12;
       for (const cell of cellGroups) {
         cell.farGroup.visible = false;
-        cell.nearGroup.visible = true;
+        cell.nearGroup.visible = !state.towerInteriorMode;
+      }
+    },
+    setTowerInteriorMode(enabled) {
+      const active = Boolean(enabled);
+      if (state.towerInteriorMode === active) return;
+      state.towerInteriorMode = active;
+      for (const cell of cellGroups) {
+        // City building batches must never leak through the tower's interior walls.
+        cell.nearGroup.visible = !active;
+        cell.farGroup.visible = false;
       }
     },
     updateLOD(cameraPosition) {
       for (const cell of cellGroups) {
+        if (state.towerInteriorMode) {
+          cell.nearGroup.visible = false;
+          cell.farGroup.visible = false;
+          continue;
+        }
         const distance = Math.hypot(cell.center.x - cameraPosition.x, cell.center.z - cameraPosition.z);
         const far = distance > state.lodDistance;
         cell.farGroup.visible = far;
