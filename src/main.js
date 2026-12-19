@@ -202,6 +202,7 @@ scene.environmentIntensity = 0.5;
 const city = buildCity(scene);
 const player = new FirstPersonPlayer(camera, city.colliders);
 const life = new CityLife(scene, city.colliders);
+player.setStaticColliders(city.colliders);
 
 // Rain particle system around the player.
 const MAX_RAIN = 3600;
@@ -925,8 +926,11 @@ function applySettingsToWorld() {
 function toggleVehicle() {
   if (player.isDriving) {
     const vehicle = player.inVehicle;
+    if (!player.exitVehicle()) {
+      showToast('فضای امنی برای خروج از خودرو وجود ندارد');
+      return;
+    }
     life.exitVehicle(vehicle);
-    player.exitVehicle();
     audio.stopEngine();
     carSpot.visible = false;
     updateControlPanel();

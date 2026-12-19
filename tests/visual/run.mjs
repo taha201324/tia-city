@@ -551,25 +551,38 @@ async function run() {
   });
 
   await captureScenario('vehicle-exit', '21. Exit vehicle and on-foot controls restore', async () => {
+    await page.evaluate(() => { window.__TIA_EXIT_TEST_VEHICLE = window.TIA_CITY_TEST.player.inVehicle; });
     await page.keyboard.press('f');
     await waitFor(() => !window.TIA_CITY_TEST.player.isDriving, null, 20000);
     const data = await page.evaluate(() => {
       const game = window.TIA_CITY_TEST;
+      const vehicle = window.__TIA_EXIT_TEST_VEHICLE;
+      const dx = game.player.position.x - vehicle.group.position.x;
+      const dz = game.player.position.z - vehicle.group.position.z;
+      const cos = Math.cos(vehicle.group.rotation.y);
+      const sin = Math.sin(vehicle.group.rotation.y);
+      const localX = dx * cos - dz * sin;
+      const localZ = dx * sin + dz * cos;
       return {
         driving: game.player.isDriving,
         panelMode: document.querySelector('#keyPanel')?.dataset.mode,
         engineAudio: game.engineAudioActive,
         toast: document.querySelector('#toast')?.textContent,
         reenterable: Boolean(game.life.getNearestVehicle(game.player.position, 5.5)?.vehicle),
-        cameraHeight: game.player.camera.position.y
+        cameraHeight: game.player.camera.position.y,
+        localX, localZ,
+        sideExit: Math.abs(localX) >= vehicle.halfWidth + 0.3 && Math.abs(localZ) <= 0.6,
+        collisionFree: !game.player.collides(game.player.position.x, game.player.position.z, 0.4)
       };
     });
     assert(!data.driving, 'F did not exit the vehicle.');
     assert(data.panelMode === 'on-foot', 'Key panel did not return to on-foot mode.');
     assert(!data.engineAudio, 'Engine audio did not stop after exit.');
     assert(data.reenterable, 'The exited car is not enterable again.');
+    assert(data.sideExit, 'Player did not exit beside the vehicle: ' + JSON.stringify({ localX: data.localX, localZ: data.localZ }));
+    assert(data.collisionFree, 'Player exit point overlaps a world or vehicle collider.');
     assert(Math.abs(data.cameraHeight - 1.68) < 0.25, 'Camera did not return to standing eye height.');
-    return 'Exited to the pavement; car is enterable again and engine audio stopped.';
+    return 'Exited beside the car without intersecting it; on-foot controls and re-entry are restored.';
   });
 
   await captureScenario('night-street', '22. Night lighting, lit windows and street lamps', async () => {
@@ -921,8 +934,14 @@ async function run() {
       if (object.isSkinnedMesh) counts.skinned++;
       if (object.isInstancedMesh) counts.instanced++;
     });
+    const gl = state.renderer.getContext();
+    const debugInfo = gl.getExtension('WEBGL_debug_renderer_info');
+    const rendererName = debugInfo ? String(gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL) || 'unknown') : 'unknown';
+    const softwareRenderer = /swiftshader|llvmpipe|software render|basic render/i.test(rendererName);
     return {
       fps: Number((frames / ((performance.now() - start) / 1000)).toFixed(1)),
+      rendererName,
+      softwareRenderer,
       drawCalls: state.renderer.info.render.calls,
       geometries: state.renderer.info.memory.geometries,
       textures: state.renderer.info.memory.textures,
@@ -980,6 +999,8 @@ async function run() {
       `- Console Errors: **${consoleErrors.length}**`,
       `- Visual Regression Results: **${report.baselineStatus}**`,
       `- Performance: **${performance.fps} FPS / ${performance.drawCalls} draw calls**`,
+      `- Performance Renderer: **${performance.rendererName}**`,
+      `- FPS Measurement: **${performance.softwareRenderer ? 'software-renderer diagnostic only' : 'browser/GPU renderer'}**`,
       `- Missing Assets: **${missingAssets.length}**`,
       `- Rendering Problems: **${renderingProblems.length}**`,
       '',
