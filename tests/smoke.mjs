@@ -248,11 +248,11 @@ try {
     };
     car.dir = 1;
     car.lane = -3.1;
-    car.pos = -20;
-    car.group.position.set(-3.1, 0, -20);
+    car.pos = -45;
+    car.group.position.set(-3.1, 0, -45);
     car.speed = 9;
     car.baseSpeed = 9;
-    player.position.set(-3.1, 0, -5);
+    player.position.set(-3.1, 0, -30);
     for (let i = 0; i < 90; i++) game.life.update(1 / 60, 30 + i / 60, player.position);
     const result = {
       found: true,
