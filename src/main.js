@@ -200,6 +200,7 @@ scene.add(clouds);
 // ---------- City, player, life ----------
 scene.environmentIntensity = 0.5;
 const city = buildCity(scene);
+city.loadRealTrees();
 const player = new FirstPersonPlayer(camera, city.colliders);
 const life = new CityLife(scene, city.colliders);
 player.setStaticColliders(city.colliders);
@@ -1147,6 +1148,11 @@ window.TIA_CITY_TEST = {
   get qualityIndex() { return state.qualityIndex; },
   get realPeopleLoaded() { return life.realPeopleLoaded; },
   get realPeopleError() { return life.realPeopleError; },
+  get realPeopleSource() { return life.realPeopleSource; },
+  get realPeopleVariantCount() { return life.realPeopleVariantCount; },
+  get realTreesLoaded() { return city.realTreesLoaded; },
+  get realTreeVariants() { return city.realTreeVariants; },
+  get realTreeError() { return city.realTreeError; },
   get renderMode() { return composer && QUALITY_PRESETS[state.qualityIndex].post ? 'postprocessed' : 'standard'; },
   get state() {
     return {
