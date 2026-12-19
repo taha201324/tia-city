@@ -112,6 +112,9 @@ try {
     const t = game.tower;
     const player = game.player;
     t.setFloor(3, { announce: false });
+    // Enter through the east landing door to select the upward flight.
+    player.position.set(96, 21, 105);
+    t.updateStairTraversal(player);
     player.position.set(91, 21, 109.45);
     const before = t.activeFloor;
     for (let i = 0; i <= 60; i++) {
@@ -130,6 +133,9 @@ try {
     player.position.set(105, 28, 105);
     t.updateStairTraversal(player);
     t.setFloor(4, { announce: false });
+    // Enter through the west landing door to select the downward flight.
+    player.position.set(86, 28, 105);
+    t.updateStairTraversal(player);
     player.position.set(91, 28, 100.55);
     for (let i = 0; i <= 60; i++) {
       player.position.z = 100.55 + (9.1 * i / 60);
