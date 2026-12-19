@@ -861,32 +861,39 @@ export function buildCity(scene) {
 
   // Street lamps, trees, bins, bus stops, parked-car lane markings.
   const props = { lamps: [], lampArms: [], bulbs: [], pools: [], trunks: [], crowns: [], bins: [] };
+  const inTowerClearance = (x, z) => x > 76 && x < 134 && z > 76 && z < 134;
   for (const line of ROAD_LINES) {
     for (const side of [-1, 1]) {
       for (const [start, end] of segments) {
         if (end - start < 24) continue;
         for (let along = start + 9; along <= end - 4; along += 27) {
           const lx = line + side * (SIDEWALK_CENTER + 1.15);
-          props.lamps.push({ p: [lx, 2.75, along], s: [0.12, 5.5, 0.12] });
-          props.lampArms.push({ p: [lx - side * 0.62, 5.42, along], s: [1.3, 0.08, 0.08] });
-          props.bulbs.push({ p: [lx - side * 1.2, 5.34, along], s: [0.46, 0.12, 0.26] });
-          props.pools.push({ p: [lx - side * 3.6, 0.062, along], s: [16, 1, 16] });
-
-          props.lamps.push({ p: [along, 2.75, lx], s: [0.12, 5.5, 0.12] });
-          props.lampArms.push({ p: [along, 5.42, lx - side * 0.62], s: [0.08, 0.08, 1.3] });
-          props.bulbs.push({ p: [along, 5.34, lx - side * 1.2], s: [0.26, 0.12, 0.46] });
-          props.pools.push({ p: [along, 0.062, lx - side * 3.6], s: [16, 1, 16] });
+          if (!inTowerClearance(lx, along)) {
+            props.lamps.push({ p: [lx, 2.75, along], s: [0.12, 5.5, 0.12] });
+            props.lampArms.push({ p: [lx - side * 0.62, 5.42, along], s: [1.3, 0.08, 0.08] });
+            props.bulbs.push({ p: [lx - side * 1.2, 5.34, along], s: [0.46, 0.12, 0.26] });
+            props.pools.push({ p: [lx - side * 3.6, 0.062, along], s: [16, 1, 16] });
+          }
+          if (!inTowerClearance(along, lx)) {
+            props.lamps.push({ p: [along, 2.75, lx], s: [0.12, 5.5, 0.12] });
+            props.lampArms.push({ p: [along, 5.42, lx - side * 0.62], s: [0.08, 0.08, 1.3] });
+            props.bulbs.push({ p: [along, 5.34, lx - side * 1.2], s: [0.26, 0.12, 0.46] });
+            props.pools.push({ p: [along, 0.062, lx - side * 3.6], s: [16, 1, 16] });
+          }
 
           const tx = line + side * (SIDEWALK_CENTER + 2.2);
           const tz = along + 13;
-          if (tz < end - 2) {
+          if (tz < end - 2 && !inTowerClearance(tx, tz)) {
             props.trunks.push({ p: [tx, 1.55, tz], s: [0.26, 3.1, 0.26] });
             const crownColor = new THREE.Color().setHSL(0.27 + Math.random() * 0.06, 0.42 + Math.random() * 0.12, 0.25 + Math.random() * 0.08, THREE.SRGBColorSpace);
             props.crowns.push({ p: [tx, 3.9, tz], s: [1.5, 1.7, 1.45], c: crownColor });
             props.crowns.push({ p: [tx + 0.5, 3.5, tz + 0.3], s: [1.0, 1.1, 0.95], c: crownColor.clone().multiplyScalar(0.9) });
             props.crowns.push({ p: [tx - 0.45, 3.55, tz - 0.25], s: [0.95, 1.05, 0.9], c: crownColor.clone().multiplyScalar(0.95) });
+          }
 
+          if (tz < end - 2 && !inTowerClearance(tz, tx)) {
             props.trunks.push({ p: [tz, 1.55, tx], s: [0.26, 3.1, 0.26] });
+            const crownColor = new THREE.Color().setHSL(0.27 + Math.random() * 0.06, 0.42 + Math.random() * 0.12, 0.25 + Math.random() * 0.08, THREE.SRGBColorSpace);
             props.crowns.push({ p: [tz, 3.9, tx], s: [1.5, 1.7, 1.45], c: crownColor });
             props.crowns.push({ p: [tz + 0.5, 3.5, tx + 0.3], s: [1.0, 1.1, 0.95], c: crownColor.clone().multiplyScalar(0.9) });
           }

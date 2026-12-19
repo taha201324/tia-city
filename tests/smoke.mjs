@@ -188,8 +188,8 @@ try {
       onSidewalk
     };
   });
-  check('All 32 pedestrians use rigged models', pedestrianStatus.loaded && pedestrianStatus.modeled === 32, JSON.stringify({ modeled: pedestrianStatus.modeled, source: pedestrianStatus.source, error: pedestrianStatus.error }));
-  check('Face-textured civilian assets load with at least four distinct variants', pedestrianStatus.source === 'vinish-cc-by-4.0' && pedestrianStatus.variantCount >= 4 && pedestrianStatus.variants.length >= 4 && pedestrianStatus.texturedModels === 32, JSON.stringify({ source: pedestrianStatus.source, variants: pedestrianStatus.variants, textured: pedestrianStatus.texturedModels, remoteFailure: pedestrianStatus.error }));
+  check('All 40 pedestrians use rigged models', pedestrianStatus.loaded && pedestrianStatus.modeled === 40, JSON.stringify({ modeled: pedestrianStatus.modeled, source: pedestrianStatus.source, error: pedestrianStatus.error }));
+  check('Face-textured civilian assets load with at least four distinct variants', pedestrianStatus.source === 'vinish-cc-by-4.0' && pedestrianStatus.variantCount >= 4 && pedestrianStatus.variants.length >= 4 && pedestrianStatus.texturedModels === 40, JSON.stringify({ source: pedestrianStatus.source, variants: pedestrianStatus.variants, textured: pedestrianStatus.texturedModels, remoteFailure: pedestrianStatus.error }));
   check('Pedestrian models are human scale', pedestrianStatus.minHeight >= 1.45 && pedestrianStatus.maxHeight <= 2.0, pedestrianStatus.minHeight.toFixed(2) + '–' + pedestrianStatus.maxHeight.toFixed(2) + 'm');
   check('Walking pedestrians move along sidewalks', pedestrianStatus.moved >= Math.max(1, Math.floor(pedestrianStatus.walkers * 0.8)) && pedestrianStatus.onSidewalk, pedestrianStatus.moved + '/' + pedestrianStatus.walkers + ' active walkers moved; ' + pedestrianStatus.visiblePeople + ' people visible');
   check('No walking pedestrian moves backward', pedestrianStatus.reversed === 0, pedestrianStatus.reversed + ' reversed walkers');

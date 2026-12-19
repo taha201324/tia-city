@@ -164,10 +164,19 @@ function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
 }
 
+function addStairOpeningSlab(group, material, y) {
+  const pieces = [
+    [-13.15, 0, 17.7, 44], [13.15, 0, 17.7, 44], [0, 0, 1.4, 44],
+    [-2.5, 7.4, 3.6, 29.2], [-2.5, -20.4, 3.6, 3.2],
+    [2.5, 7.4, 3.6, 29.2], [2.5, -20.4, 3.6, 3.2]
+  ];
+  for (const [x, z, width, depth] of pieces) box(width, 0.24, depth, material, x, y, z, group);
+}
+
 function mergeStaticGroup(group, skip = new Set()) {
   const buckets = new Map();
   for (const child of [...group.children]) {
-    if (!child.isMesh || skip.has(child)) continue;
+    if (!child.isMesh || skip.has(child) || child.userData?.keepSeparate) continue;
     if (!child.geometry?.attributes?.position) continue;
     if (child.material?.map) continue;
     if (child.material?.transparent && child.material?.type === 'MeshBasicMaterial') continue;
@@ -219,6 +228,9 @@ export class TIALabTower {
     this.floorColliders = Array.from({ length: MAX_FLOOR + 1 }, () => []);
     this.floorGroups = [];
     this.interactions = Array.from({ length: MAX_FLOOR + 1 }, () => []);
+    this.elevatorDoorPanels = [];
+    this.elevatorCar = null;
+    this.elevatorRide = null;
     this.inside = false;
     this.activeFloor = 0;
     this.player = null;
@@ -231,12 +243,13 @@ export class TIALabTower {
     this.buildExterior();
     mergeStaticGroup(this.exterior, new Set([this.beacon]));
     this.buildInterior();
+    this.buildElevatorCar();
     for (const group of this.floorGroups) mergeStaticGroup(group);
   }
 
   createMaterials() {
     return {
-      facadeCore: new THREE.MeshStandardMaterial({ color: 0x222a52, roughness: 0.4, metalness: 0.45 }),
+      facadeCore: new THREE.MeshStandardMaterial({ color: 0x222a52, roughness: 0.4, metalness: 0.45, side: THREE.DoubleSide }),
       glass: new THREE.MeshPhysicalMaterial({ color: 0x6d5bd0, roughness: 0.08, metalness: 0.18, transparent: true, opacity: 0.4, clearcoat: 1, clearcoatRoughness: 0.04, side: THREE.DoubleSide, depthWrite: false }),
       glassDark: new THREE.MeshPhysicalMaterial({ color: 0x161b38, roughness: 0.1, metalness: 0.25, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }),
       metal: new THREE.MeshStandardMaterial({ color: 0x7d849c, roughness: 0.34, metalness: 0.72 }),
@@ -304,10 +317,14 @@ export class TIALabTower {
 
     // Tower core and glass curtain wall.
     this.addBox(44, 1.2, 44, m.darkMetal, 0, 78.8, 0);
-    // Opaque core just behind the glass. Without it the glass showed the far-side fins, the
-    // slab edges of the opposite walls and the lobby light columns, which read as clutter.
-    // Faces point outward, so the camera inside the tower never sees them.
-    this.addBox(43.5, 78.7, 43.5, m.facadeCore, 0, 39.45, 0);
+    // Opaque perimeter backing hides neighboring city geometry behind the glass.
+    // The front keeps a narrow ground-level opening aligned with the lobby entrance.
+    this.addBox(0.55, 78.7, 43.5, m.facadeCore, -21.75, 39.45, 0);
+    this.addBox(0.55, 78.7, 43.5, m.facadeCore, 21.75, 39.45, 0);
+    this.addBox(43.5, 78.7, 0.55, m.facadeCore, 0, 39.45, -21.75);
+    this.addBox(18.15, 78.7, 0.55, m.facadeCore, -12.675, 39.45, 21.75);
+    this.addBox(18.15, 78.7, 0.55, m.facadeCore, 12.675, 39.45, 21.75);
+    this.addBox(7.2, 71.3, 0.55, m.facadeCore, 0, 43.15, 21.75);
     const bays = [-21, -17.5, -14, -10.5, -7, -3.5, 0, 3.5, 7, 10.5, 14, 17.5, 21];
     const piers = [-21, -10.5, 10.5, 21];
     for (let floor = 0; floor <= MAX_FLOOR; floor++) {
@@ -334,8 +351,11 @@ export class TIALabTower {
     }
 
     // Lobby entrance: dark portal, deep canopy that projects over the collar, and a solid sign board.
-    this.addBox(7.2, 7.4, 0.5, m.darkMetal, 0, 4.7, 22.3);
-    this.addBox(4.8, 6.4, 0.12, m.glassDark, 0, 4.25, 22.6);
+    this.addBox(0.65, 7.4, 0.5, m.darkMetal, -3.25, 4.7, 22.3);
+    this.addBox(0.65, 7.4, 0.5, m.darkMetal, 3.25, 4.7, 22.3);
+    this.addBox(7.2, 0.5, 0.5, m.darkMetal, 0, 8.15, 22.3);
+    this.addBox(2.2, 6.4, 0.12, m.glassDark, -1.2, 4.25, 22.6);
+    this.addBox(2.2, 6.4, 0.12, m.glassDark, 1.2, 4.25, 22.6);
     this.addBox(10, 0.5, 4.2, m.darkMetal, 0, 8.7, 24.2);
     this.addBox(9.4, 0.08, 3.6, m.purpleBright, 0, 8.42, 24.2);
     this.addBox(20.8, 5.6, 0.36, m.darkMetal, 0, 13.4, 22.5);
@@ -385,8 +405,8 @@ export class TIALabTower {
   addFloorShell(group, floor) {
     const m = this.materials;
     const colliders = this.floorColliders[floor];
-    box(44, 0.24, 44, floor === 0 ? m.floorLobby : m.floor, 0, -0.12, 0, group);
-    box(44, 0.24, 44, m.wallDark, 0, 6.5, 0, group);
+    addStairOpeningSlab(group, floor === 0 ? m.floorLobby : m.floor, -0.12);
+    addStairOpeningSlab(group, m.wallDark, 6.5);
     // Ceiling light strips.
     for (const z of [-16, -8, 0, 8, 16]) {
       box(0.35, 0.08, 20, m.purpleBright, -3.2, 6.32, z, group);
@@ -411,11 +431,7 @@ export class TIALabTower {
     rightPlane.position.set(21.55, innerHeight / 2, 0);
     rightPlane.rotation.y = -Math.PI / 2;
     group.add(rightPlane);
-    const ceilingPlane = new THREE.Mesh(new THREE.PlaneGeometry(43, 43), m.wallInner);
-    ceilingPlane.position.set(0, 6.38, 0);
-    ceilingPlane.rotation.x = Math.PI / 2;
-    group.add(ceilingPlane);
-    box(44, 0.2, 44, m.wallInner, 0, 6.26, 0, group);
+    // The stairwell remains open through the ceiling slab.
     const light = new THREE.PointLight(0xc6b5ff, 11, 50, 1.25);
     light.position.set(0, 5.4, 0);
     group.add(light);
@@ -447,27 +463,110 @@ export class TIALabTower {
 
   buildCoreAccess(group, floor) {
     const m = this.materials;
-    // Elevator doors at the back of the central corridor.
-    box(4.6, 3.1, 0.25, m.darkMetal, -2.4, 1.55, -21.3, group);
-    box(2.0, 2.8, 0.1, m.glassDark, -3.45, 1.4, -21.14, group);
-    box(2.0, 2.8, 0.1, m.glassDark, -1.35, 1.4, -21.14, group);
-    box(0.18, 6.2, 0.18, m.purpleBright, -4.85, 3.1, -21.1, group);
-    box(0.18, 6.2, 0.18, m.purpleBright, 0.05, 3.1, -21.1, group);
-    this.addTextPlane('آسانسور', 2.8, 0.7, -2.4, 3.6, -21.0, group, {
-      background: '#120b29', border: '#8b6cff', color: '#ffffff', width: 420, height: 100, font: '800 42px Vazirmatn, Arial'
+
+    // Elevator landing doors, animated independently from the merged static geometry.
+    box(0.16, 3.3, 0.24, m.purpleBright, -4.55, 1.65, -19.85, group);
+    box(0.16, 3.3, 0.24, m.purpleBright, -0.25, 1.65, -19.85, group);
+    box(4.3, 0.18, 0.24, m.darkMetal, -2.4, 3.15, -19.85, group);
+    const leftDoor = box(2.0, 3.0, 0.12, m.glassDark, -3.4, 1.55, -19.85, group);
+    const rightDoor = box(2.0, 3.0, 0.12, m.glassDark, -1.4, 1.55, -19.85, group);
+    leftDoor.userData.keepSeparate = true;
+    rightDoor.userData.keepSeparate = true;
+    this.elevatorDoorPanels[floor] = { left: leftDoor, right: rightDoor, closedLeft: -3.4, closedRight: -1.4 };
+    this.addTextPlane('آسانسور', 2.4, 0.62, -2.4, 3.65, -19.7, group, {
+      background: '#120b29', border: '#8b6cff', color: '#ffffff', width: 420, height: 100, font: '800 38px Vazirmatn, Arial'
     });
-    // Stair flight.
-    for (let i = 0; i < 8; i++) {
-      box(3.4, 0.18, 0.8, m.floor, 2.5, 0.18 + i * 0.34, -17.3 - i * 0.72, group);
+
+    // Full-height walkable stair flights. The right lane climbs; the left lane descends.
+    for (let i = 0; i < 14; i++) {
+      if (floor < MAX_FLOOR) box(3.25, 0.2, 0.9, m.floor, 2.5, 0.25 + i * 0.5, -7.55 - i * 0.82, group);
+      if (floor > 0) box(3.25, 0.2, 0.9, m.floor, -2.5, -0.25 - i * 0.5, -18.45 + i * 0.82, group);
     }
-    box(4.0, 0.9, 0.16, m.metal, 2.5, 1.4, -23.0, group);
-    this.addTextPlane('پله‌ها', 2.4, 0.65, 2.5, 3.6, -21.0, group, {
-      background: '#120b29', border: '#8b6cff', color: '#ffffff', width: 420, height: 100, font: '800 42px Vazirmatn, Arial'
-    });
-    this.interactions[floor].push({ type: 'elevator', x: localWorldX(-2.4), z: localWorldZ(-18.2), radius: 3.2, label: 'آسانسور' });
-    this.interactions[floor].push({ type: 'stairs', x: localWorldX(2.5), z: localWorldZ(-18.2), radius: 2.8, label: 'پله‌ها' });
+    if (floor < MAX_FLOOR) {
+      box(0.12, 0.85, 11.6, m.metal, 0.72, 3.5, -13.0, group);
+      box(0.12, 0.85, 11.6, m.metal, 4.28, 3.5, -13.0, group);
+      this.interactions[floor].push({ type: 'stairs', direction: 'up', x: localWorldX(2.5), z: localWorldZ(-7.3), radius: 2.2, label: 'راه‌پله بالا' });
+    }
+    if (floor > 0) {
+      box(0.12, 0.85, 11.6, m.metal, -4.28, -3.5, -13.0, group);
+      box(0.12, 0.85, 11.6, m.metal, -0.72, -3.5, -13.0, group);
+      this.interactions[floor].push({ type: 'stairs', direction: 'down', x: localWorldX(-2.5), z: localWorldZ(-18.5), radius: 2.2, label: 'راه‌پله پایین' });
+    }
+    this.interactions[floor].push({ type: 'elevator', x: localWorldX(-2.4), z: localWorldZ(-16.5), radius: 2.7, label: 'آسانسور' });
   }
 
+  buildElevatorCar() {
+    const m = this.materials;
+    const car = new THREE.Group();
+    car.name = 'tia-lab-elevator-car';
+    box(4.0, 0.18, 3.0, m.floorLobby, 0, 0.08, 0, car);
+    box(0.14, 3.0, 3.0, m.darkMetal, -1.93, 1.58, 0, car);
+    box(0.14, 3.0, 3.0, m.darkMetal, 1.93, 1.58, 0, car);
+    box(4.0, 3.0, 0.14, m.darkMetal, 0, 1.58, -1.43, car);
+    box(4.0, 0.14, 3.0, m.darkMetal, 0, 3.08, 0, car);
+    box(0.42, 0.72, 0.08, m.purpleBright, 1.55, 1.55, -1.32, car);
+    box(0.24, 0.08, 0.08, m.green, 1.55, 2.08, -1.25, car);
+    car.position.set(-2.4, 0, -21.35);
+    this.interior.add(car);
+    this.elevatorCar = car;
+  }
+
+  setElevatorDoorState(floor, open) {
+    const doors = this.elevatorDoorPanels[floor];
+    if (!doors) return;
+    const slide = open ? 1.05 : 0;
+    doors.left.position.x = doors.closedLeft - slide;
+    doors.right.position.x = doors.closedRight + slide;
+  }
+
+  get isElevatorMoving() {
+    return Boolean(this.elevatorRide);
+  }
+
+  startElevatorRide(targetFloor) {
+    if (!this.inside || this.elevatorRide) return false;
+    const target = clamp(Math.round(targetFloor), 0, MAX_FLOOR);
+    if (target === this.activeFloor) {
+      this.setElevatorDoorState(target, true);
+      return true;
+    }
+    this.setElevatorDoorState(this.activeFloor, false);
+    this.setElevatorDoorState(target, false);
+    this.elevatorRide = {
+      from: this.activeFloor, to: target, elapsed: 0,
+      duration: Math.max(1.25, Math.abs(target - this.activeFloor) * 0.42)
+    };
+    return true;
+  }
+
+  updateStairTraversal(player) {
+    if (!this.inside || this.elevatorRide || !player) return;
+    const x = player.position.x - TOWER_X;
+    const z = player.position.z - TOWER_Z;
+    if (this.activeFloor < MAX_FLOOR && x > 0.72 && x < 4.28 && z <= -7.2 && z >= -18.8) {
+      const progress = clamp((-7.2 - z) / 11.6, 0, 1);
+      const targetY = this.activeFloor * FLOOR_HEIGHT + progress * FLOOR_HEIGHT;
+      player.setBaseY(targetY);
+      if (progress >= 0.985) {
+        const nextFloor = this.activeFloor + 1;
+        this.setFloor(nextFloor, { reposition: false, announce: false });
+        player.position.set(TOWER_X + 2.5, nextFloor * FLOOR_HEIGHT, TOWER_Z - 18.8);
+        this.onToast(`به طبقه ${nextFloor} رسیدی`);
+      }
+      return;
+    }
+    if (this.activeFloor > 0 && x < -0.72 && x > -4.28 && z <= -7.2 && z >= -18.8) {
+      const progress = clamp((z + 18.8) / 11.6, 0, 1);
+      const targetY = this.activeFloor * FLOOR_HEIGHT - progress * FLOOR_HEIGHT;
+      player.setBaseY(targetY);
+      if (progress >= 0.985) {
+        const nextFloor = this.activeFloor - 1;
+        this.setFloor(nextFloor, { reposition: false, announce: false });
+        player.position.set(TOWER_X - 2.5, nextFloor * FLOOR_HEIGHT, TOWER_Z - 7.2);
+        this.onToast(nextFloor === 0 ? 'به لابی اصلی برگشتی' : `به طبقه ${nextFloor} رسیدی`);
+      }
+    }
+  }
   buildLobby(group) {
     const m = this.materials;
     this.addFloorShell(group, 0);
@@ -523,16 +622,13 @@ export class TIALabTower {
       this.interactions[0].push({ type: 'info', x: localWorldX(kiosk.x), z: localWorldZ(kiosk.z), radius: 2.8, label: kiosk.title, info: kiosk.info });
     }
 
-    // Interactive building map.
-    box(5.6, 0.12, 0.18, m.purpleBright, 0, 4.1, -21.0, group);
-    this.addTextPlane('نقشه ساختمان', 7, 1.2, 0, 3.2, -20.9, group, {
-      background: '#120b29', border: '#8b6cff', color: '#ffffff', width: 620, height: 120, font: '800 42px Vazirmatn, Arial'
+    // Compact floor directory beside the stair core. The full floor name stays in the HUD.
+    this.addTextPlane('راهنمای طبقات', 3.8, 0.9, 6.0, 2.8, -20.85, group, {
+      background: '#120b29', border: '#8b6cff', color: '#ffffff', width: 520, height: 120, font: '800 38px Vazirmatn, Arial'
     });
-    const mapRows = ['۱۰ دانش‌نامه', '۹ هوش مصنوعی', '۸ علم داده', '۷ فناوری', '۶ فضا', '۵ زمین', '۴ شیمی', '۳ زیست', '۲ فیزیک', '۱ ریاضی'];
-    mapRows.forEach((row, i) => {
-      this.addTextPlane(row, 6.4, 0.42, 0, 5.6 - i * 0.43, -20.85, group, {
-        background: '#16102e', color: '#cfc2ff', width: 560, height: 54, font: '700 28px Vazirmatn, Arial'
-      });
+    this.interactions[0].push({
+      type: 'info', x: localWorldX(6), z: localWorldZ(-18.8),
+      radius: 2.5, label: 'راهنمای طبقات', info: 'facilities'
     });
 
     // Lounge seating and planters.
@@ -640,6 +736,7 @@ export class TIALabTower {
     const target = clamp(Math.round(floor), 0, MAX_FLOOR);
     this.activeFloor = target;
     for (let i = 0; i < this.floorGroups.length; i++) this.floorGroups[i].visible = this.inside && i === target;
+    if (this.elevatorCar && !this.elevatorRide) this.elevatorCar.position.y = target * FLOOR_HEIGHT;
     if (this.player) {
       this.player.setBaseY(target * FLOOR_HEIGHT);
       this.player.setStaticColliders(this.getFloorColliders(target));
@@ -720,11 +817,7 @@ export class TIALabTower {
       return { message: 'آسانسور TIA LAB' };
     }
     if (item.type === 'stairs') {
-      const next = player.position.y < 0 ? 0 : 0;
-      void next;
-      const direction = this.activeFloor >= MAX_FLOOR ? -1 : 1;
-      this.setFloor(this.activeFloor + direction);
-      return { message: direction > 0 ? 'یک طبقه بالا رفتی' : 'یک طبقه پایین رفتی' };
+      return { message: item.direction === 'down' ? 'از راه‌پله سمت چپ به پایین حرکت کن' : 'از راه‌پله سمت راست به بالا حرکت کن' };
     }
     if (item.type === 'info') {
       this.ui.openInfo(item.info, item.label);
@@ -753,6 +846,24 @@ export class TIALabTower {
       });
     }
     if (!player) return;
+    if (this.elevatorRide) {
+      const ride = this.elevatorRide;
+      ride.elapsed += delta;
+      const t = clamp(ride.elapsed / ride.duration, 0, 1);
+      const eased = t * t * (3 - 2 * t);
+      const y = THREE.MathUtils.lerp(ride.from, ride.to, eased) * FLOOR_HEIGHT;
+      if (this.elevatorCar) this.elevatorCar.position.y = y;
+      player.position.set(TOWER_X - 2.4, y, TOWER_Z - 21.35);
+      player.setBaseY(y);
+      if (t >= 1) {
+        const target = ride.to;
+        this.elevatorRide = null;
+        this.setFloor(target, { reposition: false, announce: false });
+        this.setElevatorDoorState(target, true);
+        this.onToast(target === 0 ? 'آسانسور به لابی رسید' : `آسانسور به طبقه ${target} رسید`);
+      }
+      return;
+    }
     if (!this.inside) {
       if (player.baseY > 0.1) player.setBaseY(0);
       const nearDoor = Math.abs(player.position.x - localWorldX(0)) < 3.2
@@ -764,7 +875,8 @@ export class TIALabTower {
         this.exit(player);
       }
     }
-    // Elevator floor indicator is animated by the active floor group's emissive strips.
+    this.updateStairTraversal(player);
+    // Elevator floor indicator follows the moving cabin.
     this.elevatorProgress = THREE.MathUtils.damp(this.elevatorProgress, this.activeFloor, 5, delta);
   }
 }
@@ -823,10 +935,10 @@ class TowerUI {
       const data = floor === 0 ? { title: 'لابی اصلی', icon: '◉' } : this.tower.floors[floor];
       buttons.push(`<button data-floor="${floor}" class="${floor === this.tower.activeFloor ? 'active' : ''}"><b>${data.icon || floor}</b><span>${data.title}</span><small>${floor === 0 ? 'همکف' : 'طبقه ' + floor}</small></button>`);
     }
-    this.content.innerHTML = `<div class="tower-elevator-grid">${buttons.join('')}</div><p class="tower-note">دکمه‌ها را بزن تا بازیکن به طبقه انتخاب‌شده برود. آسانسور در همه طبقات در دسترس است.</p>`;
+    this.content.innerHTML = `<div class="tower-elevator-grid">${buttons.join('')}</div><p class="tower-note">کابین بین طبقات حرکت می‌کند و در طبقه مقصد درها باز می‌شوند.</p>`;
     this.content.querySelectorAll('[data-floor]').forEach(button => {
       button.addEventListener('click', () => {
-        this.tower.setFloor(Number(button.dataset.floor));
+        this.tower.startElevatorRide(Number(button.dataset.floor));
         this.close();
       });
     });

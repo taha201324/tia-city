@@ -81,16 +81,49 @@ try {
   check('Each floor has a vertical level and colliders', floors.every(item => item.baseY === item.floor * 7 && item.colliders > 8), JSON.stringify(floors.map(item => [item.floor, item.baseY, item.colliders])));
   check('Each floor has four laboratories', floors.every(item => item.labs === 4), floors.map(item => item.labs).join(','));
 
+  const elevatorRide = await page.evaluate(() => {
+    const game = window.TIA_CITY_TEST;
+    const t = game.tower;
+    t.setFloor(0, { announce: false });
+    t.startElevatorRide(6);
+    for (let i = 0; i < 180; i++) t.update(1 / 60, game.player, false, i / 60);
+    return {
+      floor: t.activeFloor,
+      carY: t.elevatorCar?.position.y,
+      moving: t.isElevatorMoving,
+      door: t.elevatorDoorPanels[6]?.left.position.x
+    };
+  });
+  check('Elevator cabin physically travels to the selected floor', elevatorRide.floor === 6 && elevatorRide.carY === 42 && !elevatorRide.moving, JSON.stringify(elevatorRide));
+
   const stair = await page.evaluate(() => {
     const game = window.TIA_CITY_TEST;
     const t = game.tower;
+    const player = game.player;
     t.setFloor(3, { announce: false });
-    game.player.position.set(107.5, 21, 86.8);
+    player.position.set(107.5, 21, 97.8);
     const before = t.activeFloor;
-    const result = t.interact(game.player);
-    return { before, after: t.activeFloor, message: result.message };
+    for (let i = 0; i <= 60; i++) {
+      player.position.z = 97.8 - (11.6 * i / 60);
+      t.updateStairTraversal(player);
+    }
+    return { before, after: t.activeFloor, y: player.baseY, x: player.position.x, z: player.position.z };
   });
-  check('Stairs move the player between floors', stair.after === stair.before + 1, JSON.stringify(stair));
+  check('Player can physically climb the stair flight to the next floor', stair.after === stair.before + 1 && stair.y === 28, JSON.stringify(stair));
+
+  const stairDown = await page.evaluate(() => {
+    const game = window.TIA_CITY_TEST;
+    const t = game.tower;
+    const player = game.player;
+    t.setFloor(4, { announce: false });
+    player.position.set(102.5, 28, 86.2);
+    for (let i = 0; i <= 60; i++) {
+      player.position.z = 86.2 + (11.6 * i / 60);
+      t.updateStairTraversal(player);
+    }
+    return { floor: t.activeFloor, y: player.baseY };
+  });
+  check('Player can descend the stairs to the previous floor', stairDown.floor === 3 && stairDown.y === 21, JSON.stringify(stairDown));
 
   const lab = await page.evaluate(() => {
     const game = window.TIA_CITY_TEST;

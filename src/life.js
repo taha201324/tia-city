@@ -509,8 +509,8 @@ export class CityLife {
     this.peopleVariantNames = [];
     this.elapsed = 0;
     this.night = false;
-    this.activePedestrians = 22;
-    this.activeTraffic = 21;
+    this.activePedestrians = 28;
+    this.activeTraffic = 27;
     this.pedestrianGridCell = 4;
     this.cabinPitch = 0;
     this.cabinRoll = 0;
@@ -534,7 +534,11 @@ export class CityLife {
       { axis: 'x', roadLine: 70, dir: 1, lane: 73.1 },
       { axis: 'x', roadLine: 70, dir: -1, lane: 66.9 },
       { axis: 'z', roadLine: -70, dir: 1, lane: -73.1 },
-      { axis: 'z', roadLine: -70, dir: -1, lane: -66.9 }
+      { axis: 'z', roadLine: -70, dir: -1, lane: -66.9 },
+      { axis: 'z', roadLine: 140, dir: 1, lane: 136.9 },
+      { axis: 'z', roadLine: 140, dir: -1, lane: 143.1 },
+      { axis: 'x', roadLine: -140, dir: 1, lane: -136.9 },
+      { axis: 'x', roadLine: -140, dir: -1, lane: -143.1 }
     ];
     let index = 0;
     for (const lane of lanes) {
@@ -685,7 +689,7 @@ export class CityLife {
     // Five idle people first, then walkers, so the economy preset still shows
     // a lively sidewalk with at least six walkers in its active range.
     for (const spot of idleSpots.slice(0, 5)) addIdle(spot);
-    while (index < 29) {
+    while (index < 37) {
       const lane = lanes[index % lanes.length];
       const offset = 0.18 * (((index * 7) % 5) - 2);
       const coord = lane.coord + offset;
@@ -759,7 +763,7 @@ export class CityLife {
         else slot.idleAction.setEffectiveWeight(0);
         this.scene.add(slot.holder);
       }
-      this.realPeopleLoaded = this.people.length === 32 && this.people.every(person => person.model);
+      this.realPeopleLoaded = this.people.length === 40 && this.people.every(person => person.model);
       if (!this.realPeopleLoaded) throw new Error('Not every pedestrian slot received a model.');
       return true;
     } catch (error) {
