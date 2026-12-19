@@ -175,7 +175,23 @@ async function run() {
   await page.goto(baseUrl, { waitUntil: 'domcontentloaded', timeout: 90000 });
   await waitFor(() => Boolean(window.TIA_CITY_TEST), null, 120000);
   await waitFor(() => document.querySelector('#loading')?.classList.contains('hidden'), null, 60000);
-  await waitFor(() => window.TIA_CITY_TEST?.realPeopleLoaded || window.TIA_CITY_TEST?.realPeopleError, null, 60000);
+  const loadedAssets = await page.evaluate(async () => {
+    const game = window.TIA_CITY_TEST;
+    const [peopleReady, treesReady] = await Promise.all([
+      game.life.peopleReady,
+      game.city.treeReady
+    ]);
+    return {
+      peopleReady,
+      treesReady,
+      peopleSource: game.realPeopleSource,
+      peopleVariants: game.realPeopleVariantCount,
+      treeVariants: game.city.realTreeVariants
+    };
+  });
+  assert(loadedAssets.peopleReady && loadedAssets.treesReady, 'Real character/tree asset load did not complete: ' + JSON.stringify(loadedAssets));
+  assert(loadedAssets.peopleSource === 'vinish-cc-by-4.0' && loadedAssets.peopleVariants >= 4, 'Textured civilian variants are missing: ' + JSON.stringify(loadedAssets));
+  assert(loadedAssets.treeVariants >= 2, 'Real tree variants are missing: ' + JSON.stringify(loadedAssets));
 
   await page.evaluate(() => {
     const state = window.TIA_CITY_TEST;
