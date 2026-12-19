@@ -1,0 +1,94 @@
+name: TIA LAB Tower QA
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tia-lab-tower-qa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tower:
+    name: Tower tests, facade screenshots and before/after comparison
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies and Chromium
+        run: |
+          npm install
+          npx playwright install --with-deps chromium
+
+      - name: Static build verification
+        run: npm run build
+
+      - name: Collision regression test
+        run: npm run test:collision
+
+      - name: Start local game server
+        run: |
+          python3 -m http.server 8000 > /tmp/tia-city-http.log 2>&1 &
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:8000/ > /dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat /tmp/tia-city-http.log
+          exit 1
+
+      - name: Tower functional test (floors, labs, elevator, stairs, entry and exit)
+        id: tower
+        run: npm run test:tower 2>&1 | tee /tmp/tower-test.log
+
+      - name: Facade screenshots of this commit
+        id: facade
+        if: ${{ !cancelled() }}
+        env:
+          BASE_URL: http://127.0.0.1:8000
+        run: node tests/tower-facade-visual.mjs 2>&1 | tee /tmp/facade-after.log
+
+      - name: Existing tower screenshots (exterior, lobby, ten floors, three labs)
+        if: ${{ !cancelled() }}
+        env:
+          BASE_URL: http://127.0.0.1:8000
+        run: npm run test:tower:visual 2>&1 | tee /tmp/tower-visual.log
+
+      - name: Facade screenshots of main (before)
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        env:
+          BASE_URL: http://127.0.0.1:8000
+          FACADE_OUT: artifacts/before
+        run: |
+          git checkout origin/main -- src/tower.js
+          node tests/tower-facade-visual.mjs 2>&1 | tee /tmp/facade-before.log
+          git checkout HEAD -- src/tower.js
+
+      - name: Collect logs
+        if: always()
+        run: |
+          mkdir -p artifacts/screenshots
+          for f in tower-test facade-after facade-before tower-visual tia-city-http; do
+            if [ -f /tmp/$f.log ]; then cp /tmp/$f.log artifacts/screenshots/$f.log; fi
+          done
+
+      - name: Upload screenshots and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tia-lab-tower-qa-${{ github.run_number }}
+          path: artifacts/
+          if-no-files-found: warn
+          retention-days: 30
