@@ -4,6 +4,15 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinnedModel } from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
+const REAL_PEOPLE_ASSETS = [
+  { name: 'casual-man', url: 'https://models.vinish.dev/people/casual-man.glb' },
+  { name: 'casual-woman', url: 'https://models.vinish.dev/people/casual-woman.glb' },
+  { name: 'business-man', url: 'https://models.vinish.dev/people/business-man.glb' },
+  { name: 'business-woman', url: 'https://models.vinish.dev/people/business-woman.glb' },
+  { name: 'construction-worker', url: 'https://models.vinish.dev/people/construction-worker.glb' },
+  { name: 'doctor', url: 'https://models.vinish.dev/people/doctor.glb' }
+];
+
 const HUMAN_MODEL_URL = './assets/people/quaternius-human.glb';
 const CAR_COLORS = [0xd8d9da, 0x2a2d31, 0x8f979d, 0xb43a34, 0x2f5680, 0xc9b28c, 0x3f6a55, 0x6e7377];
 const SKIN_TONES = [0xf0c8a0, 0xd9a878, 0xb98a60, 0x8d6242, 0xf5d6b8];
@@ -362,6 +371,42 @@ function createVehicle(scene, { type = 'sedan', color, x = 0, z = 0, heading = 0
   return vehicle;
 }
 
+function setupTexturedPedestrianModel(gltf, slot, index) {
+  const walkClip = gltf.animations.find(clip => /walk/i.test(clip.name)) || gltf.animations[0];
+  const idleClip = gltf.animations.find(clip => /idle/i.test(clip.name)) || walkClip;
+  const sourceBounds = new THREE.Box3().setFromObject(gltf.scene);
+  const sourceSize = sourceBounds.getSize(new THREE.Vector3());
+  const sourceCenter = sourceBounds.getCenter(new THREE.Vector3());
+  if (!Number.isFinite(sourceSize.y) || sourceSize.y < 0.1) throw new Error('Invalid real pedestrian model bounds.');
+  const model = cloneSkinnedModel(gltf.scene);
+  const scaleJitter = 0.96 + ((index * 17) % 9) / 100;
+  const humanScale = (1.72 / sourceSize.y) * scaleJitter;
+  model.scale.multiplyScalar(humanScale);
+  model.position.set(
+    -sourceCenter.x * humanScale,
+    -sourceBounds.min.y * humanScale,
+    -sourceCenter.z * humanScale
+  );
+  model.rotation.y = 0;
+  model.traverse(object => {
+    if (!object.isMesh) return;
+    object.castShadow = slot.kind !== 'idle';
+    object.receiveShadow = true;
+    object.frustumCulled = false;
+  });
+  const holder = new THREE.Group();
+  holder.add(model);
+  holder.position.set(slot.x, 0.055, slot.z);
+  holder.visible = false;
+  return {
+    holder,
+    model,
+    modelHeight: sourceSize.y * humanScale,
+    walkClip,
+    idleClip
+  };
+}
+
 function setupPedestrianModel(gltf, slot, index) {
   const walkClip = gltf.animations.find(clip => /walk/i.test(clip.name)) || gltf.animations[0];
   const idleClip = gltf.animations.find(clip => /idle/i.test(clip.name)) || walkClip;
@@ -438,6 +483,9 @@ export class CityLife {
     this.people = [];
     this.realPeopleLoaded = false;
     this.realPeopleError = null;
+    this.realPeopleSource = 'pending';
+    this.realPeopleVariantCount = 0;
+    this.peopleVariantNames = [];
     this.elapsed = 0;
     this.night = false;
     this.activePedestrians = 22;
@@ -638,17 +686,43 @@ export class CityLife {
   async loadRealPeople() {
     try {
       const loader = new GLTFLoader();
-      const gltf = await loader.loadAsync(HUMAN_MODEL_URL);
-      if (!gltf.scene || !gltf.animations?.length) throw new Error('The local human asset has no rigged animation clips.');
-      const bounds = new THREE.Box3().setFromObject(gltf.scene);
-      const height = bounds.getSize(new THREE.Vector3()).y;
-      if (!Number.isFinite(height) || height < 0.1) throw new Error('The rigged human GLB has invalid model bounds.');
+      const remoteResults = await Promise.allSettled(
+        REAL_PEOPLE_ASSETS.map(async asset => ({
+          ...asset,
+          gltf: await loader.loadAsync(asset.url)
+        }))
+      );
+      const remoteVariants = remoteResults
+        .filter(result => result.status === 'fulfilled')
+        .map(result => result.value)
+        .filter(item => item.gltf?.scene && item.gltf.animations?.length);
 
+      let variants = remoteVariants;
+      this.realPeopleSource = 'vinish-cc-by-4.0';
+      if (variants.length < 4) {
+        this.realPeopleError = remoteResults
+          .map((result, index) => result.status === 'rejected'
+            ? REAL_PEOPLE_ASSETS[index].name + ': ' + (result.reason?.message || String(result.reason))
+            : null)
+          .filter(Boolean)
+          .join('; ') || 'Fewer than four textured people models loaded.';
+        const fallback = await loader.loadAsync(HUMAN_MODEL_URL);
+        if (!fallback.scene || !fallback.animations?.length) throw new Error('The local fallback human asset has no rigged animation clips.');
+        variants = [{ name: 'quaternius-local-fallback', url: HUMAN_MODEL_URL, gltf: fallback }];
+        this.realPeopleSource = 'quaternius-local-fallback';
+      }
+
+      this.peopleVariantNames = variants.map(item => item.name);
+      this.realPeopleVariantCount = variants.length;
       for (const slot of this.people) {
-        const built = setupPedestrianModel(gltf, slot, slot.index);
+        const variant = variants[(slot.index * 5 + (slot.kind === 'idle' ? 1 : 0)) % variants.length];
+        const built = variant.name === 'quaternius-local-fallback'
+          ? setupPedestrianModel(variant.gltf, slot, slot.index)
+          : setupTexturedPedestrianModel(variant.gltf, slot, slot.index);
         slot.holder = built.holder;
         slot.model = built.model;
         slot.modelHeight = built.modelHeight;
+        slot.modelVariant = variant.name;
         slot.mixer = new THREE.AnimationMixer(built.model);
         slot.idleAction = slot.mixer.clipAction(built.idleClip);
         slot.idleAction.play();
@@ -661,13 +735,14 @@ export class CityLife {
         this.scene.add(slot.holder);
       }
       this.realPeopleLoaded = this.people.length === 32 && this.people.every(person => person.model);
-      return this.realPeopleLoaded;
+      if (!this.realPeopleLoaded) throw new Error('Not every pedestrian slot received a model.');
+      return true;
     } catch (error) {
       this.realPeopleError = error?.message || String(error);
       for (const slot of this.people) {
         if (slot.holder) slot.holder.visible = false;
       }
-      console.warn('TIA CITY local pedestrian asset could not be loaded:', this.realPeopleError);
+      console.warn('TIA CITY pedestrian models could not be loaded:', this.realPeopleError);
       return false;
     }
   }
