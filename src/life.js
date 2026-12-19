@@ -681,7 +681,13 @@ export class CityLife {
       if (!vehicle.active || !vehicle.group.visible) continue;
       const distance = Math.hypot(vehicle.group.position.x - position.x, vehicle.group.position.z - position.z);
       if (distance > 30) continue;
-      result.push({ x: vehicle.group.position.x, z: vehicle.group.position.z, radius: Math.max(vehicle.halfWidth, vehicle.halfLength) + 0.25, type: 'vehicle' });
+      result.push({
+        x: vehicle.group.position.x,
+        z: vehicle.group.position.z,
+        radius: Math.max(vehicle.halfWidth, vehicle.halfLength) + 0.25,
+        type: 'vehicle',
+        vehicle
+      });
     }
     for (const person of this.people) {
       if (!person.holder || !person.holder.visible || person.index >= this.activePedestrians) continue;
@@ -782,8 +788,10 @@ export class CityLife {
 
     const dirX = Math.sin(vehicle.heading);
     const dirZ = Math.cos(vehicle.heading);
-    const nextX = vehicle.group.position.x + dirX * vehicle.driveSpeed * delta;
-    const nextZ = vehicle.group.position.z + dirZ * vehicle.driveSpeed * delta;
+    const startX = vehicle.group.position.x;
+    const startZ = vehicle.group.position.z;
+    const nextX = startX + dirX * vehicle.driveSpeed * delta;
+    const nextZ = startZ + dirZ * vehicle.driveSpeed * delta;
     const cos = Math.cos(vehicle.heading);
     const sin = Math.sin(vehicle.heading);
     const offsets = [
@@ -794,14 +802,46 @@ export class CityLife {
       [-vehicle.halfWidth * 0.85, -vehicle.halfLength * 0.9]
     ];
     let blocked = false;
-    for (const [ox, oz] of offsets) {
-      const wx = nextX + ox * cos + oz * sin;
-      const wz = nextZ - ox * sin + oz * cos;
-      const nearby = querySpatialGrid(this.staticGrid, wx, wz, 0.7);
-      for (const box of nearby) {
-        if (circleIntersectsAABB(wx, wz, 0.35, box)) { blocked = true; break; }
+    const travelX = nextX - startX;
+    const travelZ = nextZ - startZ;
+    const sweepSteps = Math.max(1, Math.ceil(Math.hypot(travelX, travelZ) / 0.3));
+    for (let step = 1; step <= sweepSteps && !blocked; step++) {
+      const progress = step / sweepSteps;
+      const sampleX = startX + travelX * progress;
+      const sampleZ = startZ + travelZ * progress;
+      for (const [ox, oz] of offsets) {
+        const wx = sampleX + ox * cos + oz * sin;
+        const wz = sampleZ - ox * sin + oz * cos;
+        const nearby = querySpatialGrid(this.staticGrid, wx, wz, 0.7);
+        for (const box of nearby) {
+          if (circleIntersectsAABB(wx, wz, 0.35, box)) { blocked = true; break; }
+        }
+        if (blocked) break;
       }
       if (blocked) break;
+      for (const other of this.vehicles) {
+        if (other === vehicle || !other.active || !other.group.visible) continue;
+        const dx = other.group.position.x - sampleX;
+        const dz = other.group.position.z - sampleZ;
+        const lx = dx * cos - dz * sin;
+        const lz = dx * sin + dz * cos;
+        if (Math.abs(lx) < vehicle.halfWidth + other.halfWidth + 0.08 && Math.abs(lz) < (vehicle.halfLength + other.halfLength) * 0.9 + 0.08) {
+          blocked = true;
+          break;
+        }
+      }
+      if (blocked) break;
+      for (const person of this.people) {
+        if (!person.holder || !person.holder.visible || person.index >= this.activePedestrians) continue;
+        const dx = person.x - sampleX;
+        const dz = person.z - sampleZ;
+        const lx = dx * cos - dz * sin;
+        const lz = dx * sin + dz * cos;
+        if (Math.abs(lx) < vehicle.halfWidth + 0.45 && Math.abs(lz) < vehicle.halfLength + 0.45) {
+          blocked = true;
+          break;
+        }
+      }
     }
     if (!blocked) {
       for (const other of this.vehicles) {
