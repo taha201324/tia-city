@@ -5,7 +5,7 @@ import { clone as cloneSkinnedModel } from 'three/addons/utils/SkeletonUtils.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const REAL_PEOPLE_ASSETS = [
-  { name: 'casual-man', url: 'https://models.vinish.dev/people/casual-man.glb' },
+  { name: 'casual-man', url: './assets/people-real/casual-man.glb' },
   { name: 'casual-woman', url: 'https://models.vinish.dev/people/casual-woman.glb' },
   { name: 'business-man', url: 'https://models.vinish.dev/people/business-man.glb' },
   { name: 'business-woman', url: 'https://models.vinish.dev/people/business-woman.glb' },
