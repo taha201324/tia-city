@@ -825,6 +825,9 @@ export function buildCity(scene) {
       const side = { cellBuildings: 0 };
       if (cx === 35 && cz === 35) {
         buildPark(scene, cx, cz, nearBatch);
+      } else if (cx === 105 && cz === 105) {
+        // TIA LAB tower occupies this block; the tower module builds it.
+        continue;
       } else {
         for (const sx of [-1, 1]) {
           for (const sz of [-1, 1]) {

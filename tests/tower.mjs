@@ -1,0 +1,152 @@
+import { chromium } from 'playwright';
+
+const baseUrl = process.env.BASE_URL || 'http://127.0.0.1:8000';
+const results = [];
+const errors = [];
+function check(name, condition, detail = '') {
+  results.push({ name, pass: Boolean(condition), detail });
+  console.log(`[${condition ? 'PASS' : 'FAIL'}] ${name}${detail ? ' — ' + detail : ''}`);
+}
+
+const browser = await chromium.launch({
+  headless: true,
+  args: ['--no-sandbox', '--use-gl=swiftshader', '--enable-webgl', '--enable-unsafe-swiftshader', '--disable-dev-shm-usage']
+});
+const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+page.on('pageerror', error => errors.push(error.message));
+page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+
+try {
+  await page.goto(baseUrl, { waitUntil: 'domcontentloaded', timeout: 90000 });
+  await page.waitForFunction(() => Boolean(window.TIA_CITY_TEST?.tower), null, { timeout: 120000, polling: 250 });
+  await page.waitForFunction(() => window.TIA_CITY_TEST?.realPeopleLoaded || window.TIA_CITY_TEST?.realPeopleError, null, { timeout: 60000, polling: 250 });
+
+  const presence = await page.evaluate(() => {
+    const t = window.TIA_CITY_TEST.tower;
+    return {
+      exists: Boolean(t),
+      x: t.group.position.x,
+      z: t.group.position.z,
+      visible: t.group.visible,
+      floors: t.floors.length,
+      labs: t.labs.length,
+      colliders: t.cityColliders.length
+    };
+  });
+  check('TIA LAB tower exists in the city', presence.exists && presence.visible && presence.x === 105 && presence.z === 105, JSON.stringify({ x: presence.x, z: presence.z }));
+  check('Tower has lobby and ten science floors', presence.floors === 11, String(presence.floors));
+  check('Tower has forty interactive laboratories', presence.labs === 40, String(presence.labs));
+
+  const entry = await page.evaluate(() => {
+    const game = window.TIA_CITY_TEST;
+    const player = game.player;
+    player.position.set(105, 0, 140);
+    player.setBaseY(0);
+    player.yaw = 0;
+    player.velocity.set(0, 0, 0);
+    player.setStaticColliders(game.city.colliders);
+    game.keys.clear();
+    game.keys.add('KeyW');
+    let enteredAt = null;
+    for (let i = 0; i < 240; i++) {
+      player.update(1 / 60, game.keys, true);
+      game.tower.update(1 / 60, player, false, i / 60);
+      if (game.tower.inside) { enteredAt = i / 60; break; }
+    }
+    game.keys.clear();
+    return { inside: game.tower.inside, enteredAt, baseY: player.baseY, floor: game.tower.activeFloor, colliders: game.tower.getFloorColliders(0).length };
+  });
+  check('Player can walk through the main door into the tower lobby', entry.inside && entry.enteredAt !== null && entry.floor === 0, JSON.stringify(entry));
+  check('Lobby has real wall and prop colliders', entry.colliders > 8, String(entry.colliders));
+
+  const floors = await page.evaluate(() => {
+    const game = window.TIA_CITY_TEST;
+    const t = game.tower;
+    const visited = [];
+    for (let floor = 1; floor <= 10; floor++) {
+      t.setFloor(floor, { announce: false });
+      visited.push({
+        floor,
+        active: t.activeFloor,
+        baseY: game.player.baseY,
+        colliders: t.getFloorColliders(floor).length,
+        groupVisible: t.floorGroups[floor].visible,
+        title: t.floors[floor].title,
+        labs: t.floors[floor].labs.length
+      });
+    }
+    return visited;
+  });
+  check('Elevator reaches all ten science floors', floors.every(item => item.active === item.floor), floors.map(item => item.floor).join(','));
+  check('Each floor has a vertical level and colliders', floors.every(item => item.baseY === item.floor * 7 && item.colliders > 8), JSON.stringify(floors.map(item => [item.floor, item.baseY, item.colliders])));
+  check('Each floor has four laboratories', floors.every(item => item.labs === 4), floors.map(item => item.labs).join(','));
+
+  const stair = await page.evaluate(() => {
+    const game = window.TIA_CITY_TEST;
+    const t = game.tower;
+    t.setFloor(3, { announce: false });
+    game.player.position.set(107.5, 21, 86.8);
+    const before = t.activeFloor;
+    const result = t.interact(game.player);
+    return { before, after: t.activeFloor, message: result.message };
+  });
+  check('Stairs move the player between floors', stair.after === stair.before + 1, JSON.stringify(stair));
+
+  const lab = await page.evaluate(() => {
+    const game = window.TIA_CITY_TEST;
+    const t = game.tower;
+    t.setFloor(2, { announce: false });
+    const target = t.floors[2].labs[1];
+    const station = t.interactions[2].find(item => item.type === 'lab' && item.lab.id === target.id);
+    game.player.position.set(station.x, 14, station.z);
+    const result = t.interact(game.player);
+    const panel = document.querySelector('#towerPanel');
+    return {
+      message: result.message,
+      open: t.ui.isOpen,
+      panelVisible: Boolean(panel && !panel.classList.contains('hidden')),
+      title: document.querySelector('#towerPanelTitle')?.textContent || '',
+      experiment: document.querySelector('#towerExperiment')?.innerHTML.length || 0,
+      lab: target.title
+    };
+  });
+  check('Laboratory interaction opens a real experiment panel', lab.open && lab.panelVisible && lab.title === lab.lab && lab.experiment > 100, JSON.stringify(lab));
+
+  const close = await page.evaluate(() => {
+    const game = window.TIA_CITY_TEST;
+    game.tower.ui.close();
+    return { open: game.tower.ui.isOpen };
+  });
+  check('Laboratory panel closes cleanly', !close.open);
+
+  const exit = await page.evaluate(() => {
+    const game = window.TIA_CITY_TEST;
+    const t = game.tower;
+    const player = game.player;
+    t.setFloor(0, { announce: false });
+    player.position.set(105, 0, 125);
+    player.yaw = Math.PI;
+    player.velocity.set(0, 0, 0);
+    game.keys.clear();
+    game.keys.add('KeyW');
+    let leftAt = null;
+    for (let i = 0; i < 240; i++) {
+      player.update(1 / 60, game.keys, true);
+      t.update(1 / 60, player, false, i / 60);
+      if (!t.inside) { leftAt = i / 60; break; }
+    }
+    game.keys.clear();
+    return { inside: t.inside, leftAt, baseY: player.baseY, z: player.position.z, colliders: player.colliders.length };
+  });
+  check('Player can walk back out to the city', !exit.inside && exit.leftAt !== null && exit.baseY === 0 && exit.z > 129, JSON.stringify(exit));
+
+  check('No console or page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
+  const passed = results.filter(result => result.pass).length;
+  console.log(`\nTower summary: ${JSON.stringify({ passed, failed: results.length - passed })}`);
+  if (passed !== results.length) process.exitCode = 1;
+} catch (error) {
+  console.error('Tower test crashed:', error);
+  process.exitCode = 1;
+} finally {
+  await browser.close();
+}

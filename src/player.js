@@ -8,6 +8,7 @@ export class FirstPersonPlayer {
     this.collisionGrid = buildSpatialGrid(this.colliders, 12);
     this.dynamicColliders = [];
     this.position = new THREE.Vector3(9.0, 0, 20.5);
+    this.baseY = 0;
     this.velocity = new THREE.Vector3();
     this.yaw = Math.PI;
     this.pitch = 0;
@@ -34,7 +35,7 @@ export class FirstPersonPlayer {
     this.speed = 0;
     this.isRunning = false;
     this.camera.rotation.order = 'YXZ';
-    this.camera.position.set(this.position.x, this.eyeHeight, this.position.z);
+    this.camera.position.set(this.position.x, this.baseY + this.eyeHeight, this.position.z);
     this.applyRotation();
   }
 
@@ -78,6 +79,15 @@ export class FirstPersonPlayer {
       if (Math.hypot(x - other.x, z - other.z) < radius + (other.radius || 0.4)) return true;
     }
     return false;
+  }
+
+  setBaseY(value) {
+    this.baseY = Number.isFinite(value) ? value : 0;
+    this.jumpHeight = 0;
+    this.verticalVelocity = 0;
+    this.onGround = true;
+    this.position.y = this.baseY;
+    this.camera.position.y = this.baseY + this.eyeHeight;
   }
 
   setCrouching(value) {
@@ -230,10 +240,10 @@ export class FirstPersonPlayer {
     const targetBob = Math.sin(this.gait * 2) * gaitAmount * (running ? 0.048 : 0.028);
     this.cameraBob = THREE.MathUtils.damp(this.cameraBob, targetBob, 11, delta);
 
-    this.position.y = 0;
+    this.position.y = this.baseY;
     this.camera.position.set(
       this.position.x,
-      this.eyeHeight + this.jumpHeight + this.cameraBob - this.landDip,
+      this.baseY + this.eyeHeight + this.jumpHeight + this.cameraBob - this.landDip,
       this.position.z
     );
     this.applyRotation();

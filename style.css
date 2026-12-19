@@ -148,3 +148,36 @@ button:focus-visible{outline:2px solid #c0b1ff;outline-offset:3px}
   .intro{margin-bottom:14px}
   .pause-card{padding-top:22px;padding-bottom:18px}
 }
+
+/* TIA LAB tower panels */
+.tower-panel{position:absolute;inset:0;z-index:45;display:grid;place-items:center;padding:24px;background:#05030fba;backdrop-filter:blur(16px)}
+.tower-card{width:min(880px,100%);max-height:calc(100vh - 48px);display:flex;flex-direction:column;border:1px solid #a78bfa66;border-radius:24px;background:linear-gradient(150deg,#160f33f7,#0b1020f7);box-shadow:0 30px 120px #000c,0 0 80px #6d4cff22;overflow:hidden;direction:rtl}
+.tower-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:22px 26px 16px;border-bottom:1px solid #ffffff18;background:linear-gradient(120deg,#24165799,#10162a99)}
+.tower-head h2{margin:4px 0 4px;font-size:28px;letter-spacing:-.5px;color:#fff}
+.tower-head p{margin:0;color:#b8a9e8;font-size:12px}
+.tower-panel-content{padding:22px 26px 28px;overflow-y:auto;min-height:260px}
+.tower-elevator-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.tower-elevator-grid button{display:grid;gap:3px;place-items:center;padding:14px 8px;border:1px solid #ffffff22;border-radius:14px;background:#ffffff0b;color:#e8e2ff;cursor:pointer;transition:.18s}
+.tower-elevator-grid button:hover,.tower-elevator-grid button.active{border-color:#b79cff;background:linear-gradient(150deg,#6f52d6,#3b2b82);box-shadow:0 8px 28px #6d4cff33;transform:translateY(-2px)}
+.tower-elevator-grid button b{font-size:22px;color:#d8c8ff}
+.tower-elevator-grid button span{font-size:12px;font-weight:800;color:#fff}
+.tower-elevator-grid button small{font-size:10px;color:#bfb1e8}
+.tower-note{margin:14px 0 0;color:#9d8fc7;font-size:11px;line-height:1.9}
+.tower-article p{margin:0 0 12px;color:#d8d2ee;font-size:13px;line-height:2}
+.tower-lead{margin:0 0 16px;color:#cfc3f4;font-size:13px;line-height:2}
+.tower-stat-row{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:18px}
+.tower-stat-row div{display:grid;gap:4px;place-items:center;padding:16px 8px;border:1px solid #ffffff18;border-radius:14px;background:#ffffff08}
+.tower-stat-row b{font-size:28px;color:#b79cff}
+.tower-stat-row span{font-size:11px;color:#b9afd8}
+.tower-canvas{display:block;width:100%;height:auto;border:1px solid #ffffff17;border-radius:14px;background:#0d1020;margin-bottom:12px}
+.tower-control{display:grid;grid-template-columns:minmax(100px,1fr) minmax(120px,2fr) 48px;align-items:center;gap:12px;padding:7px 0;color:#cfc3f4;font-size:12px}
+.tower-control input[type="range"]{accent-color:#8b6cff}
+.tower-control select{background:#151b30;color:#e9e3ff;border:1px solid #ffffff24;border-radius:8px;padding:7px 9px;font:inherit;font-size:12px}
+.tower-control b{text-align:left;color:#b79cff;font-size:11px;direction:ltr}
+.tower-button-row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}
+.tower-button-row button{border:1px solid #a78bfa55;border-radius:9px;background:#8b6cff24;color:#e4dbff;padding:8px 13px;font:inherit;font-size:11px;font-weight:700;cursor:pointer;transition:.18s}
+.tower-button-row button:hover{background:#8b6cff;color:#fff}
+.tower-article-row{display:flex;justify-content:space-between;gap:12px;padding:11px 13px;border-bottom:1px solid #ffffff12;color:#d8d2ee;font-size:12px}
+.tower-article-row b{color:#c9b8ff}
+.tower-search{width:100%;margin-bottom:10px;padding:10px 12px;border:1px solid #ffffff24;border-radius:10px;background:#ffffff0b;color:#fff;font:inherit;font-size:12px}
+@media(max-width:650px){.tower-panel{padding:10px}.tower-card{max-height:calc(100vh - 20px);border-radius:16px}.tower-head{padding:16px 16px 10px}.tower-head h2{font-size:21px}.tower-panel-content{padding:14px 16px 18px}.tower-control{grid-template-columns:1fr 1.5fr 42px}.tower-elevator-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}

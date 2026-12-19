@@ -8,6 +8,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { buildCity } from './world.js';
 import { FirstPersonPlayer } from './player.js';
 import { CityLife } from './life.js';
+import { TIALabTower } from './tower.js';
 
 const SETTINGS_KEY = 'tia-city-settings-v1';
 const TIME_PRESETS = [
@@ -200,6 +201,7 @@ scene.add(clouds);
 // ---------- City, player, life ----------
 scene.environmentIntensity = 0.5;
 const city = buildCity(scene);
+const tower = new TIALabTower(scene, city.colliders, { onToast: message => { if (message) showToast(message); } });
 const player = new FirstPersonPlayer(camera, city.colliders);
 const life = new CityLife(scene, city.colliders);
 
@@ -268,6 +270,7 @@ const state = {
   autoTime: settings.autoTime,
   weather: 'clear',
   night: false,
+  towerOpen: false,
   qualityIndex: settings.quality,
   showHud: false
 };
@@ -788,6 +791,8 @@ function updateBottomHint() {
   if (!hint) return;
   if (!state.hasStarted) hint.textContent = 'برای شروع بازی کلیک کن';
   else if (state.paused) hint.textContent = 'بازی متوقف است';
+  else if (tower.inside) hint.textContent = 'داخل TIA LAB  |  E آسانسور، پله یا آزمایشگاه  |  از در اصلی خارج شو';
+  else if (tower.isNearEntrance(player.position)) hint.textContent = 'E ورود به برج TIA LAB';
   else if (state.fallbackMode) hint.textContent = 'برای چرخش دوربین، موس را نگه دار و بکش';
   else hint.textContent = 'WASD حرکت  |  Shift دویدن  |  Space پرش  |  CTRL خم شدن  |  E تعامل  |  F خودرو  |  ESC منو';
 }
@@ -951,9 +956,26 @@ function interact() {
     showToast('برای تعامل پیاده شو');
     return;
   }
+  if (tower.inside || tower.isNearEntrance(player.position)) {
+    const towerResult = tower.interact(player);
+    showToast(towerResult.message);
+    return;
+  }
   const result = life.interact(player.position);
   showToast(result.message);
 }
+
+tower.onModalOpen = () => {
+  state.towerOpen = true;
+  keys.clear();
+  if (document.pointerLockElement) document.exitPointerLock();
+  updateBottomHint();
+};
+tower.onModalClose = () => {
+  state.towerOpen = false;
+  updateBottomHint();
+  if (state.hasStarted && !state.paused && !state.settingsOpen) requestPointerLock();
+};
 
 // ---------- Event wiring ----------
 document.querySelector('#startButton')?.addEventListener('click', startGame);
@@ -1031,7 +1053,7 @@ document.addEventListener('pointerlockchange', () => {
     setStartScreenVisible(false);
     setHudVisible(true);
     document.querySelector('#pauseScreen')?.classList.add('hidden');
-  } else if (state.hasStarted && !state.fallbackMode && !state.settingsOpen) {
+  } else if (state.hasStarted && !state.fallbackMode && !state.settingsOpen && !tower.ui.isOpen) {
     state.locked = false;
     keys.clear();
     player.setCrouching(false);
@@ -1122,6 +1144,7 @@ window.TIA_CITY_TEST = {
   city,
   player,
   life,
+  tower,
   keys,
   audio,
   get locked() { return state.locked; },
@@ -1143,6 +1166,9 @@ window.TIA_CITY_TEST = {
   get qualityIndex() { return state.qualityIndex; },
   get realPeopleLoaded() { return life.realPeopleLoaded; },
   get realPeopleError() { return life.realPeopleError; },
+  get towerUiOpen() { return tower.ui.isOpen; },
+  get inTower() { return tower.inside; },
+  get towerFloor() { return tower.activeFloor; },
   get renderMode() { return composer && QUALITY_PRESETS[state.qualityIndex].post ? 'postprocessed' : 'standard'; },
   get state() {
     return {
@@ -1156,7 +1182,10 @@ window.TIA_CITY_TEST = {
       driving: player.isDriving,
       crouching: player.isCrouching,
       fallbackMode: state.fallbackMode,
-      qualityIndex: state.qualityIndex
+      qualityIndex: state.qualityIndex,
+      inTower: tower.inside,
+      towerFloor: tower.activeFloor,
+      towerUiOpen: tower.ui.isOpen
     };
   },
   setWeather,
@@ -1208,21 +1237,23 @@ function animate() {
   const delta = Math.min((now - lastFrame) / 1000, 0.05);
   lastFrame = now;
 
-  const simulate = !state.paused && !state.settingsOpen;
+  const simulate = !state.paused && !state.settingsOpen && !tower.ui.isOpen;
   if (simulate) {
-    player.setDynamicColliders(life.getDynamicColliders(player.position));
+    player.setDynamicColliders(tower.inside ? [] : life.getDynamicColliders(player.position));
     elapsed += delta;
     if (state.autoTime) state.timeHours = (state.timeHours + delta * 0.025) % 24;
   }
 
-  const controlActive = state.locked && !state.paused && !state.settingsOpen;
+  const controlActive = state.locked && !state.paused && !state.settingsOpen && !tower.ui.isOpen;
   if (simulate && player.inVehicle) {
     life.driveVehicle(player.inVehicle, delta, controlActive ? keys : new Set(), player);
   }
   if (simulate) {
     player.update(delta, keys, controlActive);
+    tower.update(delta, player, state.night, elapsed);
     life.update(delta, elapsed, player.position);
     city.updateLOD(player.position);
+    if (rainPoints) rainPoints.visible = state.weather === 'rain' && !tower.inside;
   }
   applyTimeLighting();
   if (simulate) updateRain(delta);
