@@ -212,6 +212,7 @@ export class TIALabTower {
     this.scene = scene;
     this.cityColliders = cityColliders;
     this.onToast = options.onToast || (() => {});
+    this.onInteriorChange = options.onInteriorChange || (() => {});
     this.group = new THREE.Group();
     this.group.name = 'TIA_LAB_TOWER';
     this.group.position.set(TOWER_X, 0, TOWER_Z);
@@ -841,6 +842,7 @@ export class TIALabTower {
     this.player = player;
     this.inside = true;
     this.interior.visible = true;
+    this.onInteriorChange(true);
     this.setFloor(0, { announce: false });
     player.position.set(localWorldX(0), 0, localWorldZ(15));
     player.velocity.set(0, 0, 0);
@@ -855,6 +857,7 @@ export class TIALabTower {
     if (!this.inside || !player) return false;
     this.inside = false;
     this.interior.visible = false;
+    this.onInteriorChange(false);
     this.activeFloor = 0;
     player.position.set(localWorldX(0), 0, localWorldZ(30));
     player.velocity.set(0, 0, 0);
