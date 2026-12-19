@@ -484,10 +484,16 @@ export class TIALabTower {
     const stairHeight = 7.0;
     box(11.5, 0.22, 12.0, m.floor, stairX, -0.02, stairZ, group);
     box(11.5, 0.22, 12.0, m.wallDark, stairX, 7.08, stairZ, group);
-    box(0.42, 7.0, 12.0, stairWall, -19.75, 3.5, stairZ, group);
-    box(0.42, 7.0, 12.0, stairWall, -8.25, 3.5, stairZ, group);
+    for (const wallX of [-19.75, -8.25]) {
+      box(0.42, 7.0, 4.1, stairWall, wallX, 3.5, -3.75, group);
+      box(0.42, 7.0, 4.1, stairWall, wallX, 3.5, 3.75, group);
+      addCollider(this.floorColliders[floor], localWorldX(wallX), localWorldZ(-3.75), 0.42, 4.1);
+      addCollider(this.floorColliders[floor], localWorldX(wallX), localWorldZ(3.75), 0.42, 4.1);
+    }
     box(11.5, 7.0, 0.42, stairWall, stairX, 3.5, -5.8, group);
     box(11.5, 7.0, 0.42, stairWall, stairX, 3.5, 5.8, group);
+    addCollider(this.floorColliders[floor], localWorldX(stairX), localWorldZ(-5.8), 11.5, 0.42);
+    addCollider(this.floorColliders[floor], localWorldX(stairX), localWorldZ(5.8), 11.5, 0.42);
     // Door frames on both ends of the stair room. Sliding leaves are animated
     // independently and remain separate from static geometry merging.
     const stairDoors = [];
@@ -571,7 +577,7 @@ export class TIALabTower {
       if (progress >= 0.985) {
         const nextFloor = this.activeFloor + 1;
         this.setFloor(nextFloor, { reposition: false, announce: false });
-        player.position.set(TOWER_X - 14, nextFloor * FLOOR_HEIGHT, TOWER_Z - 4.55);
+        player.position.set(TOWER_X - 14, nextFloor * FLOOR_HEIGHT, TOWER_Z + 4.55);
         this.onToast(`به پاگرد طبقه ${nextFloor} رسیدی؛ درِ خروج به محیط اصلی روبه‌رویت است.`);
       }
     } else if (this.activeFloor > 0 && z >= -4.45 && z <= 4.65) {
@@ -675,15 +681,15 @@ export class TIALabTower {
 
     // Corridor walls with two door gaps on each side.
     for (const side of [-1, 1]) {
-      const x = side * 4;
+      const x = side * 5.2;
       for (const [from, to] of [[-20.5, -11.8], [-8.2, 8.2], [11.8, 20.5]]) {
         box(0.42, 6.2, to - from, m.wall, x, 3.1, (from + to) / 2, group);
         addCollider(colliders, localWorldX(x), localWorldZ((from + to) / 2), 0.42, to - from);
       }
       // Room partition wall.
       for (const z of [0]) {
-        box(18, 6.2, 0.42, m.wall, side * 13, 3.1, z, group);
-        addCollider(colliders, localWorldX(side * 13), localWorldZ(z), 18, 0.42);
+        box(18, 6.2, 0.42, m.wall, side * 14, 3.1, z, group);
+        addCollider(colliders, localWorldX(side * 14), localWorldZ(z), 18, 0.42);
       }
     }
 
@@ -706,7 +712,7 @@ export class TIALabTower {
     const m = this.materials;
     const colliders = this.floorColliders[floor];
     // Glass inner wall along the corridor, with a central door gap.
-    box(0.08, 4.8, 2.1, m.glassRoom, side * 8.4, 2.6, z - 2.55, group);
+    box(0.08, 4.8, 2.1, m.glassRoom, side * 9.6, 2.6, z - 2.55, group);
     box(0.08, 4.8, 2.1, m.glassRoom, side * 8.4, 2.6, z + 2.55, group);
     // Door frame and threshold.
     box(0.2, 4.9, 0.2, accent, side * 8.4, 2.55, z - 1.5, group);
