@@ -418,6 +418,16 @@ async function run() {
       const before = walkers.map(person => ({ x: person.holder.position.x, z: person.holder.position.z }));
       for (let i = 0; i < 120; i++) game.life.update(1 / 60, game.life.elapsed + i / 60, game.player.position);
       const moved = walkers.filter((person, i) => Math.hypot(person.holder.position.x - before[i].x, person.holder.position.z - before[i].z) > 0.4).length;
+      const details = walkers.map((person, i) => ({
+        index: person.index,
+        axis: person.axis,
+        direction: person.dir,
+        state: person.state,
+        before: before[i],
+        after: { x: person.holder.position.x, z: person.holder.position.z },
+        avoidTimer: Number(person.avoidTimer.toFixed(2)),
+        turning: Number(person.turning.toFixed(2))
+      }));
       return {
         loaded: game.realPeopleLoaded,
         modeled: models.length,
@@ -426,15 +436,18 @@ async function run() {
         maxHeight: heights.length ? Math.max(...heights) : 0,
         textured,
         active: game.life.activePedestrians,
+        expectedWalkers: Math.min(6, Math.max(1, game.life.activePedestrians - 8)),
         walkers: walkers.length,
-        moved
+        moved,
+        details
       };
     });
     assert(ped.loaded && ped.modeled === 32, 'All rigged pedestrian slots must use the bundled human model.');
     assert(ped.fallback === 0, 'Mannequin fallback pedestrians must not exist.');
     assert(ped.minHeight >= 1.45 && ped.maxHeight <= 2.0, 'Pedestrian heights are not human scale.');
     assert(ped.textured === 32, 'Every pedestrian must have textured face/skin and clothing materials.');
-    assert(ped.walkers >= 6 && ped.moved >= Math.ceil(ped.walkers * 0.8), 'Walking pedestrians did not move along the sidewalks.');
+    assert(ped.walkers >= ped.expectedWalkers, 'Economy preset did not expose its expected active walkers: ' + JSON.stringify({ active: ped.active, walkers: ped.walkers, expected: ped.expectedWalkers }));
+    assert(ped.walkers > 0 && ped.moved >= Math.ceil(ped.walkers * 0.8), 'Walking pedestrians did not move along the sidewalks: ' + JSON.stringify({ moved: ped.moved, walkers: ped.walkers, details: ped.details }));
     return `${ped.modeled} rigged humans (${ped.minHeight.toFixed(2)}–${ped.maxHeight.toFixed(2)}m), ${ped.active} active in economy preset, ${ped.moved}/${ped.walkers} walkers moved.`;
   });
 

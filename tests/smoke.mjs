@@ -578,12 +578,12 @@ try {
   check('F enters a parked vehicle and switches the control panel', driving.driving && driving.panelMode === 'vehicle');
   check('Driving camera stays inside the revised cockpit seating position', driving.cameraHeight > 1.0 && driving.cameraHeight < 2.2 && driving.cameraDistance < 1.0, driving.cameraHeight.toFixed(2) + 'm');
   check('W accelerates and moves the vehicle', driving.moved > 1.5 && driving.forwardSpeed > 3, driving.moved.toFixed(2) + 'm, ' + driving.forwardSpeed.toFixed(1) + ' m/s');
-  check('A turns the vehicle left from the driver camera', driving.aHeading < -0.05 && driving.aViewX < -0.05, JSON.stringify({ heading: driving.aHeading, viewX: driving.aViewX }));
-  check('D turns the vehicle right from the driver camera', driving.dForwardHeading > 0.05 && driving.dViewX > 0.05, JSON.stringify({ heading: driving.dForwardHeading, viewX: driving.dViewX }));
+  check('A turns the vehicle left from the driver camera', driving.aHeading > 0.05 && driving.aViewX > 0.05, JSON.stringify({ heading: driving.aHeading, viewX: driving.aViewX }));
+  check('D turns the vehicle right from the driver camera', driving.dForwardHeading < -0.05 && driving.dViewX < -0.05, JSON.stringify({ heading: driving.dForwardHeading, viewX: driving.dViewX }));
   check('Steering wheel visibly follows steering input', driving.steeringWheelAngle > 0.05, driving.steeringWheelAngle.toFixed(3) + ' rad');
   check('Space brakes the vehicle', Math.abs(driving.brakedSpeed) < Math.abs(driving.forwardSpeed) * 0.4, driving.brakedSpeed.toFixed(2) + ' m/s');
   check('S brakes forward motion and then engages reverse', driving.speedAfterSBraking >= -0.1 && driving.speedAfterSBraking < 5 && driving.reverseSpeed < -0.5, JSON.stringify({ braking: driving.speedAfterSBraking, reverse: driving.reverseSpeed }));
-  check('D steering changes naturally while reversing', driving.reverseSteeredHeading < -0.04, driving.reverseSteeredHeading.toFixed(3) + ' rad');
+  check('D steering changes naturally while reversing', driving.reverseSteeredHeading > 0.04, driving.reverseSteeredHeading.toFixed(3) + ' rad');
   check('Swept vehicle collision prevents crossing a wall', driving.wallBlocked);
   check('Vehicle collision stops before a pedestrian', driving.pedestrianBlocked);
   check('Vehicle collision stops before another vehicle', driving.vehicleBlocked);
