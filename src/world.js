@@ -844,6 +844,17 @@ export function buildCity(scene) {
             const height = heightOptions[(buildingIndex * 5 + Math.abs(cx / 35) + Math.abs(cz / 35)) % heightOptions.length];
             const bx = cx + sx * 15.1;
             const bz = cz + sz * 15.1;
+            // Keep the entire TIA LAB footprint clear. A neighbouring residential
+            // building can otherwise overlap the tower facade even though its block
+            // is technically a different city cell.
+            const towerMin = 82;
+            const towerMax = 128;
+            const overlapsTower = bx - width / 2 < towerMax && bx + width / 2 > towerMin
+              && bz - depth / 2 < towerMax && bz + depth / 2 > towerMin;
+            if (overlapsTower) {
+              buildingIndex++;
+              continue;
+            }
             addBuilding(nearBatch, farBatch, bx, bz, width, depth, height, buildingIndex, sx, sz, side);
             buildingIndex++;
           }
