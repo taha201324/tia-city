@@ -624,6 +624,8 @@ export class CityLife {
         parked: true
       });
       vehicle.speed = 0;
+      // The first six are the original parked cars; the rest only appear at higher densities.
+      if (index >= 6) vehicle.parkedExtra = true;
       this.vehicles.push(vehicle);
     });
   }
@@ -1328,7 +1330,7 @@ export class CityLife {
     this.activePedestrians = Math.max(6, Math.min(this.people.length, Math.round(this.people.length * pedestrianFactor)));
     const activeSet = new Set(this.trafficVehicles.slice(0, this.activeTraffic));
     for (const vehicle of this.vehicles) {
-      if (vehicle.parked) vehicle.active = true;
+      if (vehicle.parked) vehicle.active = !vehicle.parkedExtra || trafficFactor >= 0.6;
       else if (this.trafficVehicles.includes(vehicle)) vehicle.active = activeSet.has(vehicle);
     }
   }

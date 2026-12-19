@@ -133,6 +133,50 @@ function makeTextTexture(text, options = {}) {
   return texture;
 }
 
+function makeBannerTexture(title, subtitle, accent = '#8b6cff') {
+  const width = 1536;
+  const height = 448;
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext('2d');
+  const gradient = context.createLinearGradient(0, 0, width, height);
+  gradient.addColorStop(0, '#0c0a22');
+  gradient.addColorStop(0.55, '#1b1450');
+  gradient.addColorStop(1, '#3a2394');
+  context.fillStyle = gradient;
+  context.fillRect(0, 0, width, height);
+  context.strokeStyle = 'rgba(190,170,255,0.28)';
+  context.lineWidth = 3;
+  for (let i = 0; i < 4; i++) {
+    context.save();
+    context.translate(width * 0.82, height * 0.5);
+    context.rotate(i * Math.PI / 4);
+    context.beginPath();
+    context.ellipse(0, 0, 300, 96, 0, 0, Math.PI * 2);
+    context.stroke();
+    context.restore();
+  }
+  context.fillStyle = 'rgba(214,200,255,0.9)';
+  context.beginPath();
+  context.arc(width * 0.82, height * 0.5, 22, 0, Math.PI * 2);
+  context.fill();
+  context.fillStyle = '#ffffff';
+  context.font = `900 ${Math.round(height * 0.3)}px Vazirmatn, Arial, sans-serif`;
+  context.textAlign = 'left';
+  context.textBaseline = 'middle';
+  context.fillText(title, 72, height * 0.42);
+  context.fillStyle = '#c9b8ff';
+  context.font = `600 ${Math.round(height * 0.11)}px Vazirmatn, Arial, sans-serif`;
+  context.fillText(subtitle, 76, height * 0.74);
+  context.fillStyle = accent;
+  context.fillRect(72, height * 0.58, 220, 6);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+  return texture;
+}
+
 function box(w, h, d, material, x, y, z, parent, options = {}) {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
   mesh.position.set(x, y, z);
@@ -258,8 +302,8 @@ export class TIALabTower {
 
   createMaterials() {
     return {
-      facadeCore: new THREE.MeshStandardMaterial({ color: 0x222a52, roughness: 0.4, metalness: 0.45, side: THREE.DoubleSide }),
-      glass: new THREE.MeshPhysicalMaterial({ color: 0x6d5bd0, roughness: 0.08, metalness: 0.18, transparent: true, opacity: 0.4, clearcoat: 1, clearcoatRoughness: 0.04, side: THREE.DoubleSide, depthWrite: false }),
+      facadeCore: new THREE.MeshStandardMaterial({ color: 0x222a52, roughness: 0.4, metalness: 0.45, side: THREE.DoubleSide, emissive: 0x2b2aa0, emissiveIntensity: 0 }),
+      glass: new THREE.MeshPhysicalMaterial({ color: 0x6d5bd0, roughness: 0.08, metalness: 0.18, transparent: true, opacity: 0.4, emissive: 0x4a3bd0, emissiveIntensity: 0, clearcoat: 1, clearcoatRoughness: 0.04, side: THREE.DoubleSide, depthWrite: false }),
       glassDark: new THREE.MeshPhysicalMaterial({ color: 0x161b38, roughness: 0.1, metalness: 0.25, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }),
       metal: new THREE.MeshStandardMaterial({ color: 0x7d849c, roughness: 0.34, metalness: 0.72 }),
       darkMetal: new THREE.MeshStandardMaterial({ color: 0x151a2d, roughness: 0.45, metalness: 0.55 }),
@@ -267,7 +311,11 @@ export class TIALabTower {
       purpleBright: new THREE.MeshStandardMaterial({ color: 0xc4a8ff, roughness: 0.18, metalness: 0.25, emissive: 0x9a72ff, emissiveIntensity: 1.2 }),
       white: new THREE.MeshStandardMaterial({ color: 0xe9edff, roughness: 0.55, metalness: 0.08 }),
       floor: new THREE.MeshStandardMaterial({ color: 0x39415e, roughness: 0.38, metalness: 0.35 }),
-      floorLobby: new THREE.MeshStandardMaterial({ color: 0x3b2f60, roughness: 0.22, metalness: 0.5 }),
+      floorLobby: new THREE.MeshStandardMaterial({ color: 0x2e2450, roughness: 0.12, metalness: 0.45 }),
+      lightPanel: new THREE.MeshStandardMaterial({ color: 0xf1ecff, roughness: 0.5, emissive: 0xd9ceff, emissiveIntensity: 1.1 }),
+      leaf: new THREE.MeshStandardMaterial({ color: 0x2f7a46, roughness: 0.8 }),
+      pot: new THREE.MeshStandardMaterial({ color: 0xe3e0f2, roughness: 0.35, metalness: 0.1 }),
+      groutLine: new THREE.MeshStandardMaterial({ color: 0x0d0b1f, roughness: 0.6, metalness: 0.2 }),
       wall: new THREE.MeshStandardMaterial({ color: 0x3f4769, roughness: 0.72, metalness: 0.08 }),
       wallInner: new THREE.MeshStandardMaterial({ color: 0x454e73, roughness: 0.74, metalness: 0.06, side: THREE.DoubleSide }),
       wallDark: new THREE.MeshStandardMaterial({ color: 0x242a44, roughness: 0.8, metalness: 0.06 }),
@@ -464,6 +512,12 @@ export class TIALabTower {
     } else {
       box(44, wallHeight, 0.7, m.wall, 0, wallCenter, 22, group);
       addCollider(colliders, localWorldX(0), localWorldZ(22), 44, 0.7);
+    }
+    // Floor tile joints: thin dark lines laid on the slab give polished-tile scale and reflections.
+    for (let k = -10; k <= 10; k++) {
+      const t = k * 2.1;
+      box(0.05, 0.02, 43, m.groutLine, t, 0.011, 0, group, { receiveShadow: false });
+      box(43, 0.02, 0.05, m.groutLine, 0, 0.012, t, group, { receiveShadow: false });
     }
     // Purple skirting.
     box(43, 0.12, 0.12, m.purple, 0, 0.18, -21.6, group);
@@ -727,6 +781,48 @@ export class TIALabTower {
     this.addTextPlane('TIA LAB  ·  LOBBY', 11, 2.0, 0, 6.0, 20.9, group, {
       background: '#0d0820', border: '#8b6cff', color: '#ffffff', subtitle: 'خوش آمدی؛ ده طبقه علم و کشف', subtitleColor: '#bfaaff', ry: Math.PI
     });
+
+    this.buildLobbyDecor(group);
+  }
+
+  buildLobbyDecor(group) {
+    const m = this.materials;
+    // Recessed ceiling light panels outside the existing strips.
+    for (const x of [-16, -10, 10, 16]) {
+      for (const z of [-14, -7, 0, 7, 14]) box(2.4, 0.05, 2.4, m.lightPanel, x, 6.32, z, group, { receiveShadow: false });
+    }
+    // Vertical light slits on the east wall.
+    for (let z = -18; z <= 18; z += 4.5) box(0.12, 4.6, 0.3, m.purpleBright, 21.3, 3.4, z, group, { receiveShadow: false });
+    // Wall plinth band on the east and west walls.
+    box(0.2, 0.5, 42, m.darkMetal, 21.35, 0.3, 0, group);
+    box(0.2, 0.5, 42, m.darkMetal, -21.35, 0.3, 0, group);
+    // Large media banner on the east wall, facing into the lobby.
+    const bannerTexture = makeBannerTexture('TIA LAB', 'SCIENCE · TECHNOLOGY · DISCOVERY');
+    const bannerMaterial = new THREE.MeshBasicMaterial({ map: bannerTexture, toneMapped: false });
+    const banner = new THREE.Mesh(new THREE.PlaneGeometry(14, 4.08), bannerMaterial);
+    banner.position.set(21.2, 3.5, 0);
+    banner.rotation.y = -Math.PI / 2;
+    group.add(banner);
+    box(0.16, 4.4, 14.4, m.darkMetal, 21.28, 3.5, 0, group);
+    // Inlaid ring around the hologram plinth.
+    const ringInlay = new THREE.Mesh(new THREE.RingGeometry(4.3, 4.55, 64), m.purpleBright);
+    ringInlay.rotation.x = -Math.PI / 2;
+    ringInlay.position.set(0, 0.03, 6);
+    group.add(ringInlay);
+    // Potted plants in the front corners and beside the reception.
+    const plants = [[-19.6, 19.4], [19.6, 19.4], [-6.4, 14.2], [6.4, 14.2]];
+    for (const [px, pz] of plants) {
+      cylinder(0.55, 0.9, m.pot, px, 0.45, pz, group, 18);
+      cylinder(0.45, 0.1, m.darkMetal, px, 0.93, pz, group, 18);
+      for (let i = 0; i < 5; i++) {
+        const angle = i * 1.256;
+        const leaf = new THREE.Mesh(new THREE.IcosahedronGeometry(0.55 - i * 0.04, 1), m.leaf);
+        leaf.position.set(px + Math.cos(angle) * 0.28, 1.5 + i * 0.32, pz + Math.sin(angle) * 0.28);
+        leaf.scale.set(1, 1.25, 1);
+        group.add(leaf);
+      }
+      addCollider(this.floorColliders[0], localWorldX(px), localWorldZ(pz), 1.1, 1.1);
+    }
   }
 
   buildScienceFloor(group, floor) {
@@ -924,6 +1020,9 @@ export class TIALabTower {
     this.player = player || this.player;
     this.night = Boolean(night);
     this.beaconPulse += delta;
+    // Lit offices at night: the glass and the core behind it glow softly after dark.
+    this.materials.glass.emissiveIntensity = this.night ? 0.55 : 0;
+    this.materials.facadeCore.emissiveIntensity = this.night ? 0.45 : 0;
     if (this.beacon) {
       const pulse = 1.2 + Math.sin(this.beaconPulse * 2.2) * 0.35;
       this.beacon.scale.setScalar(pulse);
