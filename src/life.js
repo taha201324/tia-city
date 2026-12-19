@@ -673,7 +673,7 @@ export class CityLife {
       { x: 46.8, z: -9.55, yaw: -Math.PI / 2 },
       { x: 37.5, z: 9.5, yaw: Math.PI }
     ];
-    for (const spot of idleSpots) {
+    const addIdle = spot => {
       this.people.push({
         kind: 'idle', state: 'Idle', x: spot.x, z: spot.z, baseX: spot.x, baseZ: spot.z, yaw: spot.yaw,
         phase: index * 1.7, speed: 0, index, mixer: null, model: null, holder: null,
@@ -681,8 +681,11 @@ export class CityLife {
         velocityX: 0, velocityZ: 0, avoidTimer: 0, turnTimer: 0, turnFrom: 0, turnTo: 0
       });
       index++;
-    }
-    while (index < 32) {
+    };
+    // Five idle people first, then walkers, so the economy preset still shows
+    // a lively sidewalk with at least six walkers in its active range.
+    for (const spot of idleSpots.slice(0, 5)) addIdle(spot);
+    while (index < 29) {
       const lane = lanes[index % lanes.length];
       const offset = 0.18 * (((index * 7) % 5) - 2);
       const coord = lane.coord + offset;
@@ -702,6 +705,7 @@ export class CityLife {
       });
       index++;
     }
+    for (const spot of idleSpots.slice(5)) addIdle(spot);
   }
 
   async loadRealPeople() {
