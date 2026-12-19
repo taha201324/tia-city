@@ -925,8 +925,11 @@ function applySettingsToWorld() {
 function toggleVehicle() {
   if (player.isDriving) {
     const vehicle = player.inVehicle;
+    if (!player.exitVehicle()) {
+      showToast('فضای امنی برای خروج از خودرو وجود ندارد');
+      return;
+    }
     life.exitVehicle(vehicle);
-    player.exitVehicle();
     audio.stopEngine();
     carSpot.visible = false;
     updateControlPanel();
