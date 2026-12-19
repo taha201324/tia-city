@@ -6,11 +6,11 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const REAL_PEOPLE_ASSETS = [
   { name: 'casual-man', url: './assets/people-real/casual-man.glb' },
-  { name: 'casual-woman', url: 'https://models.vinish.dev/people/casual-woman.glb' },
-  { name: 'business-man', url: 'https://models.vinish.dev/people/business-man.glb' },
-  { name: 'business-woman', url: 'https://models.vinish.dev/people/business-woman.glb' },
-  { name: 'construction-worker', url: 'https://models.vinish.dev/people/construction-worker.glb' },
-  { name: 'doctor', url: 'https://models.vinish.dev/people/doctor.glb' }
+  { name: 'casual-woman', url: './assets/people-real/casual-woman.glb' },
+  { name: 'business-man', url: './assets/people-real/business-man.glb' },
+  { name: 'business-woman', url: './assets/people-real/business-woman.glb' },
+  { name: 'construction-worker', url: './assets/people-real/construction-worker.glb' },
+  { name: 'doctor', url: './assets/people-real/doctor.glb' }
 ];
 
 const HUMAN_MODEL_URL = './assets/people/quaternius-human.glb';
