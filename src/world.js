@@ -15,7 +15,7 @@ const REAL_TREE_ASSETS = [
   { name: 'cypress', url: new URL('../assets/trees/italian-cypress.glb', import.meta.url).href, targetHeight: 8.1, scaleJitter: 0.07 }
 ];
 
-function loadGLTFWithTimeout(loader, url, label, timeoutMs = 12000) {
+function loadGLTFWithTimeout(loader, url, label, timeoutMs = 30000) {
   let timeoutId;
   return Promise.race([
     loader.loadAsync(url),

@@ -15,7 +15,7 @@ const REAL_PEOPLE_ASSETS = [
 
 const HUMAN_MODEL_URL = new URL('../assets/people/quaternius-human.glb', import.meta.url).href;
 
-function loadGLTFWithTimeout(loader, url, label, timeoutMs = 12000) {
+function loadGLTFWithTimeout(loader, url, label, timeoutMs = 30000) {
   let timeoutId;
   return Promise.race([
     loader.loadAsync(url),
