@@ -112,6 +112,21 @@ try {
   });
   check('No city building, tree, street light or bus stop intersects the TIA LAB footprint', towerFootprintAudit.length === 0, JSON.stringify(towerFootprintAudit));
 
+  const towerPlazaAudit = await page.evaluate(() => {
+    const center = { x: 105, z: 105 };
+    return window.TIA_CITY_TEST.city.colliders
+      .filter(item => item.type === 'building')
+      .map(item => {
+        const halfX = (item.maxX - item.minX) / 2;
+        const halfZ = (item.maxZ - item.minZ) / 2;
+        const nearestX = Math.max(0, Math.abs((item.minX + item.maxX) / 2 - center.x) - halfX - 1.2);
+        const nearestZ = Math.max(0, Math.abs((item.minZ + item.maxZ) / 2 - center.z) - halfZ - 1.2);
+        return { distance: Math.hypot(nearestX, nearestZ), bounds: [item.minX, item.maxX, item.minZ, item.maxZ] };
+      })
+      .filter(item => item.distance < 52);
+  });
+  check('A clear 52m plaza surrounds TIA LAB with no neighboring building remaining', towerPlazaAudit.length === 0, JSON.stringify(towerPlazaAudit.slice(0, 3)));
+
   const treeStatus = await page.evaluate(() => {
     const game = window.TIA_CITY_TEST;
     let realTreeMeshes = 0;
@@ -220,6 +235,41 @@ try {
   });
   check('Traffic vehicles drive on the roads', traffic.moved > 2, traffic.moved.toFixed(2) + 'm');
   check('Traffic signals alternate between road directions', traffic.states.length >= 3, traffic.states.join(', '));
+
+  const playerYield = await page.evaluate(() => {
+    const game = window.TIA_CITY_TEST;
+    const player = game.player;
+    const car = game.life.trafficVehicles.find(vehicle => vehicle.axis === 'z' && vehicle.active && !vehicle.driven && !vehicle.parked);
+    if (!car) return { found: false, yielding: false, stopped: false };
+    const savedPlayer = player.position.clone();
+    const saved = {
+      x: car.group.position.x, z: car.group.position.z, pos: car.pos,
+      speed: car.speed, dir: car.dir, lane: car.lane, yielding: car.yieldingToPlayer
+    };
+    car.dir = 1;
+    car.lane = -3.1;
+    car.pos = -20;
+    car.group.position.set(-3.1, 0, -20);
+    car.speed = 9;
+    car.baseSpeed = 9;
+    player.position.set(-3.1, 0, -5);
+    for (let i = 0; i < 90; i++) game.life.update(1 / 60, 30 + i / 60, player.position);
+    const result = {
+      found: true,
+      yielding: car.yieldingToPlayer === true,
+      stopped: car.speed < 1.0,
+      speed: car.speed
+    };
+    player.position.copy(savedPlayer);
+    car.group.position.set(saved.x, 0, saved.z);
+    car.pos = saved.pos;
+    car.speed = saved.speed;
+    car.dir = saved.dir;
+    car.lane = saved.lane;
+    car.yieldingToPlayer = saved.yielding;
+    return result;
+  });
+  check('Traffic yields and brakes when the player crosses a road lane', playerYield.found && playerYield.yielding && playerYield.stopped, JSON.stringify(playerYield));
 
   const movement = await page.evaluate(() => {
     const game = window.TIA_CITY_TEST;
