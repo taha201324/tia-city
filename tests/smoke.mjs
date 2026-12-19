@@ -244,7 +244,7 @@ try {
     const savedPlayer = player.position.clone();
     const saved = {
       x: car.group.position.x, z: car.group.position.z, pos: car.pos,
-      speed: car.speed, dir: car.dir, lane: car.lane, yielding: car.yieldingToPlayer
+      speed: car.speed, baseSpeed: car.baseSpeed, dir: car.dir, lane: car.lane, yielding: car.yieldingToPlayer
     };
     car.dir = 1;
     car.lane = -3.1;
@@ -264,6 +264,7 @@ try {
     car.group.position.set(saved.x, 0, saved.z);
     car.pos = saved.pos;
     car.speed = saved.speed;
+    car.baseSpeed = saved.baseSpeed;
     car.dir = saved.dir;
     car.lane = saved.lane;
     car.yieldingToPlayer = saved.yielding;
