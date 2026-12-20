@@ -1,3 +1,4 @@
+import { applyPuddlePatch } from './wet-shader.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -606,6 +607,11 @@ export function buildCity(scene) {
     lamp: new THREE.MeshBasicMaterial({ color: 0x6b5c40, toneMapped: false }),
     pool: new THREE.MeshBasicMaterial({ map: poolTexture, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false })
   };
+  // Rain puddles (GLSL) on the road, sidewalks and block paving, driven by setWet().
+  const wetUniform = { value: 0 };
+  applyPuddlePatch(materials.road, wetUniform, { scale: 0.045, lo: 0.52, hi: 0.63, seed: 1 });
+  applyPuddlePatch(materials.sidewalk, wetUniform, { scale: 0.09, lo: 0.58, hi: 0.68, seed: 2 });
+  applyPuddlePatch(materials.blockPaving, wetUniform, { scale: 0.07, lo: 0.6, hi: 0.7, seed: 3 });
 
   const facadeColors = [0xa38b73, 0x8f989c, 0xb5aa95, 0x7f8990, 0xa88c72, 0x777470, 0xafa897, 0x8d7e6f];
   const trimColor = new THREE.Color(0xd9d5ca);
@@ -1249,6 +1255,7 @@ export function buildCity(scene) {
     get treeReady() { return treeLoadPromise; },
     setWet(enabled) {
       state.wet = enabled;
+      wetUniform.value = enabled ? 1 : 0;
       materials.road.roughness = enabled ? 0.26 : 0.9;
       materials.road.metalness = enabled ? 0.34 : 0.04;
       materials.road.color.setHex(enabled ? 0x7c8891 : 0xffffff);
