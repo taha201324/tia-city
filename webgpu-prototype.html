@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>html,body{margin:0;background:#0b1020;color:#cfd8ff;font:14px/1.4 system-ui}#info{position:fixed;left:12px;top:12px}</style>
 <script type="importmap">
-{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.webgpu.js","three/webgpu":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.webgpu.js","three/tsl":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.tsl.js"}}
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.webgpu.js","three/webgpu":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.webgpu.js"}}
 </script>
 </head>
 <body>
@@ -23,7 +23,8 @@ try {
   result.reason = choice.reason;
   if (choice.backend === 'none') throw new Error(choice.reason);
   const THREE = await import('three/webgpu');
-  const { color, time, positionLocal, sin, mix, vec3 } = await import('three/tsl');
+  // three r170 exposes TSL from the same bundle (the separate three/tsl build arrived later).
+  const { color, time, positionLocal, sin, mix, vec3 } = THREE;
   // TSL material: a procedural wet-asphalt-like gradient animated on the GPU (no GLSL/WGSL strings).
   const material = new THREE.MeshStandardNodeMaterial({ roughness: 0.35, metalness: 0.2 });
   const stripe = sin(positionLocal.y.mul(9).add(time.mul(1.5))).mul(0.5).add(0.5);
