@@ -97,6 +97,12 @@ results['city-08-night-intersection.png'] = await shot('city-08-night-intersecti
 await page.evaluate(() => { const g = window.TIA_CITY_TEST; g.setTime(15); g.setWeather('rain'); });
 await sleep(600);
 results['city-09-rain-avenue.png'] = await shot('city-09-rain-avenue.png', views['city-01-avenue-day.png']);
+// Grazing views over wet ground: puddles show up as dark, mirror-like patches.
+results['city-09b-rain-puddles-road.png'] = await shot('city-09b-rain-puddles-road.png', { from: [3.6, -40], to: [3.6, 10, 1.4] });
+results['city-09c-rain-puddles-paving.png'] = await shot('city-09c-rain-puddles-paving.png', { from: [-10.5, 20], to: [-10.5, 50, 1.2] });
+await page.evaluate(() => { const g = window.TIA_CITY_TEST; g.setWeather('clear'); });
+await sleep(600);
+results['city-09d-dry-road-same-view.png'] = await shot('city-09d-dry-road-same-view.png', { from: [3.6, -40], to: [3.6, 10, 1.4] });
 
 const census = await page.evaluate(() => {
   const life = window.TIA_CITY_TEST.life;
