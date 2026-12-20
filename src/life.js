@@ -798,6 +798,11 @@ export class CityLife {
         slot.walkAction = slot.mixer.clipAction(built.walkClip);
         slot.walkAction.setLoop(THREE.LoopRepeat, Infinity);
         slot.walkAction.play();
+        // Desynchronise the crowd: every pedestrian starts at a different point of the gait/idle cycle.
+        const phase = ((slot.index * 0.61803398875) % 1);
+        slot.walkAction.time = phase * built.walkClip.duration;
+        slot.idleAction.time = ((phase * 7.13) % 1) * built.idleClip.duration;
+        slot.idleAction.timeScale = 0.85 + ((slot.index * 29) % 7) / 20;
         slot.walkAction.setEffectiveWeight(slot.kind === 'walk' ? 1 : 0);
         if (slot.kind === 'idle') slot.idleAction.setEffectiveWeight(1);
         else slot.idleAction.setEffectiveWeight(0);

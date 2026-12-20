@@ -1,3 +1,4 @@
+// @ts-check
 // Hybrid renderer selection: WebGPU where the device exposes a working adapter, WebGL2 otherwise.
 // The production game still renders with WebGL2 (GLSL shaders); this module drives the WebGPU prototype
 // and is the single place that decides which backend a future TSL/WGSL path may use.

@@ -1,3 +1,4 @@
+// @ts-check
 // Batch distance / LOD helpers. Uses the Rust WebAssembly module (rust/tia-sim) when it can be
 // loaded and falls back to an identical JavaScript implementation otherwise.
 
@@ -37,7 +38,8 @@ export async function loadSim(url) {
       bytes = await response.arrayBuffer();
     }
     const { instance } = await WebAssembly.instantiate(bytes, {});
-    const ex = instance.exports;
+    /** @type {{ memory: WebAssembly.Memory, tia_alloc(bytes: number): number, tia_free(ptr: number, bytes: number): void, tia_within_radius(xz: number, count: number, cx: number, cz: number, radius: number, out: number): number, tia_lod_bands(xz: number, count: number, cx: number, cz: number, near: number, mid: number, far: number, out: number): void }} */
+    const ex = /** @type {any} */ (instance.exports);
     let capacity = 0, xzPtr = 0, outPtr = 0;
     const ensure = count => {
       if (count <= capacity) return;
