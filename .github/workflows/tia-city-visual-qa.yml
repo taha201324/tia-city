@@ -14,7 +14,7 @@ on:
         default: false
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: tia-city-visual-qa-${{ github.workflow }}-${{ github.ref }}
@@ -108,3 +108,17 @@ jobs:
           path: artifacts/screenshots/
           if-no-files-found: warn
           retention-days: 30
+
+      - name: Publish screenshots to the qa-visual-screenshots review branch
+        if: ${{ always() && github.event_name != 'pull_request' }}
+        run: |
+          rm -rf /tmp/qav && mkdir -p /tmp/qav && cp -r artifacts/screenshots/. /tmp/qav/
+          printf 'Commit: %s\nRun: %s\n' "${{ github.sha }}" "${{ github.run_id }}" > /tmp/qav/COMMIT.txt
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git checkout --orphan qa-visual-screenshots
+          git rm -rf . -q
+          cp -r /tmp/qav/. .
+          git add -A
+          git commit -q -m "Visual QA screenshots for ${{ github.sha }}"
+          git push -f origin HEAD:qa-visual-screenshots
