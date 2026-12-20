@@ -40,12 +40,30 @@ async function shot(name, view) {
     const game = window.TIA_CITY_TEST;
     for (let i = 0; i < 180; i++) game.life.update(1 / 30, 100 + i / 30, game.player.position, false);
   });
-  await page.evaluate(() => window.TIA_CITY_TEST.renderOnce());
+  // Mean colour of the sky band (top quarter) and the whole frame, read in the same task as the render.
+  const colour = await page.evaluate(() => {
+    const game = window.TIA_CITY_TEST;
+    game.renderOnce();
+    const src = game.renderer.domElement;
+    const probe = document.createElement('canvas');
+    probe.width = 64; probe.height = 36;
+    const ctx = probe.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(src, 0, 0, 64, 36);
+    const mean = (y0, y1) => {
+      const d = ctx.getImageData(0, y0, 64, y1 - y0).data;
+      let r = 0, g = 0, b = 0, n = d.length / 4;
+      for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; }
+      return [Math.round(r / n), Math.round(g / n), Math.round(b / n)];
+    };
+    return { sky: mean(0, 9), frame: mean(0, 36) };
+  });
   await page.screenshot({ path: path.join(out, name), timeout: 60000 });
   const stats = await page.evaluate(() => {
     const info = window.TIA_CITY_TEST.renderer.info;
     return { drawCalls: info.render.calls, triangles: info.render.triangles };
   });
+  stats.skyRGB = colour.sky;
+  stats.frameRGB = colour.frame;
   console.log('[SHOT]', name, JSON.stringify(stats));
   return stats;
 }
@@ -63,6 +81,15 @@ for (const [name, view] of Object.entries(views)) results[name] = await shot(nam
 await page.evaluate(() => window.TIA_CITY_TEST.setTime(18.5));
 await sleep(400);
 results['city-06-evening-avenue.png'] = await shot('city-06-evening-avenue.png', views['city-01-avenue-day.png']);
+// Golden hour from both sides of the sun (sun is in the west, slightly north, at 18:30).
+const sunFacing = { from: [40, -70], to: [-95, -92, 20] };
+const sunBehind = { from: [-40, -70], to: [95, -48, 8] };
+results['city-06b-sunset-facing-sun.png'] = await shot('city-06b-sunset-facing-sun.png', sunFacing);
+results['city-06c-sunset-back-to-sun.png'] = await shot('city-06c-sunset-back-to-sun.png', sunBehind);
+await page.evaluate(() => window.TIA_CITY_TEST.setTime(6.8));
+await sleep(400);
+results['city-06d-sunrise-facing-sun.png'] = await shot('city-06d-sunrise-facing-sun.png', { from: [-40, -70], to: [95, -70, 16] });
+results['city-06e-sunrise-back-to-sun.png'] = await shot('city-06e-sunrise-back-to-sun.png', { from: [40, -70], to: [-95, -70, 8] });
 await page.evaluate(() => window.TIA_CITY_TEST.setTime(22.5));
 await sleep(400);
 results['city-07-night-avenue.png'] = await shot('city-07-night-avenue.png', views['city-01-avenue-day.png']);
