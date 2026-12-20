@@ -71,6 +71,47 @@ function makeSurfaceTexture(kind, variant = 0) {
         context.arc(Math.random() * size, Math.random() * size, 4 + Math.random() * 16, 0, Math.PI * 2);
         context.stroke();
       }
+      // Large soft tonal patches, repaired strips, oil stains and darker wheel tracks.
+      for (let i = 0; i < 26; i++) {
+        const px = Math.random() * size;
+        const py = Math.random() * size;
+        const radius = 60 + Math.random() * 190;
+        const gradient = context.createRadialGradient(px, py, 0, px, py, radius);
+        const dark = Math.random() < 0.6;
+        gradient.addColorStop(0, dark ? 'rgba(12,14,16,.2)' : 'rgba(150,152,150,.1)');
+        gradient.addColorStop(1, 'rgba(0,0,0,0)');
+        context.fillStyle = gradient;
+        context.fillRect(px - radius, py - radius, radius * 2, radius * 2);
+      }
+      for (let i = 0; i < 7; i++) {
+        const px = Math.random() * size;
+        const py = Math.random() * size;
+        context.fillStyle = 'rgba(18,20,22,' + (0.18 + Math.random() * 0.14) + ')';
+        context.fillRect(px, py, 70 + Math.random() * 170, 16 + Math.random() * 44);
+        context.strokeStyle = 'rgba(10,12,14,.5)';
+        context.lineWidth = 2;
+        context.strokeRect(px, py, 70 + Math.random() * 10, 20);
+      }
+      for (let i = 0; i < 9; i++) {
+        context.fillStyle = 'rgba(8,8,10,.26)';
+        context.beginPath();
+        context.ellipse(Math.random() * size, Math.random() * size, 10 + Math.random() * 26, 5 + Math.random() * 12, Math.random() * 3, 0, Math.PI * 2);
+        context.fill();
+      }
+      context.strokeStyle = 'rgba(8,10,12,.45)';
+      context.lineWidth = 2;
+      for (let i = 0; i < 12; i++) {
+        let cx = Math.random() * size;
+        let cy = Math.random() * size;
+        context.beginPath();
+        context.moveTo(cx, cy);
+        for (let step = 0; step < 9; step++) {
+          cx += (Math.random() - 0.5) * 34;
+          cy += 10 + Math.random() * 26;
+          context.lineTo(cx, cy);
+        }
+        context.stroke();
+      }
     } else if (kind === 'concrete') {
       context.fillStyle = '#a2a29b';
       context.fillRect(0, 0, size, size);
@@ -94,6 +135,44 @@ function makeSurfaceTexture(kind, variant = 0) {
       }
       context.fillStyle = 'rgba(66,67,62,.06)';
       for (let i = 0; i < 28; i++) context.fillRect(Math.random() * size, 0, 8 + Math.random() * 30, size);
+      // Every slab gets its own tone, lit top-left edge, dirt in the joints, stains and a few cracks.
+      for (let row = 0; row < 8; row++) {
+        for (let col = 0; col < 8; col++) {
+          const tone = Math.random();
+          context.fillStyle = tone < 0.5 ? 'rgba(30,32,34,' + (tone * 0.12) + ')' : 'rgba(235,235,225,' + ((tone - 0.5) * 0.14) + ')';
+          context.fillRect(col * 128 + 3, row * 128 + 3, 122, 122);
+          context.fillStyle = 'rgba(255,255,250,.1)';
+          context.fillRect(col * 128 + 3, row * 128 + 3, 122, 3);
+          context.fillRect(col * 128 + 3, row * 128 + 3, 3, 122);
+          context.fillStyle = 'rgba(20,22,24,.16)';
+          context.fillRect(col * 128 + 3, row * 128 + 123, 122, 3);
+          context.fillRect(col * 128 + 123, row * 128 + 3, 3, 122);
+        }
+      }
+      for (let i = 0; i < 40; i++) {
+        const px = Math.random() * size;
+        const py = Math.random() * size;
+        const radius = 14 + Math.random() * 46;
+        const gradient = context.createRadialGradient(px, py, 0, px, py, radius);
+        gradient.addColorStop(0, 'rgba(40,36,30,.16)');
+        gradient.addColorStop(1, 'rgba(0,0,0,0)');
+        context.fillStyle = gradient;
+        context.fillRect(px - radius, py - radius, radius * 2, radius * 2);
+      }
+      context.strokeStyle = 'rgba(30,32,34,.4)';
+      context.lineWidth = 1.6;
+      for (let i = 0; i < 14; i++) {
+        let cx = Math.random() * size;
+        let cy = Math.random() * size;
+        context.beginPath();
+        context.moveTo(cx, cy);
+        for (let step = 0; step < 6; step++) {
+          cx += (Math.random() - 0.5) * 30;
+          cy += (Math.random() - 0.3) * 30;
+          context.lineTo(cx, cy);
+        }
+        context.stroke();
+      }
     } else if (kind === 'grass') {
       context.fillStyle = '#4c6544';
       context.fillRect(0, 0, size, size);
@@ -160,6 +239,22 @@ function makeSurfaceTexture(kind, variant = 0) {
           }
         }
       }
+      // Weathering: rain streaks run down from the ledges and the base is dirtier.
+      for (let i = 0; i < 70; i++) {
+        const sx = Math.random() * size;
+        const sy = Math.random() * size * 0.8;
+        const length = 90 + Math.random() * 260;
+        const streak = context.createLinearGradient(0, sy, 0, sy + length);
+        streak.addColorStop(0, 'rgba(24,22,20,.16)');
+        streak.addColorStop(1, 'rgba(24,22,20,0)');
+        context.fillStyle = streak;
+        context.fillRect(sx, sy, 2 + Math.random() * 7, length);
+      }
+      const grime = context.createLinearGradient(0, size * 0.8, 0, size);
+      grime.addColorStop(0, 'rgba(30,26,22,0)');
+      grime.addColorStop(1, 'rgba(30,26,22,.22)');
+      context.fillStyle = grime;
+      context.fillRect(0, size * 0.8, size, size * 0.2);
       for (let i = 0; i < 18000; i++) {
         const shade = 80 + Math.random() * 150;
         context.fillStyle = 'rgba(' + shade + ',' + shade + ',' + shade + ',.1)';
