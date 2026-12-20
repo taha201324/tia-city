@@ -31,9 +31,9 @@ const fragmentShader = /* glsl */ `
 
     float mu = max(dot(dir, normalize(uSunDir)), 0.0);
     // Warm band hugging the horizon on the sun's side of the sky.
-    vec2 flat = normalize(dir.xz + 1e-5);
+    vec2 azDir = normalize(dir.xz + 1e-5);
     vec2 sunFlat = normalize(uSunDir.xz + 1e-5);
-    float side = pow(max(dot(flat, sunFlat), 0.0), 2.5);
+    float side = pow(max(dot(azDir, sunFlat), 0.0), 2.5);
     float band = pow(1.0 - h, 6.0);
     vec3 orange = vec3(1.0, 0.42, 0.14);
     col = mix(col, orange * 1.35, clamp(uGolden * side * band * 0.75, 0.0, 0.9));

@@ -1,0 +1,41 @@
+name: Rust WASM module
+
+on:
+  push:
+    branches: [main]
+    paths: ['rust/**', 'tests/sim-wasm.mjs', 'src/sim-wasm.js']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Rust unit tests
+        working-directory: rust/tia-sim
+        run: cargo test --release
+      - name: Build WebAssembly
+        working-directory: rust/tia-sim
+        run: |
+          rustup target add wasm32-unknown-unknown
+          cargo build --release --target wasm32-unknown-unknown
+          mkdir -p ../../assets/wasm
+          cp target/wasm32-unknown-unknown/release/tia_sim.wasm ../../assets/wasm/tia_sim.wasm
+      - name: Compare WASM to JS and benchmark
+        run: node tests/sim-wasm.mjs | tee wasm-bench.log
+      - name: Commit the built module to main
+        run: |
+          git config user.name "tia-city-bot"
+          git config user.email "tia-city-bot@users.noreply.github.com"
+          git add assets/wasm/tia_sim.wasm
+          if git diff --cached --quiet; then echo "wasm unchanged"; else
+            git commit -m "Build tia_sim.wasm from rust/tia-sim"
+            git pull --rebase origin main
+            git push origin HEAD:main
+          fi
