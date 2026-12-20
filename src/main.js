@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
+import { createSky } from './sky-shader.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { SSAOPass } from 'three/addons/postprocessing/SSAOPass.js';
@@ -62,14 +63,7 @@ function detectDefaultQuality() {
 }
 
 // ---------- Sky, sun, lighting ----------
-const sky = new Sky();
-// The sky box has to sit inside the camera far plane or it is clipped away entirely (it used to be
-// 8000 units wide against a 320-1000 far plane, so only the flat fog colour was ever visible).
-sky.scale.setScalar(380);
-sky.frustumCulled = false;
-sky.renderOrder = -1000;
-sky.material.depthWrite = false;
-sky.onBeforeRender = (_renderer, _scene, renderCamera) => sky.position.copy(renderCamera.position);
+const sky = createSky();
 scene.add(sky);
 
 const sunDirection = new THREE.Vector3(0.4, 0.7, 0.3);
@@ -599,22 +593,6 @@ function applyTimeLighting() {
   const weatherSun = weather === 'clear' ? 1 : weather === 'cloudy' ? 0.55 : weather === 'rain' ? 0.4 : 0.58;
   const weatherAmbient = weather === 'clear' ? 1 : weather === 'cloudy' ? 1.06 : 0.97;
 
-  sky.material.uniforms.turbidity.value = 4.2 + golden * 4.5 + (weather === 'cloudy' || weather === 'rain' ? 4 : 0) + (weather === 'fog' ? 2 : 0);
-  sky.material.uniforms.rayleigh.value = 1.5 + golden * 1.6 + (weather === 'fog' ? 0.8 : 0);
-  sky.material.uniforms.mieCoefficient.value = 0.004 + golden * 0.005 + (weather === 'fog' ? 0.004 : 0);
-  sky.material.uniforms.mieDirectionalG.value = 0.8;
-  const skyDir = elevation < 0 ? moonDirection.clone() : sunDirection.clone();
-  sky.material.uniforms.sunPosition.value.copy(elevation < -2 ? sunDirection : skyDir);
-  if (elevation >= 0 && golden > 0) {
-    // Sit the visible sun lower than the light so the sky shader paints a real orange horizon.
-    const visibleElevation = elevation * (1 - golden * 0.55);
-    sky.material.uniforms.sunPosition.value.setFromSphericalCoords(
-      1,
-      THREE.MathUtils.degToRad(90 - visibleElevation),
-      THREE.MathUtils.degToRad(skyParams(hour).azimuth)
-    );
-  }
-
   const sunColorWarm = new THREE.Color(0xff9d5c);
   const sunColorDay = new THREE.Color(0xfff2de);
   const moonColor = new THREE.Color(0x8fa9ff);
@@ -648,6 +626,31 @@ function applyTimeLighting() {
   if (weather === 'fog') fogColor.lerp(new THREE.Color(dayAmount > 0.4 ? 0xb9c2c8 : 0x121a26), 0.55);
   scene.fog.color.copy(fogColor);
   renderer.setClearColor(fogColor);
+
+  // Analytic sky: horizon = fog colour, zenith darkens and greys with weather.
+  const zenithNight = new THREE.Color(0x070c1c);
+  const zenithDusk = new THREE.Color(0x2c4577);
+  const zenithDay = new THREE.Color(0x2f74cc);
+  const zenith = new THREE.Color().copy(zenithNight).lerp(zenithDusk, smoothstep(0, 0.4, dayAmount)).lerp(zenithDay, smoothstep(0.35, 1, dayAmount));
+  zenith.lerp(new THREE.Color(0x3a2f5c), golden * 0.35);
+  const weatherGrey = weather === 'clear' ? 0 : weather === 'cloudy' ? 0.6 : weather === 'rain' ? 0.8 : 0.9;
+  zenith.lerp(fogColor, weatherGrey);
+  const skyUniforms = sky.material.uniforms;
+  skyUniforms.uZenith.value.copy(zenith);
+  skyUniforms.uHorizon.value.copy(fogColor);
+  if (elevation >= 0) {
+    // The visible sun sits lower than the light direction at golden hour so the horizon glows.
+    const visibleElevation = elevation * (1 - golden * 0.55);
+    skyUniforms.uSunDir.value.setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - visibleElevation), THREE.MathUtils.degToRad(skyParams(hour).azimuth));
+    skyUniforms.uSunColor.value.copy(sun.color);
+    skyUniforms.uDisc.value = weather === 'clear' ? 6 : 0.4;
+  } else {
+    skyUniforms.uSunDir.value.copy(moonDirection);
+    skyUniforms.uSunColor.value.copy(moonColor);
+    skyUniforms.uDisc.value = weather === 'clear' ? 1.6 : 0;
+  }
+  skyUniforms.uGolden.value = golden * (1 - weatherGrey * 0.8);
+  skyUniforms.uGlow.value = weather === 'clear' ? 1 : 0.3;
 
   const baseFogFar = scenarioFogFar(preset, weather);
   scene.fog.near = weather === 'fog' ? 8 : 110;
