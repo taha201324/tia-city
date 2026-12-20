@@ -17,7 +17,8 @@ Measured numbers come from software rendering in CI (swiftshader), not from a re
 | 22 | Sunset facing-sun test | DONE (test) | `tests/city-showcase.mjs` now takes sunset/sunrise facing and back-to-sun shots with sky/frame mean RGB. After the GLSL sky the sunset reads violet to peach; the sun disc is hidden behind buildings in the chosen view. |
 | 23 | Sunrise | PART | Test views exist; look not tuned. |
 | 24-27 | Clouds, scattering, fog, volumetrics | TODO | |
-| 28-30 | Rain, wet ground, puddles | TODO | Basic wetness already existed. |
+| 29, 30, 54 | Wet ground, puddles | PART | GLSL puddle patch `src/wet-shader.js` (deb457e) on road/sidewalk/paving; compiles and runs in CI. Wet vs dry views (city-09b vs city-09d) differ clearly (dark glossy road), but separate puddle shapes are not visible yet: the global wet darkening hides the mask. Needs a stronger puddle/dry contrast. |
+| 28 | Rain particles | TODO | Existing rain points unchanged. |
 | 31-40 | Terrain, kerbs, roads, markings, architecture, interiors, props, trees, wind, vegetation | TODO | |
 | 41-45 | Cars, pedestrians, animation, lights | TODO | Crowd density raised earlier (72 people, 112 vehicles). |
 | 46-49 | Camera, AA, post, LOD | PART | Distance culling for vehicles/pedestrians added (876b4e2). |
