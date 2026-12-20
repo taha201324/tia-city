@@ -13,8 +13,11 @@ if (process.env.BASE_URL) {
   const browser = await chromium.launch({ headless: true, args: ['--no-sandbox', '--use-gl=swiftshader', '--enable-webgl', '--enable-unsafe-swiftshader'] });
   try {
     const page = await browser.newPage();
+    page.on('pageerror', e => console.log('[PAGEERROR]', e.message));
+    page.on('console', m => { if (m.type() === 'error') console.log('[CONSOLE]', m.text()); });
+    page.on('requestfailed', r => console.log('[REQFAIL]', r.url(), r.failure()?.errorText));
     await page.goto(process.env.BASE_URL + '/webgpu-prototype.html', { waitUntil: 'domcontentloaded' });
-    await page.waitForFunction(() => window.__PROTO && window.__PROTO.done, null, { timeout: 90000 });
+    await page.waitForFunction(() => window.__PROTO && window.__PROTO.done, null, { timeout: 60000 });
     const proto = await page.evaluate(() => window.__PROTO);
     console.log('[INFO] prototype result', JSON.stringify(proto));
     check('Prototype renders frames on the chosen backend', !proto.error && proto.frames === 30 && ['webgpu', 'webgl2'].includes(proto.backend), proto.error || `${proto.backend} ${proto.avgFrameMs.toFixed(1)} ms/frame`);

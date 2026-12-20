@@ -103,7 +103,8 @@ export function createSky() {
   mesh.scale.setScalar(380);
   mesh.onBeforeRender = (_renderer, _scene, camera) => {
     mesh.position.copy(camera.position);
-    material.uniforms.uTime.value = performance.now() / 1000;
+    // Frozen while the visual tests capture so screenshots are deterministic.
+    material.uniforms.uTime.value = window.__TIA_CAPTURE_MODE ? 0 : performance.now() / 1000;
   };
   return mesh;
 }

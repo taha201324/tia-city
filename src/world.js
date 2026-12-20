@@ -1179,7 +1179,7 @@ export function buildCity(scene) {
           instances.castShadow = true;
           instances.receiveShadow = true;
           instances.frustumCulled = true;
-          instances.onBeforeRender = () => { windUniforms.uTime.value = performance.now() / 1000; };
+          instances.onBeforeRender = () => { windUniforms.uTime.value = window.__TIA_CAPTURE_MODE ? 0 : performance.now() / 1000; };
           const matrix = new THREE.Matrix4();
           const position = new THREE.Vector3();
           const quaternion = new THREE.Quaternion();

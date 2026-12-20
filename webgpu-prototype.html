@@ -13,8 +13,6 @@
 <div id="info">Detecting renderer…</div>
 <script type="module">
 import { detectBackend } from './src/renderer-select.js';
-import * as THREE from 'three/webgpu';
-import { color, time, positionLocal, sin, mix, vec3 } from 'three/tsl';
 
 const info = document.getElementById('info');
 const result = { done: false, backend: 'none', reason: '', frames: 0, avgFrameMs: 0, error: null };
@@ -24,6 +22,8 @@ try {
   result.backend = choice.backend;
   result.reason = choice.reason;
   if (choice.backend === 'none') throw new Error(choice.reason);
+  const THREE = await import('three/webgpu');
+  const { color, time, positionLocal, sin, mix, vec3 } = await import('three/tsl');
   // TSL material: a procedural wet-asphalt-like gradient animated on the GPU (no GLSL/WGSL strings).
   const material = new THREE.MeshStandardNodeMaterial({ roughness: 0.35, metalness: 0.2 });
   const stripe = sin(positionLocal.y.mul(9).add(time.mul(1.5))).mul(0.5).add(0.5);
