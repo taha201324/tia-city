@@ -63,7 +63,13 @@ function detectDefaultQuality() {
 
 // ---------- Sky, sun, lighting ----------
 const sky = new Sky();
-sky.scale.setScalar(8000);
+// The sky box has to sit inside the camera far plane or it is clipped away entirely (it used to be
+// 8000 units wide against a 320-1000 far plane, so only the flat fog colour was ever visible).
+sky.scale.setScalar(380);
+sky.frustumCulled = false;
+sky.renderOrder = -1000;
+sky.material.depthWrite = false;
+sky.onBeforeRender = (_renderer, _scene, renderCamera) => sky.position.copy(renderCamera.position);
 scene.add(sky);
 
 const sunDirection = new THREE.Vector3(0.4, 0.7, 0.3);
@@ -541,6 +547,7 @@ function applyQuality() {
   sun.shadow.camera.far = 360;
   sun.shadow.camera.updateProjectionMatrix();
   camera.far = preset.far;
+  sky.scale.setScalar(preset.far * 1.15);
   camera.updateProjectionMatrix();
   city.setQuality(state.qualityIndex);
   life.setDensity(preset.traffic, preset.peds);
