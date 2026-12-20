@@ -515,6 +515,7 @@ export class CityLife {
     this.trafficVehicles = [];
     this.people = [];
     this.realPeopleLoaded = false;
+    this.mixerUpdates = 0;
     this.realPeopleError = null;
     this.realPeopleSource = 'pending';
     this.realPeopleVariantCount = 0;
@@ -1060,6 +1061,25 @@ export class CityLife {
     this.signalBulbMesh.instanceColor.needsUpdate = true;
   }
 
+  // Animation level of detail: full rate near the player, every third frame (with the accumulated
+  // time step, so speed is unchanged) from 35 to 95 m, none beyond.
+  tickMixer(person, delta, distance) {
+    if (distance >= 95) return;
+    if (distance < 35) {
+      person.mixer.update(delta + (person.lodAccum || 0));
+      person.lodAccum = 0;
+      this.mixerUpdates++;
+      return;
+    }
+    person.lodAccum = (person.lodAccum || 0) + delta;
+    person.lodTick = ((person.lodTick || 0) + 1) % 3;
+    if (person.lodTick === (person.index % 3)) {
+      person.mixer.update(person.lodAccum);
+      person.lodAccum = 0;
+      this.mixerUpdates++;
+    }
+  }
+
   // Pedestrian meshes have frustumCulled=false (skinned bounds are unreliable), so every person within
   // range used to be drawn even behind the camera. Test their position against the view frustum instead.
   cullPedestrians(camera) {
@@ -1283,7 +1303,7 @@ export class CityLife {
           : person.yaw;
         person.walkAction.setEffectiveWeight(0);
         person.idleAction.setEffectiveWeight(1);
-        if (distance < 90) person.mixer.update(delta);
+        this.tickMixer(person, delta, distance);
         continue;
       }
 
@@ -1410,7 +1430,7 @@ export class CityLife {
       person.holder.rotation.y = interaction
         ? Math.atan2(playerPosition.x - person.x, playerPosition.z - person.z)
         : person.yaw;
-      if (distance < 95) person.mixer.update(delta);
+      this.tickMixer(person, delta, distance);
     }
   }
 

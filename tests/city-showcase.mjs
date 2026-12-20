@@ -38,7 +38,9 @@ async function shot(name, view) {
   // Let traffic and pedestrians advance a little so the street is not caught at the spawn pose.
   await page.evaluate(() => {
     const game = window.TIA_CITY_TEST;
+    game.life.mixerUpdates = 0;
     for (let i = 0; i < 180; i++) game.life.update(1 / 30, 100 + i / 30, game.player.position, false);
+    window.__mixerPerFrame = game.life.mixerUpdates / 180;
   });
   // Mean colour of the sky band (top quarter) and the whole frame, read in the same task as the render.
   const colour = await page.evaluate(() => {
@@ -55,7 +57,7 @@ async function shot(name, view) {
       for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; }
       return [Math.round(r / n), Math.round(g / n), Math.round(b / n)];
     };
-    return { sky: mean(0, 9), frame: mean(0, 36) };
+    return { sky: mean(0, 9), frame: mean(0, 36), mixerPerFrame: window.__mixerPerFrame, culledPeople: game.life.lastCulledPedestrians };
   });
   await page.screenshot({ path: path.join(out, name), timeout: 60000 });
   const stats = await page.evaluate(() => {
@@ -64,6 +66,8 @@ async function shot(name, view) {
   });
   stats.skyRGB = colour.sky;
   stats.frameRGB = colour.frame;
+  stats.mixerUpdatesPerFrame = colour.mixerPerFrame;
+  stats.culledPedestrians = colour.culledPeople;
   console.log('[SHOT]', name, JSON.stringify(stats));
   return stats;
 }

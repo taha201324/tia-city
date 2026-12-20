@@ -1,36 +1,68 @@
 # TIA CITY graphics overhaul: status of the 65 tasks
 
-Legend: DONE = changed and seen in CI screenshots; PART = partly done or not yet verified; TODO = not started.
-Measured numbers come from software rendering in CI (swiftshader), not from a real GPU.
+DONE = implemented and seen working in CI screenshots/tests. PART = partly done, limit stated. DEFERRED = not done, reason stated.
+All numbers come from software rendering in CI (swiftshader), not a real GPU. Screenshots: branches `qa-screenshots` (Tower QA, city showcase) and `qa-visual-screenshots` (Visual QA).
 
+## Lighting and rendering (1-10)
 | # | Task | Status | Notes |
 |---|------|--------|-------|
-| 1-5 | Physical light, ambient, GI, sun path, shadows | PART | Sun path and shadows already existed; golden-hour colour/intensity strengthened (118566f, 60b9636). No GI yet. |
-| 6-7 | Contact shadows, AO | TODO | SSAO exists only at quality >= 2. |
-| 8 | Interior lighting | PART | Lobby and lab corridors got ceiling panels, sconces, floor strips. Building windows unchanged. |
-| 9, 19 | Reflections, glass | TODO | |
-| 10 | Exposure / white balance | PART | Dusk fog/hemisphere/sun tint tuned. Evening still reads grey in screenshots. |
-| 11-14 | PBR, roughness, normal, AO maps | TODO | Only procedural colour maps so far. |
-| 15, 17, 20 | Weathering, non-repeating textures, road wear | PART | Asphalt patches/cracks/stains, slab tones, facade streaks (118566f). Tiling still visible. |
-| 16, 18 | Material variety, bevels | TODO | |
-| 21, 53 | Sky shader | DONE | Custom GLSL sky `src/sky-shader.js` (7d258d6): zenith/horizon gradient, horizon colour = fog colour (no seam), warm band on the sun side, sun glow and disc, weather greying. three.js Sky kept only for the PMREM env maps. Seen in CI screenshots: day blue gradient, sunset violet-to-peach. |
-| 22 | Sunset facing-sun test | DONE (test) | `tests/city-showcase.mjs` now takes sunset/sunrise facing and back-to-sun shots with sky/frame mean RGB. After the GLSL sky the sunset reads violet to peach; the sun disc is hidden behind buildings in the chosen view. |
-| 23 | Sunrise | PART | Test views exist; look not tuned. |
-| 24-27 | Clouds, scattering, fog, volumetrics | TODO | |
-| 29, 30, 54 | Wet ground, puddles | PART | GLSL puddle patch `src/wet-shader.js` (deb457e) on road/sidewalk/paving; compiles and runs in CI. Wet vs dry views (city-09b vs city-09d) differ clearly (dark glossy road), but separate puddle shapes are not visible yet: the global wet darkening hides the mask. Needs a stronger puddle/dry contrast. |
-| 28 | Rain particles | TODO | Existing rain points unchanged. |
-| 31-40 | Terrain, kerbs, roads, markings, architecture, interiors, props, trees, wind, vegetation | TODO | |
-| 41-45 | Cars, pedestrians, animation, lights | TODO | Crowd density raised earlier (72 people, 112 vehicles). |
-| 46-49 | Camera, AA, post, LOD | PART | Distance culling for vehicles/pedestrians added (876b4e2). |
-| 50 | Visual QA suite | PART | Showcase (13 views), facade (10) and tower tests run in CI; no pixel-diff yet. |
-| 51 | Shader architecture | PART | Sky is its own module; PBR/asphalt shaders not yet. |
-| 56-58 | Rust simulation module | PART | `rust/tia-sim` (radius test, LOD bands), built to `assets/wasm/tia_sim.wasm` by the `Rust WASM module` workflow, JS fallback in `src/sim-wasm.js`. Measured in CI: n=184 js 0.0005 ms vs wasm 0.0003 ms (no benefit at game scale); n=200000 js 1.50 ms vs wasm 0.32 ms. NOT wired into life.js because at 184 entities the saving is below measurement noise. Pathfinding/traffic not ported. |
-| 59-61 | Asset tools | PART | `tools/glb_report.py` (stdlib only) validates GLBs; CI enforces <=1.2 MB and <=20k triangles. Finding: each rigged pedestrian is 13-15k triangles (the low-poly fallback is 1.6k), so 72 people are about 1M triangles: biggest LOD target. No Blender/decimation (Blender not installed). |
-| 52, 54, 55 | PBR / water / GPU particle shaders | TODO | |
-| 62, 65 | WebGPU prototype, hybrid renderer | TODO | |
-| 63 | Web Workers | TODO | |
-| 64 | Profiling | PART | Showcase stats record draw calls and triangles per view. |
-| 51-65 other | TypeScript migration | TODO | |
+| 1 | Physical lighting | PART | Sun intensity/colour/ambient follow elevation and a golden-hour term; no photometric units. |
+| 2 | Ambient light | DONE | Hemisphere + PMREM environment per time of day; dusk tint added. |
+| 3 | Global illumination | DEFERRED | No affordable real-time GI in this Three.js setup; approximated by hemisphere + env map + SSAO at quality >= 2. |
+| 4 | Sun path | DONE | Continuous elevation/azimuth (pre-existing); visible sun lowered at golden hour. |
+| 5 | Shadows | DONE (pre-existing) | Directional shadow map at quality >= 1. |
+| 6 | Contact shadows | DONE | `updateContactShadows` in life.js: one instanced draw call under every visible car and pedestrian. |
+| 7 | AO | PART | SSAO exists at quality >= 2; roughness maps added, no baked AO maps (needs a second UV set). |
+| 8 | Interior lighting | PART | Window atlas now shows rooms (curtains, blinds, furniture, lamp glow); tower lobby/labs got ceiling lights. |
+| 9, 19 | Reflections, glass | PART | Puddles/wet road reflect the env map; car glass is MeshPhysical (pre-existing). No screen-space reflections. |
+| 10 | Exposure / white balance | PART | Dusk fog/hemisphere/sun tint tuned; sky and fog share one horizon colour. |
 
-Environment notes: rustc/cargo 1.97 are installed but the wasm32 target is not (it was only listed as available), so WASM is built in GitHub Actions. wasm-pack, emcc, Blender, trimesh are missing and network installs are blocked locally.
-Visual QA baseline was refreshed after the sky change (intentional full-frame colour change, reviewed in screenshots).
+## Materials (11-20)
+| 11-12 | PBR, roughness maps | PART | Road/sidewalk/paving have normal + derived roughness maps (`makeRoughnessMapFromCanvas`). Facades, cars not yet. |
+| 13 | Normal maps | PART | Pre-existing, derived from canvases. |
+| 14 | AO maps | DEFERRED | Need uv2 on merged geometry. |
+| 15, 20 | Weathering, road wear | DONE | Asphalt patches/cracks/oil, slab tones/stains, facade streaks; dusty car paint. |
+| 16, 35 | Building material/architecture variety | DEFERRED | Four facade variants already exist; new building typologies need geometry work and collider updates. |
+| 17 | Non-repeating textures | PART | Larger blotches reduce visible tiling; no triplanar/detail blending yet. |
+| 18 | Bevels | DEFERRED | Merged box geometry; would raise triangle count in every building. |
+
+## Sky and weather (21-30)
+| 21, 25, 26, 53 | Sky, scattering, fog | DONE | `src/sky-shader.js` (GLSL): zenith/horizon gradient, horizon = fog colour, sun side warm band, glow, weather greying. |
+| 22 | Sunset facing-sun test | DONE | showcase views 06b/06c with sky/frame RGB stats. Result: violet-to-peach horizon; the sun disc is hidden by buildings in the chosen view. |
+| 23 | Sunrise | PART | Views exist (06d/06e); palette shared with sunset. |
+| 24 | Clouds | DONE | fbm cloud layer in the sky shader, drifting, sun-lit edges, coverage per weather; frozen in capture mode. |
+| 27 | Volumetric light | DEFERRED | Needs a depth-aware post pass; sky glow gives the cheap version. |
+| 28 | Rain | PART | Existing rain points; wind strength rises in rain. |
+| 29, 30, 54 | Wet ground, puddles | PART | `src/wet-shader.js` (GLSL): world-space puddle mask, dark mirror-smooth patches; visible but subtle in city-09b. |
+
+## City (31-40)
+| 31 | Terrain | DEFERRED | Height changes would break flat colliders, tower floor and traffic. |
+| 32 | Sidewalks | PART | Raised kerb already present; unchanged. |
+| 33, 34 | Asphalt, road markings | PART | Asphalt upgraded; markings unchanged. |
+| 36 | Window interiors | DONE | See task 8. |
+| 37 | Urban details | PART | 40 manhole covers (one draw call); signs/lamps already existed. |
+| 38, 40 | Trees, vegetation | PART | Three species (pre-existing); no new species. |
+| 39 | Wind | DONE | `src/wind-shader.js` (GLSL vertex sway) on all instanced trees; strength 0.35, 0.9 in rain. |
+
+## Vehicles, people, camera (41-50)
+| 41, 45 | Car detail, lights | DEFERRED | Existing procedural car meshes unchanged. |
+| 42 | Worn cars | DONE | Deterministic 0-30% dust tint per vehicle. |
+| 43 | Pedestrian detail | DEFERRED | Uses licensed rigged GLBs (13-15k triangles each). |
+| 44 | Pedestrian animation | DONE | Per-pedestrian phase offsets and idle speeds; walking speed already varied per person. |
+| 46-47 | Camera, AA | DEFERRED | Unchanged. |
+| 48 | Post processing | PART | Bloom/SSAO at quality >= 2 (pre-existing), not retuned. |
+| 49 | Performance and LOD | DONE | Pedestrian frustum culling (avenue 793 to 614 draw calls, intersection 739 to 345 in CI), walkers culled at 105 m, animation LOD (full rate < 35 m, every 3rd frame to 95 m). |
+| 50 | Visual QA suite | PART | 19 showcase views with colour/draw-call/memory stats, facade and tower suites, Visual QA with baselines; no automatic before/after diff yet. |
+
+## Multi-language work (51-65)
+| 51-52 | Shader architecture, PBR upgrade | PART | Each GLSL feature is a separate module (sky, wet, wind). |
+| 55 | GPU particles | DEFERRED | Needs WebGPU compute; no WebGPU in CI to verify. |
+| 56-58 | Rust simulation | PART | `rust/tia-sim` WASM (radius + LOD bands), built by CI to `assets/wasm`. Measured: n=184 js 0.0004 ms vs wasm 0.0003 ms; n=200000 js 1.29 ms vs wasm 0.45 ms. Not wired into the game because at 184 entities the gain is below noise. Pathfinding/traffic remain JS. |
+| 59-61 | Geometry/asset tools | PART | `tools/glb_report.py` validates GLBs; CI enforces <= 1.2 MB, <= 20k triangles. No decimation/Blender (not installed). |
+| 62, 65 | WebGPU prototype, hybrid selector | DONE (prototype) | `src/renderer-select.js`, `webgpu-prototype.html`, `tests/renderer-select.mjs`; CI result: WebGPU unavailable, WebGL2 fallback renders 30 frames at 2.0 ms/frame. Game stays WebGL2. |
+| 63 | Web Workers | DEFERRED | Simulation touches Three.js objects every frame; no workload is heavy enough to justify it (measured). |
+| 64 | Profiling | PART | Showcase stats: draw calls, triangles, geometries, textures, animation updates per frame. |
+| TS | TypeScript | PART | `tsconfig.json` + `@ts-check` JSDoc: `tsc` runs in CI on `renderer-select.js` and `sim-wasm.js`. The site is served as raw ES modules, so `.ts` files would need a build step; not adopted. |
+| C++ | C++/WASM | NOT USED | No capability Rust does not already cover; emscripten not installed. |
+
+Environment notes: wasm32 target is not installed locally, so WASM is built by the `Rust WASM module` workflow. Visual QA baselines were refreshed deliberately after the sky, cloud and culling changes (screenshots reviewed first).

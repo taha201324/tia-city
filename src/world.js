@@ -661,6 +661,24 @@ export function buildCity(scene) {
     lamp: new THREE.MeshBasicMaterial({ color: 0x6b5c40, toneMapped: false }),
     pool: new THREE.MeshBasicMaterial({ map: poolTexture, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false })
   };
+  // Manhole covers: one instanced draw call, placed on lane centres away from the intersections.
+  {
+    const spots = [];
+    for (const line of ROAD_LINES) {
+      for (const centre of CELL_CENTERS) {
+        spots.push([line + 2.4, centre + 13]);
+        spots.push([centre - 13, line - 2.4]);
+      }
+    }
+    const geometry = new THREE.CircleGeometry(0.46, 20);
+    geometry.rotateX(-Math.PI / 2);
+    const covers = new THREE.InstancedMesh(geometry, new THREE.MeshStandardMaterial({ color: 0x2c2f33, roughness: 0.55, metalness: 0.7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), spots.length);
+    const m = new THREE.Matrix4();
+    spots.forEach(([x, z], i) => { m.makeTranslation(x, 0.014, z); covers.setMatrixAt(i, m); });
+    covers.name = 'manhole-covers';
+    covers.receiveShadow = true;
+    scene.add(covers);
+  }
   // Rain puddles (GLSL) on the road, sidewalks and block paving, driven by setWet().
   const wetUniform = { value: 0 };
   applyPuddlePatch(materials.road, wetUniform, { scale: 0.05, lo: 0.47, hi: 0.52, seed: 1 });
