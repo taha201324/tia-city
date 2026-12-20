@@ -60,7 +60,7 @@ async function shot(name, view) {
   await page.screenshot({ path: path.join(out, name), timeout: 60000 });
   const stats = await page.evaluate(() => {
     const info = window.TIA_CITY_TEST.renderer.info;
-    return { drawCalls: info.render.calls, triangles: info.render.triangles };
+    return { drawCalls: info.render.calls, triangles: info.render.triangles, geometries: info.memory.geometries, textures: info.memory.textures, programs: info.programs ? info.programs.length : null };
   });
   stats.skyRGB = colour.sky;
   stats.frameRGB = colour.frame;

@@ -352,6 +352,18 @@ function buildWindowAtlas(lit) {
         context.fillStyle = '#c98645';
         context.fillRect(x + 20, y + 78, 34, 38);
         context.fillRect(x + 74, y + 86, 34, 30);
+        // Curtains, a ceiling lamp glow and a shelf so lit rooms are not flat yellow squares.
+        context.fillStyle = 'rgba(120,50,30,.45)';
+        context.fillRect(x + 12, y + 12, 14, cell - 24);
+        context.fillRect(x + cell - 26, y + 12, 14, cell - 24);
+        const lamp = context.createRadialGradient(x + cell / 2, y + 16, 2, x + cell / 2, y + 16, 46);
+        lamp.addColorStop(0, 'rgba(255,255,235,.8)');
+        lamp.addColorStop(1, 'rgba(255,255,235,0)');
+        context.fillStyle = lamp;
+        context.fillRect(x + 12, y + 12, cell - 24, 60);
+        context.fillStyle = 'rgba(90,50,20,.6)';
+        context.fillRect(x + 30, y + 40, 24, 6);
+        context.fillRect(x + 76, y + 36, 20, 6);
         context.fillStyle = '#000000';
         context.fillRect(x + cell / 2 - 4, y + 12, 8, cell - 24);
         context.fillRect(x + 12, y + 58, cell - 24, 7);
@@ -369,6 +381,27 @@ function buildWindowAtlas(lit) {
         glass.addColorStop(1, '#263d4f');
         context.fillStyle = glass;
         context.fillRect(x + 12, y + 12, cell - 24, cell - 24);
+        // Rooms seen through the glass: ceiling shadow, back wall, then curtains, blinds or furniture.
+        context.fillStyle = 'rgba(20,24,30,.38)';
+        context.fillRect(x + 12, y + 12, cell - 24, 16);
+        context.fillStyle = 'rgba(214,200,176,.16)';
+        context.fillRect(x + 12, y + 28, cell - 24, cell - 60);
+        const room = variant % 3;
+        if (room === 0) {
+          context.fillStyle = ['rgba(150,70,64,.6)', 'rgba(70,96,140,.6)', 'rgba(196,170,110,.6)', 'rgba(90,130,98,.6)'][variant % 4];
+          context.fillRect(x + 12, y + 12, 24, cell - 30);
+          context.fillRect(x + cell - 36, y + 12, 24, cell - 30);
+        } else if (room === 1) {
+          context.fillStyle = 'rgba(232,230,220,.5)';
+          for (let slat = 0; slat < 8; slat++) context.fillRect(x + 12, y + 14 + slat * 6, cell - 24, 3);
+        } else {
+          context.fillStyle = 'rgba(30,26,24,.55)';
+          context.fillRect(x + 22, y + 82, 40, 24);
+          context.fillRect(x + 74, y + 66, 6, 40);
+          context.beginPath();
+          context.arc(x + 77, y + 62, 11, 0, Math.PI * 2);
+          context.fill();
+        }
         context.fillStyle = 'rgba(255,255,255,.13)';
         context.beginPath();
         context.moveTo(x + 16, y + 18);

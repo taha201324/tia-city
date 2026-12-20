@@ -1066,9 +1066,11 @@ export class CityLife {
     let hidden = 0;
     for (const person of this.people) {
       const holder = person.holder;
-      if (!holder || !holder.visible) continue;
+      if (!holder || !holder.visible || !person.model) continue;
       this._cullSphere.center.set(holder.position.x, 1, holder.position.z);
-      if (!this._frustum.intersectsSphere(this._cullSphere)) { holder.visible = false; hidden++; }
+      // Hide only the rendered model: holder.visible keeps meaning "within simulation/render range".
+      person.model.visible = this._frustum.intersectsSphere(this._cullSphere);
+      if (!person.model.visible) hidden++;
     }
     this.lastCulledPedestrians = hidden;
     this.updateContactShadows();
@@ -1118,7 +1120,7 @@ export class CityLife {
       put(g.position.x, g.position.y + 0.035, g.position.z, g.rotation.y, 2.7, 5.4);
     }
     for (const person of this.people) {
-      if (!person.holder || !person.holder.visible) continue;
+      if (!person.holder || !person.holder.visible || (person.model && !person.model.visible)) continue;
       put(person.holder.position.x, person.holder.position.y + 0.025, person.holder.position.z, 0, 1.0, 1.0);
     }
     this._blobs.count = n;

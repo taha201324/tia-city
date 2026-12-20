@@ -24,6 +24,7 @@ jobs:
           node --check src/wet-shader.js
           node --check src/wind-shader.js
           node --check src/sim-wasm.js
+          node --check src/renderer-select.js
           node --check tests/collision.mjs
           node --check tests/smoke.mjs
           node --check tests/visual/run.mjs
@@ -45,3 +46,5 @@ jobs:
           python3 -m http.server 8000 > /tmp/tia-city-server.log 2>&1 &
       - name: Run browser smoke test
         run: node tests/smoke.mjs
+      - name: Run WebGPU / hybrid renderer prototype test
+        run: BASE_URL=http://127.0.0.1:8000 node tests/renderer-select.mjs

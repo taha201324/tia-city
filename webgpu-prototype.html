@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TIA CITY WebGPU prototype</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>html,body{margin:0;background:#0b1020;color:#cfd8ff;font:14px/1.4 system-ui}#info{position:fixed;left:12px;top:12px}</style>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.webgpu.js","three/webgpu":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.webgpu.js","three/tsl":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.tsl.js"}}
+</script>
+</head>
+<body>
+<div id="info">Detecting renderer…</div>
+<script type="module">
+import { detectBackend } from './src/renderer-select.js';
+import * as THREE from 'three/webgpu';
+import { color, time, positionLocal, sin, mix, vec3 } from 'three/tsl';
+
+const info = document.getElementById('info');
+const result = { done: false, backend: 'none', reason: '', frames: 0, avgFrameMs: 0, error: null };
+window.__PROTO = result;
+try {
+  const choice = await detectBackend();
+  result.backend = choice.backend;
+  result.reason = choice.reason;
+  if (choice.backend === 'none') throw new Error(choice.reason);
+  // TSL material: a procedural wet-asphalt-like gradient animated on the GPU (no GLSL/WGSL strings).
+  const material = new THREE.MeshStandardNodeMaterial({ roughness: 0.35, metalness: 0.2 });
+  const stripe = sin(positionLocal.y.mul(9).add(time.mul(1.5))).mul(0.5).add(0.5);
+  material.colorNode = mix(color(0x242a33), vec3(0.2, 0.45, 0.9), stripe);
+  const renderer = new THREE.WebGPURenderer({ antialias: true, forceWebGL: choice.backend !== 'webgpu' });
+  renderer.setSize(640, 360);
+  document.body.appendChild(renderer.domElement);
+  await renderer.init();
+  const scene = new THREE.Scene();
+  scene.add(new THREE.HemisphereLight(0xcfe0ff, 0x202020, 2.2));
+  const mesh = new THREE.Mesh(new THREE.TorusKnotGeometry(0.7, 0.25, 160, 24), material);
+  scene.add(mesh);
+  const camera = new THREE.PerspectiveCamera(50, 640 / 360, 0.1, 20);
+  camera.position.z = 3;
+  const start = performance.now();
+  for (let i = 0; i < 30; i++) {
+    mesh.rotation.y += 0.05;
+    await renderer.renderAsync(scene, camera);
+    result.frames++;
+  }
+  result.avgFrameMs = (performance.now() - start) / result.frames;
+  result.rendererBackend = renderer.backend && renderer.backend.constructor && renderer.backend.constructor.name;
+  info.textContent = `backend: ${choice.backend} (${choice.reason}); ${result.frames} frames, ${result.avgFrameMs.toFixed(1)} ms/frame`;
+} catch (error) {
+  result.error = String(error && error.message || error);
+  info.textContent = 'Prototype error: ' + result.error;
+} finally {
+  result.done = true;
+}
+</script>
+</body>
+</html>
