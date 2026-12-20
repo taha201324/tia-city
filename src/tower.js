@@ -812,11 +812,7 @@ export class TIALabTower {
     ringInlay.rotation.x = -Math.PI / 2;
     ringInlay.position.set(0, 0.075, 6);
     group.add(ringInlay);
-    // Reception desk with a glowing front, and lounge seating on both sides of the hologram.
-    box(9, 1.15, 1.4, m.darkMetal, 0, 0.58, 16.2, group);
-    box(9.2, 0.1, 1.6, m.white, 0, 1.2, 16.2, group);
-    box(8.4, 0.18, 0.06, m.purpleBright, 0, 0.55, 15.48, group, { receiveShadow: false });
-    addCollider(this.floorColliders[0], localWorldX(0), localWorldZ(16.2), 9.2, 1.6);
+    // Lounge seating on both sides of the hologram.
     for (const side of [-1, 1]) {
       for (const z of [-2, 2]) {
         const sx = side * 11;
