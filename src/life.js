@@ -360,7 +360,10 @@ function updateWheelMatrices(vehicle) {
 }
 
 function createVehicle(scene, { type = 'sedan', color, x = 0, z = 0, heading = 0, axis = 'z', dir = 1, lane = 0, roadLine = 0, speed = 9, parked = false }) {
-  const visual = buildCarVisual({ type, color });
+  // Dust and age: a deterministic 0-30% pull towards a dusty grey-brown, so the fleet is not showroom-fresh.
+  const wearSeed = Math.abs(Math.round(x * 7.31 + z * 13.17 + lane * 3.1)) % 10;
+  const wornColor = type === 'bus' ? color : new THREE.Color(color).lerp(new THREE.Color(0x77705f), wearSeed * 0.033).getHex();
+  const visual = buildCarVisual({ type, color: wornColor });
   const vehicle = {
     group: visual.group,
     steeringWheel: visual.steeringWheel,

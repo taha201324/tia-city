@@ -28,6 +28,7 @@ function jsLodBands(xz, count, cx, cz, near, mid, far, out) {
 export async function loadSim(url) {
   const fallback = { backend: 'js', withinRadius: jsWithinRadius, lodBands: jsLodBands };
   try {
+    /** @type {BufferSource} */
     let bytes;
     if (typeof window === 'undefined') {
       const { readFile } = await import('node:fs/promises');
