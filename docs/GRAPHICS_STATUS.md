@@ -13,8 +13,8 @@ Measured numbers come from software rendering in CI (swiftshader), not from a re
 | 11-14 | PBR, roughness, normal, AO maps | TODO | Only procedural colour maps so far. |
 | 15, 17, 20 | Weathering, non-repeating textures, road wear | PART | Asphalt patches/cracks/stains, slab tones, facade streaks (118566f). Tiling still visible. |
 | 16, 18 | Material variety, bevels | TODO | |
-| 21 | Sky redesign | PART | Sky box now follows the camera (c14c83d). Note: Sky's vertex shader pins depth to the far plane, so it was never clipped; this was not the cause of the grey sunset. |
-| 22 | Sunset facing-sun test | DONE (test) | `tests/city-showcase.mjs` now takes sunset/sunrise facing and back-to-sun shots with sky/frame mean RGB. Result: the sunset is NOT yet orange. Open problem. |
+| 21, 53 | Sky shader | DONE | Custom GLSL sky `src/sky-shader.js` (7d258d6): zenith/horizon gradient, horizon colour = fog colour (no seam), warm band on the sun side, sun glow and disc, weather greying. three.js Sky kept only for the PMREM env maps. Seen in CI screenshots: day blue gradient, sunset violet-to-peach. |
+| 22 | Sunset facing-sun test | DONE (test) | `tests/city-showcase.mjs` now takes sunset/sunrise facing and back-to-sun shots with sky/frame mean RGB. After the GLSL sky the sunset reads violet to peach; the sun disc is hidden behind buildings in the chosen view. |
 | 23 | Sunrise | PART | Test views exist; look not tuned. |
 | 24-27 | Clouds, scattering, fog, volumetrics | TODO | |
 | 28-30 | Rain, wet ground, puddles | TODO | Basic wetness already existed. |
@@ -22,4 +22,14 @@ Measured numbers come from software rendering in CI (swiftshader), not from a re
 | 41-45 | Cars, pedestrians, animation, lights | TODO | Crowd density raised earlier (72 people, 112 vehicles). |
 | 46-49 | Camera, AA, post, LOD | PART | Distance culling for vehicles/pedestrians added (876b4e2). |
 | 50 | Visual QA suite | PART | Showcase (13 views), facade (10) and tower tests run in CI; no pixel-diff yet. |
-| 51-65 | Multi-language work (TS, GLSL, WebGPU, Rust/WASM, C++, Python) | TODO | Toolchain check: rustc 1.97 and wasm32-unknown-unknown present; wasm-pack, emcc, Blender, trimesh missing; network installs blocked. |
+| 51 | Shader architecture | PART | Sky is its own module; PBR/asphalt shaders not yet. |
+| 56-58 | Rust simulation module | PART | `rust/tia-sim` (radius test, LOD bands), built to `assets/wasm/tia_sim.wasm` by the `Rust WASM module` workflow, JS fallback in `src/sim-wasm.js`. Measured in CI: n=184 js 0.0005 ms vs wasm 0.0003 ms (no benefit at game scale); n=200000 js 1.50 ms vs wasm 0.32 ms. NOT wired into life.js because at 184 entities the saving is below measurement noise. Pathfinding/traffic not ported. |
+| 59-61 | Asset tools | PART | `tools/glb_report.py` (stdlib only) validates GLBs; CI enforces <=1.2 MB and <=20k triangles. Finding: each rigged pedestrian is 13-15k triangles (the low-poly fallback is 1.6k), so 72 people are about 1M triangles: biggest LOD target. No Blender/decimation (Blender not installed). |
+| 52, 54, 55 | PBR / water / GPU particle shaders | TODO | |
+| 62, 65 | WebGPU prototype, hybrid renderer | TODO | |
+| 63 | Web Workers | TODO | |
+| 64 | Profiling | PART | Showcase stats record draw calls and triangles per view. |
+| 51-65 other | TypeScript migration | TODO | |
+
+Environment notes: rustc/cargo 1.97 are installed but the wasm32 target is not (it was only listed as available), so WASM is built in GitHub Actions. wasm-pack, emcc, Blender, trimesh are missing and network installs are blocked locally.
+Visual QA baseline was refreshed after the sky change (intentional full-frame colour change, reviewed in screenshots).
