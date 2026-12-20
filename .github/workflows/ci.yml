@@ -20,9 +20,12 @@ jobs:
           node --check src/world.js
           node --check src/life.js
           node --check src/collision.js
+          node --check src/sky-shader.js
           node --check tests/collision.mjs
           node --check tests/smoke.mjs
           node --check tests/visual/run.mjs
+      - name: Validate GLB assets (structure and budgets)
+        run: python3 tools/glb_report.py $(find assets -name '*.glb') --max-bytes 1200000 --max-tris 20000
       - name: Verify required files
         run: |
           test -s index.html
