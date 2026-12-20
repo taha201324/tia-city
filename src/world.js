@@ -8,7 +8,6 @@ const CITY_SIZE = 420;
 const ROAD_LINES = [-140, -70, 0, 70, 140];
 const ROAD_HALF = 7;
 const SIDEWALK_CENTER = 8.7;
-const SIDEWALK_OUTER = 10.4;
 const CELL_CENTERS = [-105, -35, 35, 105];
 const FACADE_TILE = 7;
 const REAL_TREE_ASSETS = [
@@ -505,7 +504,6 @@ function composeMatrix(x, y, z, sx = 1, sy = 1, sz = 1, rx = 0, ry = 0, rz = 0) 
 const UNIT_BOX = new THREE.BoxGeometry(1, 1, 1).toNonIndexed();
 const UNIT_PLANE = new THREE.PlaneGeometry(1, 1).toNonIndexed();
 const UNIT_CYLINDER = new THREE.CylinderGeometry(0.5, 0.5, 1, 12).toNonIndexed();
-const UNIT_CONE = new THREE.ConeGeometry(0.5, 1, 12).toNonIndexed();
 
 class GeometryBatch {
   constructor() {
@@ -1261,8 +1259,8 @@ export function buildCity(scene) {
       state.wet = enabled;
       wetUniform.value = enabled ? 1 : 0;
       windUniforms.uStrength.value = enabled ? 0.9 : 0.35;
-      materials.road.roughness = enabled ? 0.5 : 0.9;
-      materials.road.metalness = enabled ? 0.12 : 0.04;
+      materials.road.roughness = enabled ? 0.36 : 0.9;
+      materials.road.metalness = enabled ? 0.2 : 0.04;
       materials.road.color.setHex(enabled ? 0x8b949b : 0xffffff);
       materials.road.envMapIntensity = enabled ? 1.4 : 1;
       materials.sidewalk.roughness = enabled ? 0.44 : 0.9;

@@ -31,7 +31,6 @@ const SHIRT_TONES = [0x4c6a8b, 0x8a4a4a, 0x4d785d, 0xd4cdbf, 0x6a557b, 0xcc8738,
 const PANTS_TONES = [0x2b3440, 0x393d44, 0x1f2329, 0x463d35, 0x31455c, 0x595247];
 const SHOE_TONES = [0x1a1a1c, 0x3a2a20, 0x2a2f36, 0x574e44];
 const CAR_TYPES = ['sedan', 'hatch', 'sedan', 'van', 'sedan', 'hatch'];
-const TILE_EDGES = [[7, 63], [-63, -7]];
 
 function colored(geometry, color) {
   const count = geometry.attributes.position.count;

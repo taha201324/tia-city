@@ -100,7 +100,6 @@ const FLOOR_DATA = [
   }
 ];
 
-const LABS = FLOOR_DATA.flatMap((floor, floorIndex) => floor.labs.map(lab => ({ ...lab, floor: floorIndex + 1 })));
 
 function makeTextTexture(text, options = {}) {
   const width = options.width || 640;

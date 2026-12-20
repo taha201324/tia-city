@@ -754,15 +754,6 @@ function setTime(hours) {
   showToast('زمان: ' + formatClock(state.timeHours));
 }
 
-function nearestTimePresetLabel() {
-  let best = TIME_PRESETS[0];
-  let bestDistance = 99;
-  for (const preset of TIME_PRESETS) {
-    const distance = Math.min(Math.abs(state.timeHours - preset.hours), 24 - Math.abs(state.timeHours - preset.hours));
-    if (distance < bestDistance) { bestDistance = distance; best = preset; }
-  }
-  return best.label;
-}
 
 // ---------- UI: toast, HUD, menus, settings ----------
 function showToast(message) {
