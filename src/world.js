@@ -266,6 +266,26 @@ function makeSurfaceTexture(kind, variant = 0) {
   return canvasTexture(canvas);
 }
 
+// Roughness map derived from the colour canvas: darker areas (oil, repairs, cracks, dirt) become
+// smoother and polished or lighter areas rougher, so wet and dry light behaviour varies across a surface.
+function makeRoughnessMapFromCanvas(sourceInput, floor = 0.55, range = 0.45) {
+  const source = sourceInput && sourceInput.image ? sourceInput.image : sourceInput;
+  const data = source.getContext('2d').getImageData(0, 0, source.width, source.height).data;
+  const canvas = document.createElement('canvas');
+  canvas.width = source.width;
+  canvas.height = source.height;
+  const context = canvas.getContext('2d');
+  const output = context.createImageData(canvas.width, canvas.height);
+  for (let i = 0; i < data.length; i += 4) {
+    const lum = (data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114) / 255;
+    const value = Math.min(1, floor + Math.min(1, lum * 1.6) * range) * 255;
+    output.data[i] = output.data[i + 1] = output.data[i + 2] = value;
+    output.data[i + 3] = 255;
+  }
+  context.putImageData(output, 0, 0);
+  return canvasTexture(canvas, { srgb: false });
+}
+
 function makeNormalMapFromCanvas(sourceInput, strength = 2.5) {
   const source = sourceInput && sourceInput.image ? sourceInput.image : sourceInput;
   const sourceContext = source.getContext('2d');
@@ -564,7 +584,9 @@ export function buildCity(scene) {
 
   const asphaltCanvas = makeSurfaceTexture('asphalt');
   const roadNormal = makeNormalMapFromCanvas(asphaltCanvas, 2.4);
+  const roadRoughness = makeRoughnessMapFromCanvas(asphaltCanvas, 0.62, 0.38);
   const concreteCanvas = makeSurfaceTexture('concrete');
+  const concreteRoughness = makeRoughnessMapFromCanvas(concreteCanvas, 0.7, 0.3);
   const concreteNormal = makeNormalMapFromCanvas(concreteCanvas, 2.0);
   const grassTexture = makeSurfaceTexture('grass');
   const grassNormal = makeNormalMapFromCanvas(grassTexture, 1.2);
@@ -579,9 +601,9 @@ export function buildCity(scene) {
   const skylineTexture = buildSkylineTexture();
 
   const materials = {
-    road: new THREE.MeshStandardMaterial({ color: 0xffffff, map: asphaltCanvas, normalMap: roadNormal, normalScale: new THREE.Vector2(0.55, 0.55), roughness: 0.9, metalness: 0.04 }),
-    sidewalk: new THREE.MeshStandardMaterial({ color: 0xffffff, map: concreteCanvas, normalMap: concreteNormal, normalScale: new THREE.Vector2(0.38, 0.38), roughness: 0.9 }),
-    blockPaving: new THREE.MeshStandardMaterial({ color: 0xc9c6bd, map: concreteCanvas, normalMap: concreteNormal, normalScale: new THREE.Vector2(0.28, 0.28), roughness: 0.93 }),
+    road: new THREE.MeshStandardMaterial({ color: 0xffffff, map: asphaltCanvas, normalMap: roadNormal, normalScale: new THREE.Vector2(0.55, 0.55), roughnessMap: roadRoughness, roughness: 0.9, metalness: 0.04 }),
+    sidewalk: new THREE.MeshStandardMaterial({ color: 0xffffff, map: concreteCanvas, normalMap: concreteNormal, normalScale: new THREE.Vector2(0.38, 0.38), roughnessMap: concreteRoughness, roughness: 0.9 }),
+    blockPaving: new THREE.MeshStandardMaterial({ color: 0xc9c6bd, map: concreteCanvas, normalMap: concreteNormal, normalScale: new THREE.Vector2(0.28, 0.28), roughnessMap: concreteRoughness, roughness: 0.93 }),
     curb: new THREE.MeshStandardMaterial({ color: 0xb9b7ae, roughness: 0.88 }),
     grass: new THREE.MeshStandardMaterial({ color: 0xffffff, map: grassTexture, normalMap: grassNormal, normalScale: new THREE.Vector2(0.22, 0.22), roughness: 1 }),
     facade0: new THREE.MeshStandardMaterial({ map: facadeTextures[0].map, normalMap: facadeTextures[0].normal, normalScale: new THREE.Vector2(0.4, 0.4), roughness: 0.87, metalness: 0.02, vertexColors: true }),

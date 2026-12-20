@@ -1071,6 +1071,58 @@ export class CityLife {
       if (!this._frustum.intersectsSphere(this._cullSphere)) { holder.visible = false; hidden++; }
     }
     this.lastCulledPedestrians = hidden;
+    this.updateContactShadows();
+  }
+
+  // Soft contact shadows under cars and pedestrians: one instanced quad mesh (a single draw call)
+  // so nothing looks like it floats, also at quality levels where real shadows are off.
+  updateContactShadows() {
+    const MAX = 220;
+    if (!this._blobs) {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 64;
+      const ctx = canvas.getContext('2d');
+      const gradient = ctx.createRadialGradient(32, 32, 2, 32, 32, 31);
+      gradient.addColorStop(0, 'rgba(0,0,0,0.62)');
+      gradient.addColorStop(0.55, 'rgba(0,0,0,0.3)');
+      gradient.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, 64, 64);
+      const texture = new THREE.CanvasTexture(canvas);
+      const material = new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, toneMapped: false });
+      const geometry = new THREE.PlaneGeometry(1, 1);
+      geometry.rotateX(-Math.PI / 2);
+      this._blobs = new THREE.InstancedMesh(geometry, material, MAX);
+      this._blobs.name = 'contact-shadows';
+      this._blobs.frustumCulled = false;
+      this._blobs.renderOrder = 1;
+      this._blobMatrix = new THREE.Matrix4();
+      this._blobQuat = new THREE.Quaternion();
+      this._blobPos = new THREE.Vector3();
+      this._blobScale = new THREE.Vector3();
+      this._blobAxis = new THREE.Vector3(0, 1, 0);
+      this.scene.add(this._blobs);
+    }
+    let n = 0;
+    const put = (x, y, z, yaw, w, d) => {
+      if (n >= MAX) return;
+      this._blobQuat.setFromAxisAngle(this._blobAxis, yaw);
+      this._blobPos.set(x, y, z);
+      this._blobScale.set(w, 1, d);
+      this._blobMatrix.compose(this._blobPos, this._blobQuat, this._blobScale);
+      this._blobs.setMatrixAt(n++, this._blobMatrix);
+    };
+    for (const vehicle of this.vehicles) {
+      if (!vehicle.active || !vehicle.group.visible) continue;
+      const g = vehicle.group;
+      put(g.position.x, g.position.y + 0.035, g.position.z, g.rotation.y, 2.7, 5.4);
+    }
+    for (const person of this.people) {
+      if (!person.holder || !person.holder.visible) continue;
+      put(person.holder.position.x, person.holder.position.y + 0.025, person.holder.position.z, 0, 1.0, 1.0);
+    }
+    this._blobs.count = n;
+    this._blobs.instanceMatrix.needsUpdate = true;
   }
 
   update(delta, elapsed, playerPosition, playerInVehicle = false) {
@@ -1344,7 +1396,7 @@ export class CityLife {
 
       person.holder.position.set(person.x, 0.055, person.z);
       const distance = Math.hypot(playerPosition.x - person.x, playerPosition.z - person.z);
-      person.holder.visible = distance < 150;
+      person.holder.visible = distance < 105;
       person.holder.rotation.y = interaction
         ? Math.atan2(playerPosition.x - person.x, playerPosition.z - person.z)
         : person.yaw;
