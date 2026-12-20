@@ -1053,6 +1053,27 @@ export class CityLife {
     this.signalBulbMesh.instanceColor.needsUpdate = true;
   }
 
+  // Pedestrian meshes have frustumCulled=false (skinned bounds are unreliable), so every person within
+  // range used to be drawn even behind the camera. Test their position against the view frustum instead.
+  cullPedestrians(camera) {
+    if (!this._frustum) {
+      this._frustum = new THREE.Frustum();
+      this._cullMatrix = new THREE.Matrix4();
+      this._cullSphere = new THREE.Sphere(new THREE.Vector3(), 1.6);
+    }
+    camera.updateMatrixWorld();
+    this._cullMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    this._frustum.setFromProjectionMatrix(this._cullMatrix);
+    let hidden = 0;
+    for (const person of this.people) {
+      const holder = person.holder;
+      if (!holder || !holder.visible) continue;
+      this._cullSphere.center.set(holder.position.x, 1, holder.position.z);
+      if (!this._frustum.intersectsSphere(this._cullSphere)) { holder.visible = false; hidden++; }
+    }
+    this.lastCulledPedestrians = hidden;
+  }
+
   update(delta, elapsed, playerPosition, playerInVehicle = false) {
     this.elapsed = elapsed;
     this.updateSignals();

@@ -1,4 +1,5 @@
 import { applyPuddlePatch } from './wet-shader.js';
+import { applyWindSway, windUniforms } from './wind-shader.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -609,9 +610,9 @@ export function buildCity(scene) {
   };
   // Rain puddles (GLSL) on the road, sidewalks and block paving, driven by setWet().
   const wetUniform = { value: 0 };
-  applyPuddlePatch(materials.road, wetUniform, { scale: 0.045, lo: 0.52, hi: 0.63, seed: 1 });
-  applyPuddlePatch(materials.sidewalk, wetUniform, { scale: 0.09, lo: 0.58, hi: 0.68, seed: 2 });
-  applyPuddlePatch(materials.blockPaving, wetUniform, { scale: 0.07, lo: 0.6, hi: 0.7, seed: 3 });
+  applyPuddlePatch(materials.road, wetUniform, { scale: 0.05, lo: 0.47, hi: 0.52, seed: 1 });
+  applyPuddlePatch(materials.sidewalk, wetUniform, { scale: 0.09, lo: 0.52, hi: 0.57, seed: 2 });
+  applyPuddlePatch(materials.blockPaving, wetUniform, { scale: 0.07, lo: 0.54, hi: 0.59, seed: 3 });
 
   const facadeColors = [0xa38b73, 0x8f989c, 0xb5aa95, 0x7f8990, 0xa88c72, 0x777470, 0xafa897, 0x8d7e6f];
   const trimColor = new THREE.Color(0xd9d5ca);
@@ -1116,6 +1117,8 @@ export function buildCity(scene) {
             material = Array.isArray(object.material)
               ? object.material.map(item => item.clone())
               : object.material.clone();
+            const swayTarget = Array.isArray(material) ? material : [material];
+            for (const item of swayTarget) applyWindSway(item, sourceHeight);
             sharedMaterials.set(materialKey, material);
           }
           const instances = new THREE.InstancedMesh(geometry, material, placements.length);
@@ -1123,6 +1126,7 @@ export function buildCity(scene) {
           instances.castShadow = true;
           instances.receiveShadow = true;
           instances.frustumCulled = true;
+          instances.onBeforeRender = () => { windUniforms.uTime.value = performance.now() / 1000; };
           const matrix = new THREE.Matrix4();
           const position = new THREE.Vector3();
           const quaternion = new THREE.Quaternion();
@@ -1256,10 +1260,11 @@ export function buildCity(scene) {
     setWet(enabled) {
       state.wet = enabled;
       wetUniform.value = enabled ? 1 : 0;
-      materials.road.roughness = enabled ? 0.26 : 0.9;
-      materials.road.metalness = enabled ? 0.34 : 0.04;
-      materials.road.color.setHex(enabled ? 0x7c8891 : 0xffffff);
-      materials.road.envMapIntensity = enabled ? 2.0 : 1;
+      windUniforms.uStrength.value = enabled ? 0.9 : 0.35;
+      materials.road.roughness = enabled ? 0.5 : 0.9;
+      materials.road.metalness = enabled ? 0.12 : 0.04;
+      materials.road.color.setHex(enabled ? 0x8b949b : 0xffffff);
+      materials.road.envMapIntensity = enabled ? 1.4 : 1;
       materials.sidewalk.roughness = enabled ? 0.44 : 0.9;
       materials.sidewalk.color.setHex(enabled ? 0xb3bbc1 : 0xffffff);
       materials.sidewalk.envMapIntensity = enabled ? 1.5 : 1;

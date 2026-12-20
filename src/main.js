@@ -651,6 +651,9 @@ function applyTimeLighting() {
   }
   skyUniforms.uGolden.value = golden * (1 - weatherGrey * 0.8);
   skyUniforms.uGlow.value = weather === 'clear' ? 1 : 0.3;
+  skyUniforms.uCover.value = weather === 'clear' ? 0.38 : weather === 'cloudy' ? 0.82 : weather === 'rain' ? 0.95 : 0.9;
+  // Cloud undersides: bright by day, dark at night, grey in bad weather, tinted by the dusk horizon.
+  skyUniforms.uCloudShade.value.copy(fogColor).multiplyScalar(0.72 + 0.1 * dayAmount).lerp(new THREE.Color(0x4b5668), weatherGrey * 0.5);
 
   const baseFogFar = scenarioFogFar(preset, weather);
   scene.fog.near = weather === 'fog' ? 8 : 110;
@@ -1272,6 +1275,7 @@ window.TIA_CITY_TEST = {
   openSettings,
   closeSettings,
   renderOnce() {
+    life.cullPedestrians(camera);
     if (composer && QUALITY_PRESETS[state.qualityIndex].post) composer.render();
     else renderer.render(scene, camera);
   }
@@ -1415,6 +1419,7 @@ function animate() {
   }
 
   if (!window.__TIA_CAPTURE_MODE) {
+    life.cullPedestrians(camera);
     if (composer && QUALITY_PRESETS[state.qualityIndex].post) composer.render();
     else renderer.render(scene, camera);
   }

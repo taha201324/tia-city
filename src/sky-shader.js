@@ -20,7 +20,23 @@ const fragmentShader = /* glsl */ `
   uniform float uGolden;
   uniform float uGlow;
   uniform float uDisc;
+  uniform float uTime;
+  uniform float uCover;
+  uniform vec3 uCloudShade;
   varying vec3 vDir;
+
+  float cloudHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  float cloudNoise(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    return mix(mix(cloudHash(i), cloudHash(i + vec2(1.0, 0.0)), u.x),
+               mix(cloudHash(i + vec2(0.0, 1.0)), cloudHash(i + vec2(1.0, 1.0)), u.x), u.y);
+  }
+  float cloudFbm(vec2 p) {
+    float v = 0.0, a = 0.5;
+    for (int i = 0; i < 5; i++) { v += a * cloudNoise(p); p = p * 2.03 + 11.7; a *= 0.5; }
+    return v;
+  }
 
   void main() {
     vec3 dir = normalize(vDir);
@@ -42,6 +58,17 @@ const fragmentShader = /* glsl */ `
     col += uSunColor * glow * uGlow * (0.35 + uGolden * 0.9);
     col += uSunColor * smoothstep(0.99965, 0.99985, mu) * uDisc;
 
+    // Drifting cloud layer projected on a plane above the viewer; thins out towards the horizon.
+    if (dir.y > 0.02) {
+      vec2 cp = dir.xz / (dir.y + 0.12) * 0.9 + vec2(uTime * 0.012, uTime * 0.006);
+      float density = cloudFbm(cp);
+      float cloud = smoothstep(1.0 - uCover, 1.0 - uCover + 0.28, density);
+      cloud *= smoothstep(0.02, 0.22, dir.y);
+      // Sun-facing edges are bright (and orange at golden hour), the underside takes the shade colour.
+      float lit = clamp(pow(mu, 2.0) * 0.9 + (1.0 - cloudFbm(cp + normalize(uSunDir.xz + 1e-5) * 0.12 + 3.1)) * 0.5, 0.0, 1.0);
+      vec3 cloudColour = mix(uCloudShade, mix(vec3(1.0), uSunColor * 1.25, 0.35 + uGolden * 0.5), lit);
+      col = mix(col, cloudColour, cloud * 0.9);
+    }
     gl_FragColor = vec4(col, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -60,7 +87,10 @@ export function createSky() {
       uSunDir: { value: new THREE.Vector3(0.4, 0.7, 0.3) },
       uGolden: { value: 0 },
       uGlow: { value: 1 },
-      uDisc: { value: 6 }
+      uDisc: { value: 6 },
+      uTime: { value: 0 },
+      uCover: { value: 0.4 },
+      uCloudShade: { value: new THREE.Color(0x8d98a8) }
     },
     side: THREE.BackSide,
     depthWrite: false,
@@ -71,6 +101,9 @@ export function createSky() {
   mesh.frustumCulled = false;
   mesh.renderOrder = -1000;
   mesh.scale.setScalar(380);
-  mesh.onBeforeRender = (_renderer, _scene, camera) => mesh.position.copy(camera.position);
+  mesh.onBeforeRender = (_renderer, _scene, camera) => {
+    mesh.position.copy(camera.position);
+    material.uniforms.uTime.value = performance.now() / 1000;
+  };
   return mesh;
 }

@@ -33,11 +33,11 @@ export function applyPuddlePatch(material, wetUniform, { scale = 0.05, lo = 0.5,
         }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         float puddle = puddleMask();
-        diffuseColor.rgb *= mix(1.0, 0.5, puddle);`)
+        diffuseColor.rgb *= mix(1.0, 0.32, puddle);`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-        roughnessFactor = mix(roughnessFactor, 0.03, puddle);`)
+        roughnessFactor = mix(roughnessFactor, 0.02, puddle);`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
-        metalnessFactor = mix(metalnessFactor, 0.55, puddle);`);
+        metalnessFactor = mix(metalnessFactor, 0.85, puddle);`);
   };
   material.customProgramCacheKey = () => `puddle-${scale}-${lo}-${hi}-${seed}`;
   material.needsUpdate = true;
