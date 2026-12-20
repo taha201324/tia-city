@@ -77,7 +77,7 @@ function skyParams(hour) {
   const phi = THREE.MathUtils.degToRad(azimuth);
   sunDirection.setFromSphericalCoords(1, theta, phi);
   const dayAmount = smoothstep(-4, 10, elevation);
-  const golden = clamp01(1 - Math.abs(elevation - 7) / 17) * (elevation > -6 ? 1 : 0);
+  const golden = clamp01(1 - Math.abs(elevation - 8) / 20) * (elevation > -6 ? 1 : 0);
   const nightAmount = 1 - smoothstep(-6, 4, elevation);
   return { elevation, azimuth, dayAmount, golden, nightAmount };
 }
@@ -598,13 +598,22 @@ function applyTimeLighting() {
   sky.material.uniforms.mieDirectionalG.value = 0.8;
   const skyDir = elevation < 0 ? moonDirection.clone() : sunDirection.clone();
   sky.material.uniforms.sunPosition.value.copy(elevation < -2 ? sunDirection : skyDir);
+  if (elevation >= 0 && golden > 0) {
+    // Sit the visible sun lower than the light so the sky shader paints a real orange horizon.
+    const visibleElevation = elevation * (1 - golden * 0.55);
+    sky.material.uniforms.sunPosition.value.setFromSphericalCoords(
+      1,
+      THREE.MathUtils.degToRad(90 - visibleElevation),
+      THREE.MathUtils.degToRad(skyParams(hour).azimuth)
+    );
+  }
 
   const sunColorWarm = new THREE.Color(0xff9d5c);
   const sunColorDay = new THREE.Color(0xfff2de);
   const moonColor = new THREE.Color(0x8fa9ff);
   if (elevation > 0) {
     const warmth = smoothstep(3, 24, elevation);
-    sun.color.copy(sunColorWarm).lerp(sunColorDay, warmth).lerp(sunColorWarm, golden * 0.55);
+    sun.color.copy(sunColorWarm).lerp(sunColorDay, warmth).lerp(sunColorWarm, golden * 0.8);
     sun.intensity = (0.55 + 3.0 * smoothstep(0, 32, elevation) + golden * 0.9) * weatherSun;
   } else {
     sun.color.copy(moonColor);
@@ -617,7 +626,7 @@ function applyTimeLighting() {
   const skyColor = new THREE.Color().copy(nightSky).lerp(duskSky, smoothstep(0, 0.4, dayAmount)).lerp(daySky, smoothstep(0.35, 1, dayAmount));
   const dayGround = new THREE.Color(0x6b6558);
   const nightGround = new THREE.Color(0x131a26);
-  skyColor.lerp(new THREE.Color(0xffc99a), golden * 0.42);
+  skyColor.lerp(new THREE.Color(0xffc99a), golden * 0.6);
   hemisphere.color.copy(skyColor);
   hemisphere.groundColor.copy(nightGround).lerp(dayGround, dayAmount);
   hemisphere.intensity = (0.36 + 0.1 * dayAmount + golden * 0.08) * weatherAmbient;
@@ -626,7 +635,7 @@ function applyTimeLighting() {
   const fogDusk = new THREE.Color(0xe3a071);
   const fogNight = new THREE.Color(0x0d1524);
   const fogColor = new THREE.Color().copy(fogNight).lerp(fogDusk, smoothstep(0, 0.32, dayAmount)).lerp(fogDay, smoothstep(0.3, 0.95, dayAmount));
-  fogColor.lerp(fogDusk, golden * 0.5);
+  fogColor.lerp(fogDusk, golden * 0.7);
   if (weather === 'rain') fogColor.lerp(new THREE.Color(dayAmount > 0.4 ? 0x6f7d8a : 0x0c121c), 0.6);
   if (weather === 'cloudy') fogColor.lerp(new THREE.Color(dayAmount > 0.4 ? 0x9fadb9 : 0x0f1622), 0.35);
   if (weather === 'fog') fogColor.lerp(new THREE.Color(dayAmount > 0.4 ? 0xb9c2c8 : 0x121a26), 0.55);

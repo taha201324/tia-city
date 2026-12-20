@@ -812,6 +812,23 @@ export class TIALabTower {
     ringInlay.rotation.x = -Math.PI / 2;
     ringInlay.position.set(0, 0.075, 6);
     group.add(ringInlay);
+    // Reception desk with a glowing front, and lounge seating on both sides of the hologram.
+    box(9, 1.15, 1.4, m.darkMetal, 0, 0.58, 16.2, group);
+    box(9.2, 0.1, 1.6, m.white, 0, 1.2, 16.2, group);
+    box(8.4, 0.18, 0.06, m.purpleBright, 0, 0.55, 15.48, group, { receiveShadow: false });
+    addCollider(this.floorColliders[0], localWorldX(0), localWorldZ(16.2), 9.2, 1.6);
+    for (const side of [-1, 1]) {
+      for (const z of [-2, 2]) {
+        const sx = side * 11;
+        box(2.6, 0.45, 1.0, m.pot, sx, 0.25, z * 3 + 6, group);
+        box(2.6, 0.55, 0.22, m.pot, sx, 0.75, z * 3 + 6 + (z > 0 ? 0.5 : -0.5), group);
+        addCollider(this.floorColliders[0], localWorldX(sx), localWorldZ(z * 3 + 6), 2.7, 1.2);
+      }
+      // Wall sconces on the west/east walls.
+      for (let z = -15; z <= 15; z += 6) box(0.1, 0.9, 0.5, m.lightPanel, side * 21.3, 4.9, z, group, { receiveShadow: false });
+    }
+    // Light strips inlaid in the lobby floor leading from the entrance to the hologram.
+    for (const sx of [-1.6, 1.6]) box(0.12, 0.02, 16, m.purpleBright, sx, 0.07, 14.5, group, { receiveShadow: false });
     // Potted plants in the front corners and beside the reception.
     const plants = [[-19.6, 19.4], [19.6, 19.4], [-6.4, 14.2], [6.4, 14.2]];
     for (const [px, pz] of plants) {
@@ -855,6 +872,11 @@ export class TIALabTower {
         addCollider(colliders, localWorldX(13), localWorldZ(0), 18, 0.42);
       }
     }
+
+    // Corridor ceiling lights and an accent floor stripe in the floor colour.
+    for (let z = -17; z <= 17; z += 6) box(1.6, 0.05, 0.7, m.lightPanel, 0, 6.15, z, group, { receiveShadow: false });
+    box(0.18, 0.02, 40, accent, 0, 0.03, 0, group, { receiveShadow: false });
+    for (const side of [-1, 1]) for (const z of [-10, 10]) box(6, 0.05, 2.6, m.lightPanel, side * 13, 6.15, z, group, { receiveShadow: false });
 
     // Floor title strip.
     this.addTextPlane(`${data.icon}  ${data.id.toUpperCase()}`, 13, 2.0, 0, 5.4, 20.7, group, {
