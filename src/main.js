@@ -508,7 +508,10 @@ function updateSoundButton() {
 function createPostProcessing() {
   if (composer) return;
   try {
-    composer = new EffectComposer(renderer);
+    // Multisampled half-float target: post-processing no longer drops the canvas MSAA, so edges and
+    // thin lines (wires, foliage, window mullions) stay smooth at the High and Ultra presets.
+    const target = new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: 4 });
+    composer = new EffectComposer(renderer, target);
     composer.addPass(new RenderPass(scene, camera));
     ssaoPass = new SSAOPass(scene, camera, innerWidth, innerHeight);
     ssaoPass.kernelRadius = 14;

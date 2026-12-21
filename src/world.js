@@ -268,7 +268,7 @@ function makeSurfaceTexture(kind, variant = 0) {
 
 // Roughness map derived from the colour canvas: darker areas (oil, repairs, cracks, dirt) become
 // smoother and polished or lighter areas rougher, so wet and dry light behaviour varies across a surface.
-function makeRoughnessMapFromCanvas(sourceInput, floor = 0.55, range = 0.45) {
+function makeRoughnessMapFromCanvas(sourceInput, floor = 0.55, range = 0.45, invert = false) {
   const source = sourceInput && sourceInput.image ? sourceInput.image : sourceInput;
   const data = source.getContext('2d').getImageData(0, 0, source.width, source.height).data;
   const canvas = document.createElement('canvas');
@@ -277,7 +277,8 @@ function makeRoughnessMapFromCanvas(sourceInput, floor = 0.55, range = 0.45) {
   const context = canvas.getContext('2d');
   const output = context.createImageData(canvas.width, canvas.height);
   for (let i = 0; i < data.length; i += 4) {
-    const lum = (data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114) / 255;
+    let lum = (data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114) / 255;
+    if (invert) lum = 1 - lum;
     const value = Math.min(1, floor + Math.min(1, lum * 1.6) * range) * 255;
     output.data[i] = output.data[i + 1] = output.data[i + 2] = value;
     output.data[i + 3] = 255;
@@ -625,7 +626,7 @@ export function buildCity(scene) {
   const grassNormal = makeNormalMapFromCanvas(grassTexture, 1.2);
   const facadeTextures = [0, 1, 2, 3].map(index => {
     const map = makeSurfaceTexture('facade', index);
-    return { map, normal: makeNormalMapFromCanvas(map.image, 1.6) };
+    return { map, normal: makeNormalMapFromCanvas(map.image, 1.6), rough: makeRoughnessMapFromCanvas(map.image, 0.74, 0.26, true) };
   });
   const windowAtlas = buildWindowAtlas(false);
   const windowLitAtlas = buildWindowAtlas(true);
@@ -639,10 +640,10 @@ export function buildCity(scene) {
     blockPaving: new THREE.MeshStandardMaterial({ color: 0xc9c6bd, map: concreteCanvas, normalMap: concreteNormal, normalScale: new THREE.Vector2(0.28, 0.28), roughnessMap: concreteRoughness, roughness: 0.93 }),
     curb: new THREE.MeshStandardMaterial({ color: 0xb9b7ae, roughness: 0.88 }),
     grass: new THREE.MeshStandardMaterial({ color: 0xffffff, map: grassTexture, normalMap: grassNormal, normalScale: new THREE.Vector2(0.22, 0.22), roughness: 1 }),
-    facade0: new THREE.MeshStandardMaterial({ map: facadeTextures[0].map, normalMap: facadeTextures[0].normal, normalScale: new THREE.Vector2(0.4, 0.4), roughness: 0.87, metalness: 0.02, vertexColors: true }),
-    facade1: new THREE.MeshStandardMaterial({ map: facadeTextures[1].map, normalMap: facadeTextures[1].normal, normalScale: new THREE.Vector2(0.4, 0.4), roughness: 0.82, metalness: 0.08, vertexColors: true }),
-    facade2: new THREE.MeshStandardMaterial({ map: facadeTextures[2].map, normalMap: facadeTextures[2].normal, normalScale: new THREE.Vector2(0.4, 0.4), roughness: 0.88, metalness: 0.01, vertexColors: true }),
-    facade3: new THREE.MeshStandardMaterial({ map: facadeTextures[3].map, normalMap: facadeTextures[3].normal, normalScale: new THREE.Vector2(0.4, 0.4), roughness: 0.8, metalness: 0.06, vertexColors: true }),
+    facade0: new THREE.MeshStandardMaterial({ map: facadeTextures[0].map, normalMap: facadeTextures[0].normal, normalScale: new THREE.Vector2(0.4, 0.4), roughnessMap: facadeTextures[0].rough, roughness: 0.87, metalness: 0.02, vertexColors: true }),
+    facade1: new THREE.MeshStandardMaterial({ map: facadeTextures[1].map, normalMap: facadeTextures[1].normal, normalScale: new THREE.Vector2(0.4, 0.4), roughnessMap: facadeTextures[1].rough, roughness: 0.82, metalness: 0.08, vertexColors: true }),
+    facade2: new THREE.MeshStandardMaterial({ map: facadeTextures[2].map, normalMap: facadeTextures[2].normal, normalScale: new THREE.Vector2(0.4, 0.4), roughnessMap: facadeTextures[2].rough, roughness: 0.88, metalness: 0.01, vertexColors: true }),
+    facade3: new THREE.MeshStandardMaterial({ map: facadeTextures[3].map, normalMap: facadeTextures[3].normal, normalScale: new THREE.Vector2(0.4, 0.4), roughnessMap: facadeTextures[3].rough, roughness: 0.8, metalness: 0.06, vertexColors: true }),
     window: new THREE.MeshStandardMaterial({ map: windowAtlas, roughness: 0.12, metalness: 0.42, envMapIntensity: 1.35 }),
     windowLit: new THREE.MeshStandardMaterial({ map: windowAtlas, emissiveMap: windowLitAtlas, emissive: 0xffc57a, emissiveIntensity: 0.02, roughness: 0.2, metalness: 0.25 }),
     trim: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78 }),
@@ -718,6 +719,31 @@ export function buildCity(scene) {
       batch.add('metal', UNIT_BOX, composeMatrix(x + width * 0.22, height + 1.2, z - depth * 0.18, 0.12, 2.4, 0.12), metalColor);
       batch.add('trim', UNIT_BOX, composeMatrix(x + width * 0.22, height + 2.45, z - depth * 0.18, 0.5, 0.12, 0.5), trimColor);
     }
+    // Architectural variety by facade variant: projecting cornice, corner piers, stone plinth, roof tank, balconies.
+    if (variant % 2 === 0) {
+      batch.add('trim', UNIT_BOX, composeMatrix(x, height - 0.35, z, width + 0.9, 0.32, depth + 0.9), trimColor);
+    }
+    if (variant % 3 === 1) {
+      for (const [cx, cz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+        batch.add('trim', UNIT_BOX, composeMatrix(x + cx * (width / 2 - 0.06), height / 2, z + cz * (depth / 2 - 0.06), 0.62, height, 0.62), trimColor);
+      }
+    }
+    if (variant % 3 === 2) {
+      batch.add('trim', UNIT_BOX, composeMatrix(x, 0.55, z, width + 0.4, 1.1, depth + 0.4), trimColor.clone().multiplyScalar(0.8));
+    }
+    if (height > 16 && variant % 2 === 1) {
+      batch.add('metal', UNIT_BOX, composeMatrix(x + width * 0.25, height + 2.0, z + depth * 0.2, 2.2, 1.9, 2.2), new THREE.Color(0x6b4f3a));
+      for (const [lx, lz] of [[-0.8, -0.8], [0.8, -0.8], [-0.8, 0.8], [0.8, 0.8]]) {
+        batch.add('metal', UNIT_BOX, composeMatrix(x + width * 0.25 + lx, height + 0.55, z + depth * 0.2 + lz, 0.12, 1.1, 0.12), metalColor);
+      }
+    }
+    if (variant === 3 && height > 12) {
+      for (let level = 1; level * 3.05 + 4.1 < height - 2; level += 2) {
+        batch.add('trim', UNIT_BOX, composeMatrix(x, 4.1 + level * 3.05 - 0.15, z + depth / 2 + 0.55, width * 0.7, 0.14, 1.1), trimColor);
+        batch.add('metal', UNIT_BOX, composeMatrix(x, 4.1 + level * 3.05 + 0.3, z + depth / 2 + 1.05, width * 0.7, 0.9, 0.05), metalColor);
+      }
+    }
+
     if (height > 34) {
       const stepHeight = 3.2;
       const stepWidth = width * 0.62;
