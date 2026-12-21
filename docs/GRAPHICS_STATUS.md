@@ -60,9 +60,18 @@ All numbers come from software rendering in CI (swiftshader), not a real GPU. Sc
 | 56-58 | Rust simulation | PART | `rust/tia-sim` WASM (radius + LOD bands), built by CI to `assets/wasm`. Measured: n=184 js 0.0004 ms vs wasm 0.0003 ms; n=200000 js 1.29 ms vs wasm 0.45 ms. Not wired into the game because at 184 entities the gain is below noise. Pathfinding/traffic remain JS. |
 | 59-61 | Geometry/asset tools | PART | `tools/glb_report.py` validates GLBs; CI enforces <= 1.2 MB, <= 20k triangles. No decimation/Blender (not installed). |
 | 62, 65 | WebGPU prototype, hybrid selector | DONE (prototype) | `src/renderer-select.js`, `webgpu-prototype.html`, `tests/renderer-select.mjs`; CI result: WebGPU unavailable, WebGL2 fallback renders 30 frames at 2.0 ms/frame. Game stays WebGL2. |
-| 63 | Web Workers | DEFERRED | Simulation touches Three.js objects every frame; no workload is heavy enough to justify it (measured). |
-| 64 | Profiling | PART | Showcase stats: draw calls, triangles, geometries, textures, animation updates per frame. |
+| 63 | Web Workers | DEFERRED | Measured simulation cost (`lifeUpdateMs`) is 0.2-1.2 ms per frame in CI; the budget gate fails above 25 ms. Nothing heavy enough to justify a worker, and the simulation mutates Three.js objects directly. |
+| 64 | Profiling | DONE | Showcase stats: draw calls, triangles, geometries, textures, animation updates, trees drawn, culled pedestrians, simulation ms. `tools/check_budgets.py` gates draw calls <1000, triangles <2.8M, sim <25 ms in Tower QA. |
 | TS | TypeScript | PART | `tsconfig.json` + `@ts-check` JSDoc: `tsc` runs in CI on `renderer-select.js` and `sim-wasm.js`. The site is served as raw ES modules, so `.ts` files would need a build step; not adopted. |
 | C++ | C++/WASM | NOT USED | No capability Rust does not already cover; emscripten not installed. |
 
 Environment notes: wasm32 target is not installed locally, so WASM is built by the `Rust WASM module` workflow. Visual QA baselines were refreshed deliberately after the sky, cloud and culling changes (screenshots reviewed first).
+
+
+## Added after the first status pass
+- Tree LOD (`city.updateTreeLOD`): triangles avenue 2.49M to 2.11M, intersection 2.36M to 1.31M (CI, software render).
+- God rays: radial-blur ShaderPass after SSAO, multisampled (4x) HalfFloat composer target.
+- Facade roughness maps, architecture variety (cornices, piers, plinths, roof tanks, balconies), ripple/Fresnel puddles, wet car paint.
+- Render budget gate (Python) in Tower QA. Last verified commit: `9762cfc` (Validate, Visual QA, Tower QA, Pages all green).
+
+Still open: terrain (collider risk), car/pedestrian model upgrades (no DCC tools available offline), camera head-bob, AO maps (needs uv2), mid-distance low-poly tree crowns.
