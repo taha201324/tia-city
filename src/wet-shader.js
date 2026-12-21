@@ -2,6 +2,8 @@
 // puddle areas; inside them the surface becomes dark, nearly smooth and reflective, and the shape
 // stays fixed in the world so puddles do not swim when the camera moves.
 export const wetTime = { value: 0 };
+// Horizon colour the puddles mirror (updated from the lighting code each frame).
+export const puddleSky = { value: [0.6, 0.65, 0.7] };
 
 export function applyPuddlePatch(material, wetUniform, { scale = 0.05, lo = 0.5, hi = 0.62, seed = 0 } = {}) {
   const previous = material.onBeforeCompile;
@@ -9,6 +11,7 @@ export function applyPuddlePatch(material, wetUniform, { scale = 0.05, lo = 0.5,
     if (previous) previous(shader, renderer);
     shader.uniforms.uWet = wetUniform;
     shader.uniforms.uWetTime = wetTime;
+    shader.uniforms.uSkyTint = puddleSky;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec2 vPuddleXZ;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -22,6 +25,7 @@ export function applyPuddlePatch(material, wetUniform, { scale = 0.05, lo = 0.5,
       .replace('#include <common>', `#include <common>
         uniform float uWet;
         uniform float uWetTime;
+        uniform vec3 uSkyTint;
         varying vec2 vPuddleXZ;
         float puddleHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7)) + ${seed.toFixed(1)}) * 43758.5453); }
         float puddleNoise(vec2 p) {
@@ -51,6 +55,11 @@ export function applyPuddlePatch(material, wetUniform, { scale = 0.05, lo = 0.5,
         diffuseColor.rgb += vec3(0.16, 0.19, 0.23) * puddle * puddleRipples(vPuddleXZ);`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         roughnessFactor = mix(roughnessFactor, 0.02, puddle);`)
+      .replace('#include <opaque_fragment>', `
+        // Fake planar reflection: puddles mirror the sky colour more strongly at grazing angles (Fresnel).
+        float puddleFresnel = pow(1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0), 3.0);
+        outgoingLight = mix(outgoingLight, uSkyTint * 0.85 + vec3(0.1) * puddleRipples(vPuddleXZ), clamp(puddle * (0.3 + 0.65 * puddleFresnel), 0.0, 0.95));
+        #include <opaque_fragment>`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
         metalnessFactor = mix(metalnessFactor, 0.85, puddle);`);
   };

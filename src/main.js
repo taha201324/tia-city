@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { createSky } from './sky-shader.js';
+import { puddleSky } from './wet-shader.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { SSAOPass } from 'three/addons/postprocessing/SSAOPass.js';
@@ -696,6 +697,7 @@ function applyTimeLighting() {
   const skyUniforms = sky.material.uniforms;
   skyUniforms.uZenith.value.copy(zenith);
   skyUniforms.uHorizon.value.copy(fogColor);
+  puddleSky.value = [fogColor.r, fogColor.g, fogColor.b];
   if (elevation >= 0) {
     // The visible sun sits lower than the light direction at golden hour so the horizon glows.
     const visibleElevation = elevation * (1 - golden * 0.55);
