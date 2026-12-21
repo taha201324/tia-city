@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { buildSpatialGrid, querySpatialGrid, circleIntersectsAABB, resolveCircleAgainstBoxes } from './collision.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { decimateByClustering } from './lod.js';
 import { clone as cloneSkinnedModel } from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -429,6 +430,8 @@ function createVehicle(scene, { type = 'sedan', color, x = 0, z = 0, heading = 0
   return vehicle;
 }
 
+const PED_LOD_GEOMETRY = new WeakMap();
+
 function setupTexturedPedestrianModel(gltf, slot, index) {
   const walkClip = gltf.animations.find(clip => /walk/i.test(clip.name)) || gltf.animations[0];
   const idleClip = gltf.animations.find(clip => /idle/i.test(clip.name)) || walkClip;
@@ -460,11 +463,32 @@ function setupTexturedPedestrianModel(gltf, slot, index) {
     };
     object.material = Array.isArray(object.material) ? object.material.map(tintMaterial) : tintMaterial(object.material);
   });
+  // Low-detail twin of every skinned mesh (vertex clustering, same skeleton): used beyond ~32 m.
+  const lodPairs = [];
+  const skinned = [];
+  model.traverse(object => { if (object.isSkinnedMesh) skinned.push(object); });
+  for (const high of skinned) {
+    let lowGeometry = PED_LOD_GEOMETRY.get(high.geometry);
+    if (!lowGeometry) {
+      lowGeometry = decimateByClustering(high.geometry, 0.03 / humanScale);
+      PED_LOD_GEOMETRY.set(high.geometry, lowGeometry);
+    }
+    const low = new THREE.SkinnedMesh(lowGeometry, high.material);
+    low.bind(high.skeleton, high.bindMatrix);
+    low.frustumCulled = false;
+    low.castShadow = false;
+    low.receiveShadow = true;
+    low.visible = false;
+    high.parent.add(low);
+    low.position.copy(high.position); low.quaternion.copy(high.quaternion); low.scale.copy(high.scale);
+    lodPairs.push({ high, low });
+  }
   const holder = new THREE.Group();
   holder.add(model);
   holder.position.set(slot.x, 0.055, slot.z);
   holder.visible = false;
   return {
+    lodPairs,
     holder,
     model,
     modelHeight: sourceSize.y * humanScale,
@@ -827,6 +851,7 @@ export class CityLife {
           : setupTexturedPedestrianModel(variant.gltf, slot, slot.index);
         slot.holder = built.holder;
         slot.model = built.model;
+        slot.lodPairs = built.lodPairs || [];
         slot.modelHeight = built.modelHeight;
         slot.modelVariant = variant.name;
         slot.mixer = new THREE.AnimationMixer(built.model);
@@ -1124,7 +1149,7 @@ export class CityLife {
     camera.updateMatrixWorld();
     this._cullMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     this._frustum.setFromProjectionMatrix(this._cullMatrix);
-    let hidden = 0;
+    let hidden = 0, farCount = 0;
     for (const person of this.people) {
       const holder = person.holder;
       if (!holder || !holder.visible || !person.model) continue;
@@ -1132,8 +1157,14 @@ export class CityLife {
       // Hide only the rendered model: holder.visible keeps meaning "within simulation/render range".
       person.model.visible = this._frustum.intersectsSphere(this._cullSphere);
       if (!person.model.visible) hidden++;
+      else if (person.lodPairs && person.lodPairs.length) {
+        const far = Math.hypot(holder.position.x - camera.position.x, holder.position.z - camera.position.z) > 32;
+        for (const pair of person.lodPairs) { pair.high.visible = !far; pair.low.visible = far; }
+        if (far) farCount++;
+      }
     }
     this.lastCulledPedestrians = hidden;
+    this.lastFarPedestrians = farCount;
     this.updateContactShadows();
   }
 
