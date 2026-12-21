@@ -544,17 +544,53 @@ const GOD_RAY_SHADER = {
 };
 // Final lens grade (after tone mapping): soft vignette, edge chromatic aberration, light film grain.
 const LENS_SHADER = {
-  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 } },
+  uniforms: {
+    tDiffuse: { value: null }, uTime: { value: 0 }, uClock: { value: 0 }, uRain: { value: 0 },
+    uSun: { value: new THREE.Vector2(0.5, 0.5) }, uFlare: { value: 0 }, uGolden: { value: 0 }, uNight: { value: 0 }, uAspect: { value: 1.7 }
+  },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
   fragmentShader: `
-    uniform sampler2D tDiffuse; uniform float uTime; varying vec2 vUv;
+    uniform sampler2D tDiffuse; uniform float uTime, uClock, uRain, uFlare, uGolden, uNight, uAspect; uniform vec2 uSun; varying vec2 vUv;
     float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
+    vec2 hash2(vec2 p){ return vec2(hash(p), hash(p + 17.31)); }
+    // Rain drops on the lens: each grid cell may hold a drop that appears, refracts the image and fades.
+    vec2 lensDrops(vec2 uv){
+      vec2 grid = vec2(uAspect * 7.0, 7.0);
+      vec2 g = uv * grid; vec2 id = floor(g); vec2 f = fract(g);
+      vec2 r = hash2(id); float life = fract(uClock * 0.045 + hash(id + 3.7));
+      float alive = step(r.x, uRain * 0.45) * smoothstep(0.0, 0.12, life) * smoothstep(1.0, 0.55, life);
+      vec2 centre = 0.25 + 0.5 * hash2(id + 9.1);
+      vec2 d = f - centre; d.y *= 1.25;
+      float m = smoothstep(0.17, 0.05, length(d)) * alive;
+      return d * m * 0.9 / grid;
+    }
     void main(){
-      vec2 c = vUv - 0.5; float r2 = dot(c, c);
+      vec2 uv = vUv;
+      if (uRain > 0.01) uv -= lensDrops(uv);
+      vec2 c = uv - 0.5; float r2 = dot(c, c);
       vec2 off = c * r2 * 0.012;
-      vec3 col = vec3(texture2D(tDiffuse, vUv + off).r, texture2D(tDiffuse, vUv).g, texture2D(tDiffuse, vUv - off).b);
+      vec3 col = vec3(texture2D(tDiffuse, uv + off).r, texture2D(tDiffuse, uv).g, texture2D(tDiffuse, uv - off).b);
+      // Sun flare: ghosts along the axis through the screen centre, only while the sun itself is visible.
+      if (uFlare > 0.001) {
+        vec3 sunSample = texture2D(tDiffuse, clamp(uSun, 0.02, 0.98)).rgb;
+        float vis = smoothstep(0.55, 0.9, dot(sunSample, vec3(0.333))) * uFlare;
+        vec2 axis = vec2(0.5) - uSun;
+        vec3 flare = vec3(0.0);
+        for (int i = 1; i <= 4; i++) {
+          vec2 p = uSun + axis * (float(i) * 0.55);
+          vec2 q = (uv - p) * vec2(uAspect, 1.0);
+          float ring = smoothstep(0.045 * float(i), 0.0, abs(length(q) - 0.06 * float(i))) * 0.35;
+          float disc = smoothstep(0.03 * float(i), 0.0, length(q)) * 0.25;
+          flare += (ring + disc) * mix(vec3(1.0, 0.75, 0.5), vec3(0.6, 0.8, 1.0), float(i) * 0.25);
+        }
+        col += flare * vis * 0.5;
+      }
+      // Time-of-day split tone: warm highlights at golden hour, cool shadows at night.
+      float luma = dot(col, vec3(0.299, 0.587, 0.114));
+      col = mix(col, col * vec3(1.07, 1.0, 0.9), uGolden * 0.6 * smoothstep(0.2, 0.8, luma));
+      col = mix(col, col * vec3(0.93, 0.98, 1.08), uNight * 0.5);
       col *= 1.0 - smoothstep(0.18, 0.62, r2) * 0.28;
-      col += (hash(vUv * 1024.0 + uTime) - 0.5) * 0.018;
+      col += (hash(uv * 1024.0 + uTime) - 0.5) * 0.018;
       gl_FragColor = vec4(col, 1.0);
     }`
 };
@@ -563,7 +599,15 @@ let godRayPass = null;
 const godRayVector = new THREE.Vector3();
 const godRayForward = new THREE.Vector3();
 function updateGodRays() {
-  if (lensPass) lensPass.uniforms.uTime.value = window.__TIA_CAPTURE_MODE ? 0 : (performance.now() % 1000) / 1000;
+  if (lensPass) {
+    const lens = lensPass.uniforms;
+    lens.uTime.value = window.__TIA_CAPTURE_MODE ? 0 : (performance.now() % 1000) / 1000;
+    lens.uClock.value = window.__TIA_CAPTURE_MODE ? 0 : performance.now() / 1000;
+    lens.uRain.value = state.weather === 'rain' ? 1 : 0;
+    lens.uAspect.value = innerWidth / Math.max(1, innerHeight);
+    lens.uGolden.value = sky.material.uniforms.uGolden.value;
+    lens.uNight.value = state.night ? 1 : 0;
+  }
   if (!godRayPass) return;
   const uniforms = sky.material.uniforms;
   godRayVector.copy(uniforms.uSunDir.value).normalize();
@@ -573,6 +617,10 @@ function updateGodRays() {
   godRayVector.multiplyScalar(500).add(camera.position).project(camera);
   godRayPass.uniforms.uSun.value.set(godRayVector.x * 0.5 + 0.5, godRayVector.y * 0.5 + 0.5);
   const daylight = uniforms.uSunDir.value.y > 0.0 && !state.night ? 1 : 0;
+  if (lensPass) {
+    lensPass.uniforms.uSun.value.set(godRayVector.x * 0.5 + 0.5, godRayVector.y * 0.5 + 0.5);
+    lensPass.uniforms.uFlare.value = facing > 0.3 && state.weather === 'clear' && !state.night && uniforms.uSunDir.value.y > 0 ? Math.min(1, (facing - 0.3) * 2) : 0;
+  }
   godRayPass.uniforms.uIntensity.value = facing > 0.1 ? clear * daylight * (0.25 + uniforms.uGolden.value * 0.9) * Math.min(1, facing * 2) : 0;
 }
 

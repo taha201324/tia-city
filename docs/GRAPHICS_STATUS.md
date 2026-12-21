@@ -80,3 +80,7 @@ Still open: terrain (collider risk), car/pedestrian model upgrades (no DCC tools
 - `src/lod.js`: vertex-clustering decimation (JS, load time). Far trees (>75 m, no shadows) and a skinned low-poly twin of every pedestrian (>32 m).
 - Measured in CI showcase: triangles avenue 2.11M to 0.80M, intersection 1.31M to 0.66M, park 2.05M to 0.84M. Draw calls +7 on avenue (615 to 622).
 - Per-person clothing tint; alloy wheels; brake lights; lens pass.
+
+## Lens and surface batch (not yet CI-verified when written)
+- GLSL lens pass extended: rain drops with refraction, sun flare ghosts (only when the sun pixel is bright, so buildings occlude it), golden-hour/night split-tone grade.
+- Python `tools/gen_detail_texture.py` (numpy FFT, tileable) generates `assets/textures/surface-detail.png`; GLSL grain on asphalt/sidewalk in `src/wet-shader.js` (two octaves, fades out beyond 30 m).

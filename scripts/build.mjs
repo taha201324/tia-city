@@ -18,6 +18,7 @@ const required = [
   'src/renderer-select.js',
   'assets/people/quaternius-human.glb',
   'assets/people/CC0-1.0.txt',
+  'assets/textures/surface-detail.png',
   'tests/visual/run.mjs'
 ];
 
