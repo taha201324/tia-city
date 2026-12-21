@@ -72,6 +72,10 @@ jobs:
           BASE_URL: http://127.0.0.1:8000
         run: node tests/city-showcase.mjs 2>&1 | tee /tmp/city-showcase.log
 
+      - name: Render budget gate (draw calls, triangles, simulation CPU time)
+        if: ${{ !cancelled() }}
+        run: python3 tools/check_budgets.py artifacts/screenshots/city-showcase-stats.json
+
       - name: Facade screenshots of main (before)
         if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         env:
