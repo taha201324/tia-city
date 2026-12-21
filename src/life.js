@@ -127,6 +127,16 @@ const CAR_SHARED_MATERIALS = {
 };
 
 const paintMaterialCache = new Map();
+// Rain: wet paint is glossier and reflects the environment more (clearcoat water film).
+export function setVehiclesWet(wet) {
+  for (const material of paintMaterialCache.values()) {
+    material.roughness = wet ? 0.18 : 0.3;
+    material.clearcoatRoughness = wet ? 0.04 : 0.12;
+    material.envMapIntensity = wet ? 2.0 : 1.35;
+  }
+  CAR_SHARED_MATERIALS.glass.envMapIntensity = wet ? 2.2 : 1.5;
+}
+
 function getPaintMaterial(color) {
   if (!paintMaterialCache.has(color)) {
     paintMaterialCache.set(color, new THREE.MeshPhysicalMaterial({

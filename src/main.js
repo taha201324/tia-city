@@ -10,7 +10,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { buildCity } from './world.js';
 import { FirstPersonPlayer } from './player.js';
-import { CityLife } from './life.js';
+import { CityLife, setVehiclesWet } from './life.js';
 import { TIALabTower } from './tower.js';
 
 const SETTINGS_KEY = 'tia-city-settings-v1';
@@ -757,6 +757,7 @@ function scenarioFogFar(preset, weather) {
 function applyEnvironment() {
   applyTimeLighting();
   city.setWet(state.weather === 'rain');
+  setVehiclesWet(state.weather === 'rain');
   if (rainPoints) rainPoints.visible = state.weather === 'rain';
   updateWeatherUi();
 }

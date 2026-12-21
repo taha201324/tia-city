@@ -59,7 +59,23 @@ async function shot(name, view) {
       for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; }
       return [Math.round(r / n), Math.round(g / n), Math.round(b / n)];
     };
-    return { sky: mean(0, 9), frame: mean(0, 36), mixerPerFrame: window.__mixerPerFrame, lifeUpdateMs: window.__lifeUpdateMs, culledPeople: game.life.lastCulledPedestrians, trees: game.city.treeLodStats };
+    // Approximate triangle budget by category (all visible meshes, ignoring frustum): shows where the load is.
+    const budget = { trees: 0, pedestrians: 0, instancedOther: 0, other: 0 };
+    const biggest = [];
+    game.renderer.domElement && game.scene && game.scene.traverseVisible(object => {
+      if (!object.isMesh || !object.geometry) return;
+      const g = object.geometry;
+      const base = (g.index ? g.index.count : g.attributes.position.count) / 3;
+      const tris = base * (object.isInstancedMesh ? object.count : 1);
+      if (object.name && object.name.startsWith('real-tree')) budget.trees += tris;
+      else if (object.isSkinnedMesh) budget.pedestrians += tris;
+      else if (object.isInstancedMesh) budget.instancedOther += tris;
+      else budget.other += tris;
+      biggest.push([object.name || object.type + (object.isSkinnedMesh ? ':skinned' : ''), Math.round(tris)]);
+    });
+    biggest.sort((x, y) => y[1] - x[1]);
+    Object.keys(budget).forEach(k => { budget[k] = Math.round(budget[k]); });
+    return { budget, biggest: biggest.slice(0, 6), sky: mean(0, 9), frame: mean(0, 36), mixerPerFrame: window.__mixerPerFrame, lifeUpdateMs: window.__lifeUpdateMs, culledPeople: game.life.lastCulledPedestrians, trees: game.city.treeLodStats };
   });
   await page.screenshot({ path: path.join(out, name), timeout: 60000 });
   const stats = await page.evaluate(() => {
@@ -71,6 +87,8 @@ async function shot(name, view) {
   stats.mixerUpdatesPerFrame = colour.mixerPerFrame;
   stats.culledPedestrians = colour.culledPeople;
   stats.trees = colour.trees;
+  stats.triangleBudget = colour.budget;
+  stats.biggestMeshes = colour.biggest;
   stats.lifeUpdateMs = colour.lifeUpdateMs;
   console.log('[SHOT]', name, JSON.stringify(stats));
   return stats;
