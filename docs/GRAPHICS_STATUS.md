@@ -75,3 +75,8 @@ Environment notes: wasm32 target is not installed locally, so WASM is built by t
 - Render budget gate (Python) in Tower QA. Last verified commit: `9762cfc` (Validate, Visual QA, Tower QA, Pages all green).
 
 Still open: terrain (collider risk), car/pedestrian model upgrades (no DCC tools available offline), camera head-bob, AO maps (needs uv2), mid-distance low-poly tree crowns.
+
+## LOD batch (commit 19107e9, CI green)
+- `src/lod.js`: vertex-clustering decimation (JS, load time). Far trees (>75 m, no shadows) and a skinned low-poly twin of every pedestrian (>32 m).
+- Measured in CI showcase: triangles avenue 2.11M to 0.80M, intersection 1.31M to 0.66M, park 2.05M to 0.84M. Draw calls +7 on avenue (615 to 622).
+- Per-person clothing tint; alloy wheels; brake lights; lens pass.
