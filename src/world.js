@@ -1,4 +1,5 @@
 import { applyPuddlePatch } from './wet-shader.js';
+import { decimateByClustering } from './lod.js';
 import { applyWindSway, windUniforms } from './wind-shader.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -1171,6 +1172,7 @@ export function buildCity(scene) {
   let realTreeError = null;
   let treeLoadPromise = null;
   const treeLodRecords = [];
+  const TREE_FAR_LOD2 = 75 * 75;
   const treeLodState = { x: Infinity, z: Infinity, fx: 0, fz: 0, drawn: 0, total: 0 };
   async function loadRealTrees() {
     if (treeLoadPromise) return treeLoadPromise;
@@ -1242,8 +1244,17 @@ export function buildCity(scene) {
           instances.instanceMatrix.needsUpdate = true;
           instances.computeBoundingSphere();
           instances.frustumCulled = false; // instance subset changes with the player, so cull per instance instead
-          treeLodRecords.push({ mesh: instances, placements, matrices: new Float32Array(instances.instanceMatrix.array) });
+          // Far version (vertex-clustered, ~10x fewer triangles, no shadows) for trees beyond ~75 m.
+          const farGeometry = decimateByClustering(geometry, Math.max(0.35, sourceHeight * scale * 0.035));
+          const farMesh = new THREE.InstancedMesh(farGeometry, material, placements.length);
+          farMesh.name = 'real-tree-far-' + chosen.asset.name;
+          farMesh.castShadow = false;
+          farMesh.receiveShadow = false;
+          farMesh.frustumCulled = false;
+          farMesh.count = 0;
+          treeLodRecords.push({ mesh: instances, farMesh, placements, matrices: new Float32Array(instances.instanceMatrix.array) });
           scene.add(instances);
+          scene.add(farMesh);
         });
       }
       realTreeVariants = successful.length;
@@ -1369,7 +1380,8 @@ export function buildCity(scene) {
       let drawn = 0, total = 0;
       for (const record of treeLodRecords) {
         const array = record.mesh.instanceMatrix.array;
-        let n = 0;
+        const farArray = record.farMesh.instanceMatrix.array;
+        let n = 0, nf = 0;
         for (let i = 0; i < record.placements.length; i++) {
           const item = record.placements[i];
           const dx = item.x - px, dz = item.z - pz;
@@ -1377,12 +1389,19 @@ export function buildCity(scene) {
           total++;
           if (d2 > r2) continue;
           if (d2 > 3600 && dx * fx + dz * fz < -0.25 * Math.sqrt(d2)) continue; // behind the camera beyond 60 m
+          if (d2 > TREE_FAR_LOD2) {
+            farArray.set(record.matrices.subarray(i * 16, i * 16 + 16), nf * 16);
+            nf++;
+            continue;
+          }
           array.set(record.matrices.subarray(i * 16, i * 16 + 16), n * 16);
           n++;
         }
         record.mesh.count = n;
         record.mesh.instanceMatrix.needsUpdate = true;
-        drawn += n;
+        record.farMesh.count = nf;
+        record.farMesh.instanceMatrix.needsUpdate = true;
+        drawn += n + nf;
       }
       treeLodState.drawn = drawn;
       treeLodState.total = total;

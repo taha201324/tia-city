@@ -21,6 +21,7 @@ jobs:
           node --check src/life.js
           node --check src/collision.js
           node --check src/sky-shader.js
+          node --check src/lod.js
           node --check src/wet-shader.js
           node --check src/wind-shader.js
           node --check src/sim-wasm.js
