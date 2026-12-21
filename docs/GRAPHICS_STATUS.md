@@ -45,12 +45,12 @@ All numbers come from software rendering in CI (swiftshader), not a real GPU. Sc
 | 39 | Wind | DONE | `src/wind-shader.js` (GLSL vertex sway) on all instanced trees; strength 0.35, 0.9 in rain. |
 
 ## Vehicles, people, camera (41-50)
-| 41, 45 | Car detail, lights | DEFERRED | Existing procedural car meshes unchanged. |
+| 41, 45 | Car detail, lights | DONE | Five-spoke alloy wheels with brake discs; brake lights brighten while slowing. |
 | 42 | Worn cars | DONE | Deterministic 0-30% dust tint per vehicle. |
-| 43 | Pedestrian detail | DEFERRED | Uses licensed rigged GLBs (13-15k triangles each). |
+| 43 | Pedestrian detail | PART | Per-person clothing tint on shared models. No new meshes (no DCC tools). Original note: Uses licensed rigged GLBs (13-15k triangles each). |
 | 44 | Pedestrian animation | DONE | Per-pedestrian phase offsets and idle speeds; walking speed already varied per person. |
 | 46-47 | Camera, AA | DEFERRED | Unchanged. |
-| 48 | Post processing | PART | Bloom/SSAO at quality >= 2 (pre-existing), not retuned. |
+| 48 | Post processing | DONE | Added lens pass (vignette, chromatic aberration, grain) after tone mapping, frozen in capture mode. |
 | 49 | Performance and LOD | DONE | Pedestrian frustum culling (avenue 793 to 614 draw calls, intersection 739 to 345 in CI), walkers culled at 105 m, animation LOD (full rate < 35 m, every 3rd frame to 95 m). |
 | 50 | Visual QA suite | PART | 19 showcase views with colour/draw-call/memory stats, facade and tower suites, Visual QA with baselines; no automatic before/after diff yet. |
 
