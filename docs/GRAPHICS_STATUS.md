@@ -84,3 +84,7 @@ Still open: terrain (collider risk), car/pedestrian model upgrades (no DCC tools
 ## Lens and surface batch (not yet CI-verified when written)
 - GLSL lens pass extended: rain drops with refraction, sun flare ghosts (only when the sun pixel is bright, so buildings occlude it), golden-hour/night split-tone grade.
 - Python `tools/gen_detail_texture.py` (numpy FFT, tileable) generates `assets/textures/surface-detail.png`; GLSL grain on asphalt/sidewalk in `src/wet-shader.js` (two octaves, fades out beyond 30 m).
+
+## WebGPU / WGSL rain (item 55, optional path)
+- `src/gpu-rain.js`: WGSL compute shader simulates up to 120k raindrops; a WGSL vertex/fragment pipeline draws them as streaks on a transparent overlay canvas. Used only when `navigator.gpu` exists, not inside the tower, and while it is raining; otherwise (and in CI, which has no WebGPU) the WebGL rain is unchanged.
+- NOT verified on real WebGPU hardware (none available here). Known limitation: the overlay has no depth test, so streaks are faint and can show in front of nearby walls; fade by distance limits this.

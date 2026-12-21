@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
+import { createGpuRain } from './gpu-rain.js';
 import { createSky } from './sky-shader.js';
 import { puddleSky } from './wet-shader.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -1409,7 +1410,19 @@ let stepTimer = 0;
 let trafficTimer = 0;
 let fovCurrent = 76;
 
+// Optional WebGPU rain (WGSL compute + streak overlay). Resolves to null without WebGPU: nothing changes then.
+let gpuRain = null;
+createGpuRain(canvasHost).then(result => { gpuRain = result; });
+
 function updateRain(delta) {
+  if (gpuRain && !gpuRain.failed) {
+    const raining = Boolean(rainPoints && rainPoints.visible) && !tower.inside && !state.paused;
+    gpuRain.update(camera, delta, raining, { count: QUALITY_PRESETS[state.qualityIndex].rain * 25, intensity: 1, wind: 2.2 });
+    if (rainPoints) rainPoints.geometry.setDrawRange(0, 0); // the GPU drops replace the CPU points
+    if (raining) return;
+  } else if (gpuRain && rainPoints) {
+    rainPoints.geometry.setDrawRange(0, QUALITY_PRESETS[state.qualityIndex].rain);
+  }
   if (!rainPoints || !rainPoints.visible) return;
   const attribute = rainPoints.geometry.attributes.position;
   const count = Math.min(attribute.count, QUALITY_PRESETS[state.qualityIndex].rain);

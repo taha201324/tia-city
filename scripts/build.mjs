@@ -13,6 +13,7 @@ const required = [
   'src/life.js',
   'src/sky-shader.js',
   'src/lod.js',
+  'src/gpu-rain.js',
   'src/wet-shader.js',
   'src/wind-shader.js',
   'src/renderer-select.js',
@@ -33,7 +34,7 @@ if (!html.includes('three/addons/')) throw new Error('The Three.js addons import
 const glb = await stat(path.join(root, 'assets/people/quaternius-human.glb'));
 if (glb.size < 100_000) throw new Error('The bundled rigged human asset is missing or unexpectedly small');
 
-const jsFiles = ['src/main.js', 'src/player.js', 'src/world.js', 'src/life.js', 'src/sky-shader.js', 'src/lod.js', 'src/wet-shader.js', 'src/wind-shader.js', 'src/renderer-select.js', 'tests/smoke.mjs', 'tests/visual/run.mjs', 'tests/visual/inspect.mjs', 'tests/visual/report.mjs'];
+const jsFiles = ['src/main.js', 'src/player.js', 'src/world.js', 'src/life.js', 'src/sky-shader.js', 'src/lod.js', 'src/gpu-rain.js', 'src/wet-shader.js', 'src/wind-shader.js', 'src/renderer-select.js', 'tests/smoke.mjs', 'tests/visual/run.mjs', 'tests/visual/inspect.mjs', 'tests/visual/report.mjs'];
 for (const file of jsFiles) {
   const result = spawnSync(process.execPath, ['--check', file], { encoding: 'utf8' });
   if (result.status !== 0) throw new Error(result.stderr || `Syntax validation failed: ${file}`);
