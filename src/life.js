@@ -451,6 +451,14 @@ function setupTexturedPedestrianModel(gltf, slot, index) {
     object.castShadow = slot.kind !== 'idle';
     object.receiveShadow = true;
     object.frustumCulled = false;
+    // Per-person clothing tint so the 6 shared models do not read as clones.
+    const tint = new THREE.Color().setHSL(((index * 0.618) % 1), 0.18 + (index % 4) * 0.05, 0.86 + (index % 3) * 0.05);
+    const tintMaterial = material => {
+      const copy = material.clone();
+      if (copy.color) copy.color.multiply(tint);
+      return copy;
+    };
+    object.material = Array.isArray(object.material) ? object.material.map(tintMaterial) : tintMaterial(object.material);
   });
   const holder = new THREE.Group();
   holder.add(model);
