@@ -6,6 +6,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { SSAOPass } from 'three/addons/postprocessing/SSAOPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { buildCity } from './world.js';
 import { FirstPersonPlayer } from './player.js';
 import { CityLife } from './life.js';
@@ -504,7 +505,58 @@ function updateSoundButton() {
   button.title = settings.sound ? 'صدای محیط: روشن' : 'صدای محیط: خاموش';
 }
 
+const treeForward = new THREE.Vector3();
+function updateTreeLod(force = false) {
+  camera.getWorldDirection(treeForward);
+  const len = Math.hypot(treeForward.x, treeForward.z) || 1;
+  const radius = Math.min(QUALITY_PRESETS[state.qualityIndex].far * 0.6, 300);
+  city.updateTreeLOD(camera.position.x, camera.position.z, treeForward.x / len, treeForward.z / len, radius, force);
+}
+
 // ---------- Quality ----------
+// Screen-space light shafts (GLSL): radial blur of the bright sky/sun pixels towards the sun.
+const GOD_RAY_SHADER = {
+  uniforms: { tDiffuse: { value: null }, uSun: { value: new THREE.Vector2(0.5, 0.5) }, uIntensity: { value: 0 } },
+  vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `
+    uniform sampler2D tDiffuse;
+    uniform vec2 uSun;
+    uniform float uIntensity;
+    varying vec2 vUv;
+    void main() {
+      vec4 base = texture2D(tDiffuse, vUv);
+      if (uIntensity < 0.001) { gl_FragColor = base; return; }
+      vec2 delta = (uSun - vUv) / 28.0 * 0.92;
+      vec2 uv = vUv;
+      float illum = 0.0;
+      float decay = 1.0;
+      for (int i = 0; i < 28; i++) {
+        uv += delta;
+        vec3 c = texture2D(tDiffuse, clamp(uv, 0.002, 0.998)).rgb;
+        float l = dot(c, vec3(0.299, 0.587, 0.114));
+        illum += smoothstep(0.7, 1.3, l) * decay;
+        decay *= 0.955;
+      }
+      float falloff = 1.0 - smoothstep(0.2, 1.1, distance(vUv, uSun));
+      gl_FragColor = vec4(base.rgb + vec3(1.0, 0.82, 0.58) * illum / 28.0 * uIntensity * falloff, base.a);
+    }`
+};
+let godRayPass = null;
+const godRayVector = new THREE.Vector3();
+const godRayForward = new THREE.Vector3();
+function updateGodRays() {
+  if (!godRayPass) return;
+  const uniforms = sky.material.uniforms;
+  godRayVector.copy(uniforms.uSunDir.value).normalize();
+  camera.getWorldDirection(godRayForward);
+  const facing = godRayVector.dot(godRayForward);
+  const clear = state.weather === 'clear' ? 1 : state.weather === 'cloudy' ? 0.3 : 0.08;
+  godRayVector.multiplyScalar(500).add(camera.position).project(camera);
+  godRayPass.uniforms.uSun.value.set(godRayVector.x * 0.5 + 0.5, godRayVector.y * 0.5 + 0.5);
+  const daylight = uniforms.uSunDir.value.y > 0.0 && !state.night ? 1 : 0;
+  godRayPass.uniforms.uIntensity.value = facing > 0.1 ? clear * daylight * (0.25 + uniforms.uGolden.value * 0.9) * Math.min(1, facing * 2) : 0;
+}
+
 function createPostProcessing() {
   if (composer) return;
   try {
@@ -518,6 +570,8 @@ function createPostProcessing() {
     ssaoPass.minDistance = 0.0015;
     ssaoPass.maxDistance = 0.09;
     composer.addPass(ssaoPass);
+    godRayPass = new ShaderPass(GOD_RAY_SHADER);
+    composer.addPass(godRayPass);
     bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.1, 0.42, 0.86);
     composer.addPass(bloomPass);
     composer.addPass(new OutputPass());
@@ -525,6 +579,7 @@ function createPostProcessing() {
     console.warn('Post-processing could not be initialized:', error);
     composer = null;
     ssaoPass = null;
+    godRayPass = null;
     bloomPass = null;
   }
 }
@@ -1269,7 +1324,9 @@ window.TIA_CITY_TEST = {
   openSettings,
   closeSettings,
   renderOnce() {
+    updateTreeLod(true);
     life.cullPedestrians(camera);
+    updateGodRays();
     if (composer && QUALITY_PRESETS[state.qualityIndex].post) composer.render();
     else renderer.render(scene, camera);
   }
@@ -1413,7 +1470,9 @@ function animate() {
   }
 
   if (!window.__TIA_CAPTURE_MODE) {
+    updateTreeLod(false);
     life.cullPedestrians(camera);
+    updateGodRays();
     if (composer && QUALITY_PRESETS[state.qualityIndex].post) composer.render();
     else renderer.render(scene, camera);
   }

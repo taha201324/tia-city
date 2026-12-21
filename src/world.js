@@ -1170,6 +1170,8 @@ export function buildCity(scene) {
   let realTreeVariants = 0;
   let realTreeError = null;
   let treeLoadPromise = null;
+  const treeLodRecords = [];
+  const treeLodState = { x: Infinity, z: Infinity, fx: 0, fz: 0, drawn: 0, total: 0 };
   async function loadRealTrees() {
     if (treeLoadPromise) return treeLoadPromise;
     treeLoadPromise = (async () => {
@@ -1239,6 +1241,8 @@ export function buildCity(scene) {
           }
           instances.instanceMatrix.needsUpdate = true;
           instances.computeBoundingSphere();
+          instances.frustumCulled = false; // instance subset changes with the player, so cull per instance instead
+          treeLodRecords.push({ mesh: instances, placements, matrices: new Float32Array(instances.instanceMatrix.array) });
           scene.add(instances);
         });
       }
@@ -1353,6 +1357,37 @@ export function buildCity(scene) {
     get realTreesLoaded() { return realTreesLoaded; },
     get realTreeVariants() { return realTreeVariants; },
     get realTreeError() { return realTreeError; },
+    // Per-instance tree culling: only trees inside `radius` (and not far behind the camera) are uploaded
+    // and drawn. Each real tree is 4.5-13k triangles, so this is the largest triangle saving in the city.
+    updateTreeLOD(px, pz, fx, fz, radius, force = false) {
+      if (!treeLodRecords.length) return;
+      const moved = Math.hypot(px - treeLodState.x, pz - treeLodState.z);
+      const turned = Math.hypot(fx - treeLodState.fx, fz - treeLodState.fz);
+      if (!force && moved < 1.5 && turned < 0.06) return;
+      treeLodState.x = px; treeLodState.z = pz; treeLodState.fx = fx; treeLodState.fz = fz;
+      const r2 = radius * radius;
+      let drawn = 0, total = 0;
+      for (const record of treeLodRecords) {
+        const array = record.mesh.instanceMatrix.array;
+        let n = 0;
+        for (let i = 0; i < record.placements.length; i++) {
+          const item = record.placements[i];
+          const dx = item.x - px, dz = item.z - pz;
+          const d2 = dx * dx + dz * dz;
+          total++;
+          if (d2 > r2) continue;
+          if (d2 > 3600 && dx * fx + dz * fz < -0.25 * Math.sqrt(d2)) continue; // behind the camera beyond 60 m
+          array.set(record.matrices.subarray(i * 16, i * 16 + 16), n * 16);
+          n++;
+        }
+        record.mesh.count = n;
+        record.mesh.instanceMatrix.needsUpdate = true;
+        drawn += n;
+      }
+      treeLodState.drawn = drawn;
+      treeLodState.total = total;
+    },
+    get treeLodStats() { return { drawn: treeLodState.drawn, total: treeLodState.total }; },
     get treeReady() { return treeLoadPromise; },
     setWet(enabled) {
       state.wet = enabled;

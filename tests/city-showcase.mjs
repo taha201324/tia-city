@@ -57,7 +57,7 @@ async function shot(name, view) {
       for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; }
       return [Math.round(r / n), Math.round(g / n), Math.round(b / n)];
     };
-    return { sky: mean(0, 9), frame: mean(0, 36), mixerPerFrame: window.__mixerPerFrame, culledPeople: game.life.lastCulledPedestrians };
+    return { sky: mean(0, 9), frame: mean(0, 36), mixerPerFrame: window.__mixerPerFrame, culledPeople: game.life.lastCulledPedestrians, trees: game.city.treeLodStats };
   });
   await page.screenshot({ path: path.join(out, name), timeout: 60000 });
   const stats = await page.evaluate(() => {
@@ -68,6 +68,7 @@ async function shot(name, view) {
   stats.frameRGB = colour.frame;
   stats.mixerUpdatesPerFrame = colour.mixerPerFrame;
   stats.culledPedestrians = colour.culledPeople;
+  stats.trees = colour.trees;
   console.log('[SHOT]', name, JSON.stringify(stats));
   return stats;
 }
