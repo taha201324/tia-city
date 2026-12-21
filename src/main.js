@@ -542,10 +542,28 @@ const GOD_RAY_SHADER = {
       gl_FragColor = vec4(base.rgb + vec3(1.0, 0.82, 0.58) * illum / 28.0 * uIntensity * falloff, base.a);
     }`
 };
+// Final lens grade (after tone mapping): soft vignette, edge chromatic aberration, light film grain.
+const LENS_SHADER = {
+  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+  fragmentShader: `
+    uniform sampler2D tDiffuse; uniform float uTime; varying vec2 vUv;
+    float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
+    void main(){
+      vec2 c = vUv - 0.5; float r2 = dot(c, c);
+      vec2 off = c * r2 * 0.012;
+      vec3 col = vec3(texture2D(tDiffuse, vUv + off).r, texture2D(tDiffuse, vUv).g, texture2D(tDiffuse, vUv - off).b);
+      col *= 1.0 - smoothstep(0.18, 0.62, r2) * 0.28;
+      col += (hash(vUv * 1024.0 + uTime) - 0.5) * 0.018;
+      gl_FragColor = vec4(col, 1.0);
+    }`
+};
+let lensPass = null;
 let godRayPass = null;
 const godRayVector = new THREE.Vector3();
 const godRayForward = new THREE.Vector3();
 function updateGodRays() {
+  if (lensPass) lensPass.uniforms.uTime.value = window.__TIA_CAPTURE_MODE ? 0 : (performance.now() % 1000) / 1000;
   if (!godRayPass) return;
   const uniforms = sky.material.uniforms;
   godRayVector.copy(uniforms.uSunDir.value).normalize();
@@ -576,11 +594,14 @@ function createPostProcessing() {
     bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.1, 0.42, 0.86);
     composer.addPass(bloomPass);
     composer.addPass(new OutputPass());
+    lensPass = new ShaderPass(LENS_SHADER);
+    composer.addPass(lensPass);
   } catch (error) {
     console.warn('Post-processing could not be initialized:', error);
     composer = null;
     ssaoPass = null;
     godRayPass = null;
+    lensPass = null;
     bloomPass = null;
   }
 }

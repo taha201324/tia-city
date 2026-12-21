@@ -109,7 +109,22 @@ function makeWheelGeometry(radius, width) {
   hub.rotateZ(Math.PI / 2);
   hub.deleteAttribute('uv');
   colored(hub, new THREE.Color(0x30353a));
-  return mergeColored([tire, rim, hub]);
+  // Five spokes and a brake disc make the wheel read as an alloy wheel, not a flat disc.
+  const parts = [tire, rim, hub];
+  const disc = new THREE.CylinderGeometry(radius * 0.5, radius * 0.5, width * 0.5, 14, 1).toNonIndexed();
+  disc.rotateZ(Math.PI / 2);
+  disc.deleteAttribute('uv');
+  colored(disc, new THREE.Color(0x6a6f74));
+  parts.push(disc);
+  for (let i = 0; i < 5; i++) {
+    const spoke = new THREE.BoxGeometry(width + 0.03, radius * 0.5, radius * 0.1).toNonIndexed();
+    spoke.translate(0, radius * 0.3, 0);
+    spoke.rotateX((i / 5) * Math.PI * 2);
+    spoke.deleteAttribute('uv');
+    colored(spoke, new THREE.Color(0xd8dde0));
+    parts.push(spoke);
+  }
+  return mergeColored(parts);
 }
 
 const WHEEL_CACHE = new Map();
@@ -1288,7 +1303,10 @@ export class CityLife {
       if (!vehicle.active || !vehicle.group.visible) continue;
       const flash = vehicle.headlightFlashUntil > elapsed;
       const headIntensity = flash ? 3.4 : night ? 2.3 : 0.32;
-      const tailIntensity = night ? 1.5 : 0.5;
+      // Brake lights: bright while the car is slowing down noticeably.
+      const braking = vehicle.speed < (vehicle.prevSpeed ?? vehicle.speed) - 0.02;
+      vehicle.prevSpeed = vehicle.speed;
+      const tailIntensity = braking ? 3.2 : night ? 1.5 : 0.5;
       vehicle.headlightMaterial.emissiveIntensity = headIntensity;
       vehicle.tailMaterial.emissiveIntensity = tailIntensity;
     }
