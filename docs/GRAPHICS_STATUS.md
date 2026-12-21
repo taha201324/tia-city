@@ -88,3 +88,6 @@ Still open: terrain (collider risk), car/pedestrian model upgrades (no DCC tools
 ## WebGPU / WGSL rain (item 55, optional path)
 - `src/gpu-rain.js`: WGSL compute shader simulates up to 120k raindrops; a WGSL vertex/fragment pipeline draws them as streaks on a transparent overlay canvas. Used only when `navigator.gpu` exists, not inside the tower, and while it is raining; otherwise (and in CI, which has no WebGPU) the WebGL rain is unchanged.
 - NOT verified on real WebGPU hardware (none available here). Known limitation: the overlay has no depth test, so streaks are faint and can show in front of nearby walls; fade by distance limits this.
+
+## Atmosphere batch (src/atmosphere-fx.js; not CI-verified when written)
+Birds (26, instanced), falling leaves, lightning flashes in rain, passing cloud shadows (sun dimming), street steam from nearest manholes, blinking aircraft beacon on the tower mast, high cirrus layer in the sky shader, photo looks (P: cinematic/noir/vivid, quality >= 2), H hides the HUD, speed blur while driving fast (quality >= 2). Economy preset hides the particle/bird/beacon effects to keep the draw-call cap.

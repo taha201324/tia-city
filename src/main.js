@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
+import { createAtmosphereFx } from './atmosphere-fx.js';
 import { createGpuRain } from './gpu-rain.js';
 import { createSky } from './sky-shader.js';
 import { puddleSky } from './wet-shader.js';
@@ -204,6 +205,7 @@ scene.add(clouds);
 // ---------- City, player, life ----------
 scene.environmentIntensity = 0.5;
 const city = buildCity(scene);
+const atmosphereFx = createAtmosphereFx(scene, { vents: city.manholeSpots });
 const tower = new TIALabTower(scene, city.colliders, {
   onToast: message => { if (message) showToast(message); updateBottomHint(); },
   onInteriorChange: enabled => {
@@ -547,11 +549,11 @@ const GOD_RAY_SHADER = {
 const LENS_SHADER = {
   uniforms: {
     tDiffuse: { value: null }, uTime: { value: 0 }, uClock: { value: 0 }, uRain: { value: 0 },
-    uSun: { value: new THREE.Vector2(0.5, 0.5) }, uFlare: { value: 0 }, uGolden: { value: 0 }, uNight: { value: 0 }, uAspect: { value: 1.7 }
+    uSun: { value: new THREE.Vector2(0.5, 0.5) }, uFlare: { value: 0 }, uGolden: { value: 0 }, uNight: { value: 0 }, uAspect: { value: 1.7 }, uGrade: { value: 0 }, uBlur: { value: 0 }
   },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
   fragmentShader: `
-    uniform sampler2D tDiffuse; uniform float uTime, uClock, uRain, uFlare, uGolden, uNight, uAspect; uniform vec2 uSun; varying vec2 vUv;
+    uniform sampler2D tDiffuse; uniform float uTime, uClock, uRain, uFlare, uGolden, uNight, uAspect, uGrade, uBlur; uniform vec2 uSun; varying vec2 vUv;
     float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
     vec2 hash2(vec2 p){ return vec2(hash(p), hash(p + 17.31)); }
     // Rain drops on the lens: each grid cell may hold a drop that appears, refracts the image and fades.
@@ -571,6 +573,12 @@ const LENS_SHADER = {
       vec2 c = uv - 0.5; float r2 = dot(c, c);
       vec2 off = c * r2 * 0.012;
       vec3 col = vec3(texture2D(tDiffuse, uv + off).r, texture2D(tDiffuse, uv).g, texture2D(tDiffuse, uv - off).b);
+      // Speed blur: radial smear toward the screen edges while driving fast.
+      if (uBlur > 0.02) {
+        vec3 acc = col;
+        for (int i = 1; i <= 5; i++) acc += texture2D(tDiffuse, uv - c * uBlur * 0.05 * float(i)).rgb;
+        col = acc / 6.0;
+      }
       // Sun flare: ghosts along the axis through the screen centre, only while the sun itself is visible.
       if (uFlare > 0.001) {
         vec3 sunSample = texture2D(tDiffuse, clamp(uSun, 0.02, 0.98)).rgb;
@@ -590,12 +598,24 @@ const LENS_SHADER = {
       float luma = dot(col, vec3(0.299, 0.587, 0.114));
       col = mix(col, col * vec3(1.07, 1.0, 0.9), uGolden * 0.6 * smoothstep(0.2, 0.8, luma));
       col = mix(col, col * vec3(0.93, 0.98, 1.08), uNight * 0.5);
+      // Photo looks: 1 cinematic (teal/orange), 2 noir, 3 vivid.
+      float lk = dot(col, vec3(0.299, 0.587, 0.114));
+      if (uGrade > 0.5 && uGrade < 1.5) {
+        col = mix(col, col * vec3(1.12, 1.0, 0.86), smoothstep(0.35, 0.9, lk));
+        col = mix(col, col * vec3(0.82, 1.0, 1.15), 1.0 - smoothstep(0.1, 0.5, lk));
+        col = (col - 0.5) * 1.12 + 0.5;
+      } else if (uGrade > 1.5 && uGrade < 2.5) {
+        col = vec3((lk - 0.5) * 1.25 + 0.5);
+      } else if (uGrade > 2.5) {
+        col = mix(vec3(lk), col, 1.4);
+      }
       col *= 1.0 - smoothstep(0.18, 0.62, r2) * 0.28;
       col += (hash(uv * 1024.0 + uTime) - 0.5) * 0.018;
       gl_FragColor = vec4(col, 1.0);
     }`
 };
 let lensPass = null;
+let photoLook = 0; // P cycles: 0 normal, 1 cinematic, 2 noir, 3 vivid
 let godRayPass = null;
 const godRayVector = new THREE.Vector3();
 const godRayForward = new THREE.Vector3();
@@ -608,6 +628,9 @@ function updateGodRays() {
     lens.uAspect.value = innerWidth / Math.max(1, innerHeight);
     lens.uGolden.value = sky.material.uniforms.uGolden.value;
     lens.uNight.value = state.night ? 1 : 0;
+    lens.uGrade.value = photoLook;
+    const drivingSpeed = player.inVehicle ? Math.abs(player.inVehicle.driveSpeed) : 0;
+    lens.uBlur.value = window.__TIA_CAPTURE_MODE ? 0 : Math.max(0, Math.min(1, (drivingSpeed - 12) / 18));
   }
   if (!godRayPass) return;
   const uniforms = sky.material.uniforms;
@@ -1248,6 +1271,8 @@ document.addEventListener('keydown', event => {
   if (!event.repeat) {
     if (event.code === 'KeyE') interact();
     if (event.code === 'KeyF') toggleVehicle();
+    if (event.code === 'KeyP') photoLook = (photoLook + 1) % 4;
+    if (event.code === 'KeyH') document.querySelector('#hud')?.classList.toggle('hidden');
   }
   refreshKeyIndicators();
 });
@@ -1475,6 +1500,12 @@ function animate() {
     if (rainPoints) rainPoints.visible = state.weather === 'rain' && !tower.inside;
   }
   applyTimeLighting();
+  if (simulate) {
+    atmosphereFx.update(delta, elapsed, { center: camera.position, weather: state.weather, night: state.night, indoors: tower.inside, low: state.qualityIndex === 0 });
+    sun.intensity *= atmosphereFx.sunFactor;
+    hemisphere.intensity += atmosphereFx.lightning.bolt * 1.6;
+    sun.intensity += atmosphereFx.lightning.bolt * 1.2;
+  }
   if (simulate) updateRain(delta);
 
   // Sun / moon directional light follows the player.

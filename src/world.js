@@ -664,8 +664,9 @@ export function buildCity(scene) {
     pool: new THREE.MeshBasicMaterial({ map: poolTexture, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false })
   };
   // Manhole covers: one instanced draw call, placed on lane centres away from the intersections.
+  const manholeSpots = [];
   {
-    const spots = [];
+    const spots = manholeSpots;
     for (const line of ROAD_LINES) {
       for (const centre of CELL_CENTERS) {
         spots.push([line + 2.4, centre + 13]);
@@ -1375,6 +1376,7 @@ export function buildCity(scene) {
   return {
     colliders,
     materials,
+    manholeSpots,
     loadRealTrees,
     get realTreesLoaded() { return realTreesLoaded; },
     get realTreeVariants() { return realTreeVariants; },

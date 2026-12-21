@@ -69,6 +69,12 @@ const fragmentShader = /* glsl */ `
       vec3 cloudColour = mix(uCloudShade, mix(vec3(1.0), uSunColor * 1.25, 0.35 + uGolden * 0.5), lit);
       col = mix(col, cloudColour, cloud * 0.9);
     }
+    // High cirrus: thin stretched streaks that drift slower than the low layer (parallax gives depth).
+    if (dir.y > 0.06) {
+      vec2 hp = dir.xz / (dir.y + 0.3) * vec2(0.45, 2.0) + vec2(uTime * 0.004, uTime * 0.0012);
+      float cirrus = smoothstep(0.52, 0.88, cloudFbm(hp * 1.7)) * smoothstep(0.06, 0.3, dir.y);
+      col = mix(col, mix(vec3(1.0), uSunColor * 1.15, 0.3 + uGolden * 0.5), cirrus * 0.24 * (1.0 - uCover * 0.5));
+    }
     gl_FragColor = vec4(col, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
