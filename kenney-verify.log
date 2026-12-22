@@ -1,0 +1,15 @@
+kenney {"count":37,"error":null,"swapped":37,"parked":14,"types":[4]}
+01-closeup-side {"pos":[66.9,-17.4],"dist":5.5,"rot":[-112.06,-112.06,-112.06,-112.06],"steer":[0,0],"speed":2.2,"halfLength":2.15,"halfWidth":1.11}
+02-closeup-rear {"pos":[66.9,-14.2],"dist":3,"rot":[-119.28,-119.28,-119.28,-119.28],"steer":[0,0],"speed":1.5,"halfLength":2.15,"halfWidth":1.11}
+03-mid {"pos":[66.9,-11.8],"dist":8.8,"rot":[-124.8,-124.8,-124.8,-124.8],"steer":[0,0],"speed":1.3,"halfLength":2.15,"halfWidth":1.11}
+04-distant {"pos":[66.9,-9.4],"dist":19.7,"rot":[-130.13,-130.13,-130.13,-130.13],"steer":[0,0],"speed":1.3,"halfLength":2.15,"halfWidth":1.11}
+05-wheels-a {"pos":[66.9,-8.4],"dist":5.7,"rot":[-132.41,-132.41,-132.41,-132.41],"steer":[0,0],"speed":4,"halfLength":2.15,"halfWidth":1.11}
+wheel rotation sample before/after [-132.41,-132.41,-132.41,-132.41] [149.13,149.13,149.13,149.13]
+steer [{"steer":false,"y":0},{"steer":false,"y":0},{"steer":true,"y":-0.5},{"steer":true,"y":-0.5}]
+leaves {"visible":false,"sizeAttenuation":false,"size":2.4}
+[PASS] Kenney vehicles are part of the live traffic - {"count":37,"error":null,"swapped":37,"parked":14,"types":[4]}
+[PASS] Wheels rotate over time - [-132.41,-132.41,-132.41,-132.41] -> [149.13,149.13,149.13,149.13]
+[PASS] Front wheels steer - [{"steer":false,"y":0},{"steer":false,"y":0},{"steer":true,"y":-0.5},{"steer":true,"y":-0.5}]
+[PASS] Floating leaves use fixed pixel size - {"visible":false,"sizeAttenuation":false,"size":2.4}
+[PASS] Vehicle scale is plausible - halfLength 2.15 halfWidth 1.11
+[PASS] No console errors or failed asset requests - []
