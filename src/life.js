@@ -5,6 +5,15 @@ import { decimateByClustering } from './lod.js';
 import { clone as cloneSkinnedModel } from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
+// CC0 vehicles by Kenney (assets/models/kenney, see CREDITS.md). Wheels are separate nodes, so they spin and steer.
+const KENNEY_VEHICLE_ASSETS = [
+  { name: 'truck-red', length: 4.3, url: new URL('../assets/models/kenney/vehicle-truck-red.glb', import.meta.url).href },
+  { name: 'truck-green', length: 4.3, url: new URL('../assets/models/kenney/vehicle-truck-green.glb', import.meta.url).href },
+  { name: 'truck-yellow', length: 4.3, url: new URL('../assets/models/kenney/vehicle-truck-yellow.glb', import.meta.url).href },
+  { name: 'truck-purple', length: 4.3, url: new URL('../assets/models/kenney/vehicle-truck-purple.glb', import.meta.url).href },
+  { name: 'motorcycle', length: 2.1, url: new URL('../assets/models/kenney/vehicle-motorcycle.glb', import.meta.url).href }
+];
+
 const REAL_PEOPLE_ASSETS = [
   { name: 'casual-man', url: new URL('../assets/people-real/casual-man.glb', import.meta.url).href },
   { name: 'casual-woman', url: new URL('../assets/people-real/casual-woman.glb', import.meta.url).href },
@@ -371,7 +380,54 @@ const WHEEL_EULER = new THREE.Euler();
 const WHEEL_POS = new THREE.Vector3();
 const WHEEL_ONE = new THREE.Vector3(1, 1, 1);
 
+// Replace a procedural vehicle's visuals with a Kenney GLB model, keeping the same group (position, heading,
+// collision size and traffic state stay with the vehicle). Wheel nodes spin and the front ones steer.
+function applyGlbVehicle(vehicle, gltf, targetLength) {
+  const group = vehicle.group;
+  for (const child of [...group.children]) group.remove(child);
+  const model = cloneSkinnedModel(gltf.scene);
+  model.updateMatrixWorld(true);
+  const raw = new THREE.Box3().setFromObject(model);
+  const rawSize = raw.getSize(new THREE.Vector3());
+  const scale = targetLength / Math.max(rawSize.z, 0.01);
+  model.scale.setScalar(scale);
+  model.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(model);
+  const centre = box.getCenter(new THREE.Vector3());
+  model.position.set(-centre.x, -box.min.y, -centre.z);
+  const wheels = [];
+  model.traverse(object => {
+    if (object.isMesh) { object.castShadow = true; object.receiveShadow = true; object.frustumCulled = true; }
+    if (/^wheel/.test(object.name)) {
+      object.rotation.order = 'YXZ';
+      wheels.push({ node: object, steer: /front/.test(object.name) });
+    }
+  });
+  group.add(model);
+  const size = box.getSize(new THREE.Vector3());
+  const zs = wheels.map(w => w.node.position.z);
+  vehicle.glbWheels = wheels;
+  vehicle.wheelMesh = null;
+  vehicle.wheelPositions = [];
+  vehicle.steeringWheel = null;
+  vehicle.wheelRadius = 0.3 * scale;
+  vehicle.halfWidth = size.x / 2;
+  vehicle.halfLength = size.z / 2;
+  vehicle.wheelBase = zs.length > 1 ? (Math.max(...zs) - Math.min(...zs)) * scale : vehicle.wheelBase;
+  vehicle.headlightMaterial = new THREE.MeshBasicMaterial();
+  vehicle.tailMaterial = new THREE.MeshBasicMaterial();
+  vehicle.type = 'kenney';
+  updateWheelMatrices(vehicle);
+}
+
 function updateWheelMatrices(vehicle) {
+  if (vehicle.glbWheels) {
+    for (const wheel of vehicle.glbWheels) {
+      wheel.node.rotation.x = vehicle.wheelSpin;
+      wheel.node.rotation.y = wheel.steer ? -vehicle.steerAngle : 0;
+    }
+    return;
+  }
   const { wheelMesh, wheelPositions, wheelRadius, wheelSpin, steerAngle } = vehicle;
   for (let i = 0; i < wheelPositions.length; i++) {
     const position = wheelPositions[i];
@@ -591,6 +647,7 @@ export class CityLife {
     this.staticGrid = buildSpatialGrid(this.colliders, 12);
     this.buildPedestrianSlots();
     this.peopleReady = this.loadRealPeople();
+    this.kenneyVehiclesReady = this.loadKenneyVehicles();
   }
 
   buildTraffic() {
@@ -811,6 +868,36 @@ export class CityLife {
       index++;
     }
     for (const spot of idleSpots.slice(5)) addIdle(spot);
+  }
+
+  // Swap about a third of the ordinary cars for CC0 Kenney vehicles (loaded once, models shared between clones).
+  async loadKenneyVehicles() {
+    try {
+      const loader = new GLTFLoader();
+      const loaded = await Promise.all(KENNEY_VEHICLE_ASSETS.map(async asset => ({ asset, gltf: await loadGLTFWithTimeout(loader, asset.url, asset.name) })));
+      for (const { gltf } of loaded) {
+        gltf.scene.traverse(object => {
+          if (!object.isMesh) return;
+          for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
+            material.roughness = 0.55; material.metalness = 0.12; material.envMapIntensity = 1.2; material.side = THREE.FrontSide;
+          }
+        });
+      }
+      const donors = this.vehicles.filter(v => !v.driven && !v.isBus && !v.glbWheels && (v.type === 'sedan' || v.type === 'hatch' || v.type === 'van'));
+      let used = 0;
+      donors.forEach((vehicle, i) => {
+        if (i % 3 !== 1) return;
+        const pick = loaded[(used * 7 + i) % loaded.length];
+        applyGlbVehicle(vehicle, pick.gltf, pick.asset.length);
+        used++;
+      });
+      this.kenneyVehicleCount = used;
+      return used;
+    } catch (error) {
+      this.kenneyVehicleError = error?.message || String(error);
+      console.warn('TIA CITY Kenney vehicles could not be loaded:', this.kenneyVehicleError);
+      return 0;
+    }
   }
 
   async loadRealPeople() {

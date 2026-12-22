@@ -255,6 +255,24 @@ try {
     return { moved, states: [...states], vehicles: game.life.vehicles.length };
   });
   check('Traffic vehicles drive on the roads', traffic.moved > 2, traffic.moved.toFixed(2) + 'm');
+  const kenney = await page.evaluate(async () => {
+    const game = window.TIA_CITY_TEST;
+    await game.life.kenneyVehiclesReady;
+    const swapped = game.life.vehicles.filter(vehicle => vehicle.glbWheels);
+    const sample = swapped.find(vehicle => !vehicle.parked && vehicle.active) || swapped[0];
+    let spun = false, sized = false;
+    if (sample) {
+      const before = sample.glbWheels[0].node.rotation.x;
+      sample.wheelSpin += 1.2;
+      sample.group.updateMatrixWorld(true);
+      // updateWheelMatrices runs every simulation step; run a few steps and compare.
+      for (let i = 0; i < 30; i++) game.life.update(1 / 60, 30 + i / 60, game.player.position);
+      spun = sample.glbWheels[0].node.rotation.x !== before;
+      sized = sample.halfLength > 0.9 && sample.halfLength < 2.6;
+    }
+    return { count: swapped.length, error: game.life.kenneyVehicleError || null, spun, sized };
+  });
+  check('CC0 Kenney vehicles replace part of the traffic with animated wheels', kenney.count >= 3 && kenney.spun && kenney.sized && !kenney.error, JSON.stringify(kenney));
   check('Traffic signals alternate between road directions', traffic.states.length >= 3, traffic.states.join(', '));
 
   const movement = await page.evaluate(() => {
