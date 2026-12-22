@@ -1,0 +1,19 @@
+
+> tia-city@0.2.0 test:tower:visual
+> node tests/tower-visual.mjs
+
+[SHOT] tower-exterior.png
+[SHOT] tower-lobby.png
+[SHOT] tower-floor-1.png
+[SHOT] tower-floor-2.png
+[SHOT] tower-floor-3.png
+[SHOT] tower-floor-4.png
+[SHOT] tower-floor-5.png
+[SHOT] tower-floor-6.png
+[SHOT] tower-floor-7.png
+[SHOT] tower-floor-8.png
+[SHOT] tower-floor-9.png
+[SHOT] tower-floor-10.png
+[SHOT] tower-lab-1.png
+[SHOT] tower-lab-2.png
+[SHOT] tower-lab-3.png
