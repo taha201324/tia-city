@@ -56,7 +56,8 @@ export function createAtmosphereFx(scene, { vents = [] } = {}) {
   }
   leafGeometry.setAttribute('position', new THREE.BufferAttribute(leafPositions, 3));
   leafGeometry.setAttribute('color', new THREE.BufferAttribute(leafColors, 3));
-  const leaves = new THREE.Points(leafGeometry, new THREE.PointsMaterial({ size: 0.16, vertexColors: true, sizeAttenuation: true, transparent: true, opacity: 0.9, depthWrite: false }));
+  // Fixed pixel size: world-size points became huge squares when close to the camera.
+  const leaves = new THREE.Points(leafGeometry, new THREE.PointsMaterial({ size: 2.4, vertexColors: true, sizeAttenuation: false, transparent: true, opacity: 0.85, depthWrite: false }));
   leaves.frustumCulled = false;
   leaves.name = 'leaves';
   scene.add(leaves);
