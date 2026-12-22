@@ -1,0 +1,884 @@
+{
+  "generatedAt": "2026-12-22T11:28:21.660Z",
+  "commit": "bddd6c0ebf981807726f4066ccfaf23a950c7c46",
+  "buildStatus": "success",
+  "browserStatus": "failed",
+  "smokeStatus": "success",
+  "screenshotCount": 34,
+  "scenarios": [
+    {
+      "name": "01. Start screen and clean HUD",
+      "file": "start-screen.png",
+      "screenshot": "start-screen.png",
+      "passed": true,
+      "errors": [],
+      "details": "Start card 500×530px, canvas 960×540, HUD hidden.",
+      "image": {
+        "width": 1280,
+        "height": 720,
+        "uniqueColorBuckets": 111,
+        "meanLuminance": 43.93,
+        "luminanceVariance": 398.52,
+        "nearBlackRatio": 0,
+        "passed": true,
+        "problems": []
+      },
+      "regression": {
+        "passed": true,
+        "changedPixelRatio": 0,
+        "meanAbsoluteDifference": 0.09,
+        "tolerance": 30,
+        "reason": null
+      }
+    },
+    {
+      "name": "02. First-person view without hands or body",
+      "file": "first-person-view.png",
+      "screenshot": "first-person-view.png",
+      "passed": true,
+      "errors": [],
+      "details": "Eye height 1.68m · no camera-attached body · WebGL2 · 155 draw calls.",
+      "image": {
+        "width": 1280,
+        "height": 720,
+        "uniqueColorBuckets": 530,
+        "meanLuminance": 124.43,
+        "luminanceVariance": 2095.92,
+        "nearBlackRatio": 0.0003,
+        "passed": true,
+        "problems": []
+      },
+      "regression": {
+        "passed": true,
+        "changedPixelRatio": 0.0108,
+        "meanAbsoluteDifference": 0.67,
+        "tolerance": 30,
+        "reason": null
+      }
+    },
+    {
+      "name": "03. Looking down shows city ground, not a body",
+      "file": "look-down.png",
+      "screenshot": "look-down.png",
+      "passed": true,
+      "errors": [],
+      "details": "Camera pitched down; the ground and sidewalk are visible with no body mesh.",
+      "image": {
+        "width": 1280,
+        "height": 720,
+        "uniqueColorBuckets": 431,
+        "meanLuminance": 121.74,
+        "luminanceVariance": 1268.07,
+        "nearBlackRatio": 0,
+        "passed": true,
+        "problems": []
+      },
+      "regression": {
+        "passed": true,
+        "changedPixelRatio": 0.0039,
+        "meanAbsoluteDifference": 0.2,
+        "tolerance": 30,
+        "reason": null
+      }
+    },
+    {
+      "name": "04. Tree-lined street at spawn",
+      "file": "street-spawn.png",
+      "screenshot": "street-spawn.png",
+      "passed": true,
+      "errors": [],
+      "details": "City uses merged batches and instancing: 155 draw calls, 3138 meshes, 103 instanced groups.",
+      "image": {
+        "width": 1280,
+        "height": 720,
+        "uniqueColorBuckets": 497,
+        "meanLuminance": 123.53,
+        "luminanceVariance": 2080.75,
+        "nearBlackRatio": 0.0002,
+        "passed": true,
+        "problems": []
+      },
+      "regression": {
+        "passed": true,
+        "changedPixelRatio": 0.01,
+        "meanAbsoluteDifference": 0.64,
+        "tolerance": 30,
+        "reason": null
+      }
+    },
+    {
+      "name": "05. Crosswalk, lane markings and traffic lane",
+      "file": "crosswalk-view.png",
+      "screenshot": "crosswalk-view.png",
+      "passed": true,
+      "errors": [],
+      "details": "First-person view along the avenue with crosswalk and lane markings.",
+      "image": {
+        "width": 1280,
+        "height": 720,
+        "uniqueColorBuckets": 452,
+        "meanLuminance": 105.33,
+        "luminanceVariance": 2740.52,
+        "nearBlackRatio": 0.0005,
+        "passed": true,
+        "problems": []
+      },
+      "regression": {
+        "passed": true,
+        "changedPixelRatio": 0.043,
+        "meanAbsoluteDifference": 1.84,
+        "tolerance": 30,
+        "reason": null
+      }
+    },
+    {
+      "name": "06. Storefront row across the street",
+      "file": "storefronts.png",
+      "screenshot": "storefronts.png",
+      "passed": true,
+      "errors": [],
+      "details": "View toward the storefront facades and signs.",
+      "image": {
+        "width": 1280,
+        "height": 720,
+        "uniqueColorBuckets": 403,
+        "meanLuminance": 139.6,
+        "luminanceVariance": 2419.6,
+        "nearBlackRatio": 0.0009,
+        "passed": true,
+        "problems": []
+      },
+      "regression": {
+        "passed": true,
+        "changedPixelRatio": 0.0411,
+        "meanAbsoluteDifference": 1.61,
+        "tolerance": 30,
+        "reason": null
+      }
+    },
+    {
+      "name": "07. Park edge with trees and benches",
+      "file": "park-edge.png",
+      "screenshot": "park-edge.png",
+      "passed": true,
+      "errors": [],
+      "details": "View across the street toward the park.",
+      "image": {
+        "width": 1280,
+        "height": 720,
+        "uniqueColorBuckets": 491,
+        "meanLuminance": 120.97,
+        "luminanceVariance": 3086.45,
+        "nearBlackRatio": 0.0011,
+        "passed": true,
+        "problems": []
+      },
+      "regression": {
+        "passed": true,
+        "changedPixelRatio": 0.006,
+        "meanAbsoluteDifference": 0.61,
+        "tolerance": 30,
+        "reason": null
+      }
+    },
+    {
+      "name": "08. Forward movement with W",
+      "file": "walk-forward.png",
+      "screenshot": "walk-forward.png",
+      "passed": true,
+      "errors": [],
+      "details": "W received; 90-frame movement 6.72m.",
+      "image": {
+        "width": 1280,
+        "height": 720,
+        "uniqueColorBuckets": 481,
+        "meanLuminance": 116.49,
+        "luminanceVariance": 2747.45,
+        "nearBlackRatio": 0.0004,
+        "passed": true,
+        "problems": []
+      },
+      "regression": {
+        "passed": true,
+        "changedPixelRatio": 0.0299,
+        "meanAbsoluteDifference": 1.56,
+        "tolerance": 30,
+        "reason": null
+      }
+    },
+    {
+      "name": "09. Left and right strafing with A and D",
+      "file": "strafe-left-right.png",
+      "screenshot": "strafe-left-right.png",
+      "passed": true,
+      "errors": [],
+      "details": "A: -3.42m · D: +3.42m.",
+      "image": {
+        "width": 1280,
+        "height": 720,
+        "uniqueColorBuckets": 460,
+        "meanLuminance": 100.51,
+        "luminanceVariance": 2151.14,
+        "nearBlackRatio": 0.0014,
+        "passed": true,
+        "problems": []
+      },
+      "regression": {
+        "passed": true,
+        "changedPixelRatio": 0.0383,
+        "meanAbsoluteDifference": 1.95,
+        "tolerance": 30,
+        "reason": null
+      }
+    },
+    {
+      "name": "10. Running with Shift + W",
+      "file": "run-forward.png",
+      "screenshot": "run-forward.png",
+      "passed": true,
+      "errors": [],
+      "details": "Shift + W received; run distance 10.99m.",
+      "image": {
+        "width": 1280,
+        "height": 720,
+        "uniqueColorBuckets": 464,
+        "meanLuminance": 108.53,
+        "luminanceVariance": 2481.39,
+        "nearBlackRatio": 0.0007,
+        "passed": true,
+        "problems": []
+      },
+      "regression": {
+        "passed": true,
+        "changedPixelRatio": 0.0597,
+        "meanAbsoluteDifference": 2.58,
+        "tolerance": 30,
+        "reason": null
+      }
+    },
+    {
+      "name": "11. Crouching with Ctrl",
+      "file": "crouch-eye.png",
+      "screenshot": "crouch-eye.png",
+      "passed": true,
+      "errors": [],
+      "details": "Ctrl received; crouched eye height 1.08m.",
+      "image": {
+        "width": 1280,
+        "height": 720,
+        "uniqueColorBuckets": 451,
+        "meanLuminance": 98.53,
+        "luminanceVariance": 2157.08,
+        "nearBlackRatio": 0.0001,
+        "passed": true,
+        "problems": []
+      },
+      "regression": {
+        "passed": true,
+        "changedPixelRatio": 0.0378,
+        "meanAbsoluteDifference": 1.95,
+        "tolerance": 30,
+        "reason": null
+      }
+    },
+    {
+      "name": "12. Space jump and landing",
+      "file": "jump-air.png",
+      "screenshot": "jump-air.png",
+      "passed": true,
+      "errors": [],
+      "details": "Jump started in the air and landed on the sidewalk.",
+      "image": {
+        "width": 1280,
+        "height": 720,
+        "uniqueColorBuckets": 451,
+        "meanLuminance": 99.72,
+        "luminanceVariance": 2242.21,
+        "nearBlackRatio": 0.0001,
+        "passed": true,
+        "problems": []
+      },
+      "regression": {
+        "passed": true,
+        "changedPixelRatio": 0.0396,
+        "meanAbsoluteDifference": 1.99,
+        "tolerance": 30,
+        "reason": null
+      }
+    },
+    {
+      "name": "13. E interaction with a pedestrian",
+      "file": "pedestrian-talk.png",
+      "screenshot": "pedestrian-talk.png",
+      "passed": true,
+      "errors": [],
+      "details": "E greeted the nearby pedestrian and the toast confirmed it.",
+      "image": {
+        "width": 1280,
+        "height": 720,
+        "uniqueColorBuckets": 542,
+        "meanLuminance": 135.55,
+        "luminanceVariance": 2659.83,
+        "nearBlackRatio": 0.0002,
+        "passed": true,
+        "problems": []
+      },
+      "regression": {
+        "passed": true,
+        "changedPixelRatio": 0.0332,
+        "meanAbsoluteDifference": 1.62,
+        "tolerance": 30,
+        "reason": null
+      }
+    },
+    {
+      "name": "14. Mouse look rotates the camera",
+      "file": "camera-turn.png",
+      "screenshot": "camera-turn.png",
+      "passed": true,
+      "errors": [],
+      "details": "Mouse look changed yaw and pitch.",
+      "image": {
+        "width": 1280,
+        "height": 720,
+        "uniqueColorBuckets": 424,
+        "meanLuminance": 129.4,
+        "luminanceVariance": 2122.5,
+        "nearBlackRatio": 0.0002,
+        "passed": true,
+        "problems": []
+      },
+      "regression": {
+        "passed": true,
+        "changedPixelRatio": 0.0207,
+        "meanAbsoluteDifference": 1.03,
+        "tolerance": 30,
+        "reason": null
+      }
+    },
+    {
+      "name": "15. Building facades and shop signs",
+      "file": "building-facades.png",
+      "screenshot": "building-facades.png",
+      "passed": true,
+      "errors": [],
+      "details": "579 collision volumes · 206 draw calls.",
+      "image": {
+        "width": 1280,
+        "height": 720,
+        "uniqueColorBuckets": 363,
+        "meanLuminance": 137.56,
+        "luminanceVariance": 2171.49,
+        "nearBlackRatio": 0.0003,
+        "passed": true,
+        "problems": []
+      },
+      "regression": {
+        "passed": true,
+        "changedPixelRatio": 0.0402,
+        "meanAbsoluteDifference": 1.72,
+        "tolerance": 30,
+        "reason": null
+      }
+    },
+    {
+      "name": "16. Rigged human pedestrians walking on sidewalks",
+      "file": "pedestrians-rigged.png",
+      "screenshot": "pedestrians-rigged.png",
+      "passed": true,
+      "errors": [],
+      "details": "72 rigged humans (1.65–1.79m), 11 active in economy preset, 6/6 walkers moved.",
+      "image": {
+        "width": 1280,
+        "height": 720,
+        "uniqueColorBuckets": 507,
+        "meanLuminance": 123.37,
+        "luminanceVariance": 2076.67,
+        "nearBlackRatio": 0.0002,
+        "passed": true,
+        "problems": []
+      },
+      "regression": {
+        "passed": true,
+        "changedPixelRatio": 0.0104,
+        "meanAbsoluteDifference": 0.7,
+        "tolerance": 30,
+        "reason": null
+      }
+    },
+    {
+      "name": "17. Close view of a pedestrian",
+      "file": "pedestrians-closeup.png",
+      "screenshot": "pedestrians-closeup.png",
+      "passed": true,
+      "errors": [],
+      "details": "Close-up of rigged pedestrian #10 (1.79m) with walk animation.",
+      "image": {
+        "width": 1280,
+        "height": 720,
+        "uniqueColorBuckets": 373,
+        "meanLuminance": 128.57,
+        "luminanceVariance": 2656.12,
+        "nearBlackRatio": 0.0004,
+        "passed": true,
+        "problems": []
+      },
+      "regression": {
+        "passed": true,
+        "changedPixelRatio": 0.1119,
+        "meanAbsoluteDifference": 5.04,
+        "tolerance": 30,
+        "reason": null
+      }
+    },
+    {
+      "name": "18. Moving traffic, parked cars and signals",
+      "file": "traffic-flow.png",
+      "screenshot": "traffic-flow.png",
+      "passed": true,
+      "errors": [],
+      "details": "112 vehicles (18 active, 41 parked + bus); 18/18 moved; signals: green/red, yellow/red, red/green, red/yellow.",
+      "image": {
+        "width": 1280,
+        "height": 720,
+        "uniqueColorBuckets": 410,
+        "meanLuminance": 105,
+        "luminanceVariance": 2726.56,
+        "nearBlackRatio": 0.0005,
+        "passed": true,
+        "problems": []
+      },
+      "regression": {
+        "passed": true,
+        "changedPixelRatio": 0.041,
+        "meanAbsoluteDifference": 1.79,
+        "tolerance": 30,
+        "reason": null
+      }
+    },
+    {
+      "name": "19. First-person vehicle cockpit",
+      "file": "vehicle-cockpit.png",
+      "screenshot": "vehicle-cockpit.png",
+      "passed": false,
+      "errors": [
+        "Pixel difference is above the 38% regression threshold."
+      ],
+      "details": "F entered the car; first-person seat at 1.34m; engine audio on.",
+      "image": {
+        "width": 1280,
+        "height": 720,
+        "uniqueColorBuckets": 439,
+        "meanLuminance": 118.71,
+        "luminanceVariance": 3305.79,
+        "nearBlackRatio": 0.0002,
+        "passed": true,
+        "problems": []
+      },
+      "regression": {
+        "passed": false,
+        "changedPixelRatio": 0.5812,
+        "meanAbsoluteDifference": 17.6,
+        "tolerance": 30,
+        "reason": "Pixel difference is above the 38% regression threshold."
+      }
+    },
+    {
+      "name": "20. Driving input, steering and braking",
+      "file": "vehicle-drive.png",
+      "screenshot": "vehicle-drive.png",
+      "passed": false,
+      "errors": [
+        "Pixel difference is above the 38% regression threshold."
+      ],
+      "details": "W moved 7.7m at 9.6m/s; steer -0.60rad; brake to 0.0m/s.",
+      "image": {
+        "width": 1280,
+        "height": 720,
+        "uniqueColorBuckets": 455,
+        "meanLuminance": 121.64,
+        "luminanceVariance": 3487.38,
+        "nearBlackRatio": 0.0022,
+        "passed": true,
+        "problems": []
+      },
+      "regression": {
+        "passed": false,
+        "changedPixelRatio": 0.5745,
+        "meanAbsoluteDifference": 18.74,
+        "tolerance": 30,
+        "reason": "Pixel difference is above the 38% regression threshold."
+      }
+    },
+    {
+      "name": "21. Exit vehicle and on-foot controls restore",
+      "file": "vehicle-exit.png",
+      "screenshot": "vehicle-exit.png",
+      "passed": true,
+      "errors": [],
+      "details": "Exited beside the car without intersecting it; on-foot controls and re-entry are restored.",
+      "image": {
+        "width": 1280,
+        "height": 720,
+        "uniqueColorBuckets": 467,
+        "meanLuminance": 117.2,
+        "luminanceVariance": 2903.87,
+        "nearBlackRatio": 0.0038,
+        "passed": true,
+        "problems": []
+      },
+      "regression": {
+        "passed": true,
+        "changedPixelRatio": 0.2476,
+        "meanAbsoluteDifference": 7.43,
+        "tolerance": 30,
+        "reason": null
+      }
+    },
+    {
+      "name": "22. Night lighting, lit windows and street lamps",
+      "file": "night-street.png",
+      "screenshot": "night-street.png",
+      "passed": true,
+      "errors": [],
+      "details": "Clock 22:30; window emissive 1.25; lamp color #ffd28a.",
+      "image": {
+        "width": 1280,
+        "height": 720,
+        "uniqueColorBuckets": 347,
+        "meanLuminance": 15.45,
+        "luminanceVariance": 530.35,
+        "nearBlackRatio": 0.5115,
+        "passed": true,
+        "problems": []
+      },
+      "regression": {
+        "passed": true,
+        "changedPixelRatio": 0.0359,
+        "meanAbsoluteDifference": 1.34,
+        "tolerance": 30,
+        "reason": null
+      }
+    },
+    {
+      "name": "23. Daytime rain and wet reflective road",
+      "file": "rain-day.png",
+      "screenshot": "rain-day.png",
+      "passed": true,
+      "errors": [],
+      "details": "Rain active with 3600 particles; road roughness 0.36; HUD: ☂.",
+      "image": {
+        "width": 1280,
+        "height": 720,
+        "uniqueColorBuckets": 406,
+        "meanLuminance": 123.41,
+        "luminanceVariance": 3196.04,
+        "nearBlackRatio": 0.0005,
+        "passed": true,
+        "problems": []
+      },
+      "regression": {
+        "passed": true,
+        "changedPixelRatio": 0.1553,
+        "meanAbsoluteDifference": 4.83,
+        "tolerance": 30,
+        "reason": null
+      }
+    },
+    {
+      "name": "24. Night rain with headlights and lamp pools",
+      "file": "rain-night.png",
+      "screenshot": "rain-night.png",
+      "passed": true,
+      "errors": [],
+      "details": "Night + rain: wet road, rain streaks, lit windows and car lights.",
+      "image": {
+        "width": 1280,
+        "height": 720,
+        "uniqueColorBuckets": 372,
+        "meanLuminance": 39.44,
+        "luminanceVariance": 2686.26,
+        "nearBlackRatio": 0.2739,
+        "passed": true,
+        "problems": []
+      },
+      "regression": {
+        "passed": true,
+        "changedPixelRatio": 0.0261,
+        "meanAbsoluteDifference": 1.33,
+        "tolerance": 30,
+        "reason": null
+      }
+    },
+    {
+      "name": "25. Foggy morning",
+      "file": "fog-morning.png",
+      "screenshot": "fog-morning.png",
+      "passed": true,
+      "errors": [],
+      "details": "Fog weather: near 8, far 96.",
+      "image": {
+        "width": 1280,
+        "height": 720,
+        "uniqueColorBuckets": 415,
+        "meanLuminance": 130.26,
+        "luminanceVariance": 2856.91,
+        "nearBlackRatio": 0,
+        "passed": true,
+        "problems": []
+      },
+      "regression": {
+        "passed": true,
+        "changedPixelRatio": 0.0054,
+        "meanAbsoluteDifference": 0.44,
+        "tolerance": 30,
+        "reason": null
+      }
+    },
+    {
+      "name": "26. Clear noon lighting",
+      "file": "noon-street.png",
+      "screenshot": "noon-street.png",
+      "passed": true,
+      "errors": [],
+      "details": "Noon clear weather at 12:30.",
+      "image": {
+        "width": 1280,
+        "height": 720,
+        "uniqueColorBuckets": 505,
+        "meanLuminance": 131.07,
+        "luminanceVariance": 2789.43,
+        "nearBlackRatio": 0.0002,
+        "passed": true,
+        "problems": []
+      },
+      "regression": {
+        "passed": true,
+        "changedPixelRatio": 0.0097,
+        "meanAbsoluteDifference": 0.84,
+        "tolerance": 30,
+        "reason": null
+      }
+    },
+    {
+      "name": "27. Sunset golden-hour lighting",
+      "file": "sunset-street.png",
+      "screenshot": "sunset-street.png",
+      "passed": true,
+      "errors": [],
+      "details": "Sunset lighting at 18:36.",
+      "image": {
+        "width": 1280,
+        "height": 720,
+        "uniqueColorBuckets": 535,
+        "meanLuminance": 86.38,
+        "luminanceVariance": 1752.1,
+        "nearBlackRatio": 0.0005,
+        "passed": true,
+        "problems": []
+      },
+      "regression": {
+        "passed": true,
+        "changedPixelRatio": 0.006,
+        "meanAbsoluteDifference": 0.79,
+        "tolerance": 30,
+        "reason": null
+      }
+    },
+    {
+      "name": "28. HUD controls and pressed key indicators",
+      "file": "hud-key-states.png",
+      "screenshot": "hud-key-states.png",
+      "passed": true,
+      "errors": [],
+      "details": "3 key indicators lit; all 5 HUD buttons present (گرافیک: اقتصادی · 10:30).",
+      "image": {
+        "width": 1280,
+        "height": 720,
+        "uniqueColorBuckets": 504,
+        "meanLuminance": 130.66,
+        "luminanceVariance": 2707.52,
+        "nearBlackRatio": 0.0002,
+        "passed": true,
+        "problems": []
+      },
+      "regression": {
+        "passed": true,
+        "changedPixelRatio": 0.0116,
+        "meanAbsoluteDifference": 0.91,
+        "tolerance": 30,
+        "reason": null
+      }
+    },
+    {
+      "name": "29. Right-side control panel layout",
+      "file": "key-panel-layout.png",
+      "screenshot": "key-panel-layout.png",
+      "passed": true,
+      "errors": [],
+      "details": "Panel 238×270px, 11 keys, inside the viewport.",
+      "image": {
+        "width": 1280,
+        "height": 720,
+        "uniqueColorBuckets": 532,
+        "meanLuminance": 130.41,
+        "luminanceVariance": 2704.25,
+        "nearBlackRatio": 0.0002,
+        "passed": true,
+        "problems": []
+      },
+      "regression": {
+        "passed": true,
+        "changedPixelRatio": 0.0119,
+        "meanAbsoluteDifference": 0.92,
+        "tolerance": 30,
+        "reason": null
+      }
+    },
+    {
+      "name": "30. ESC pause menu",
+      "file": "pause-card.png",
+      "screenshot": "pause-card.png",
+      "passed": true,
+      "errors": [],
+      "details": "Pause card is visible with working resume and settings buttons.",
+      "image": {
+        "width": 1280,
+        "height": 720,
+        "uniqueColorBuckets": 103,
+        "meanLuminance": 37.35,
+        "luminanceVariance": 286.94,
+        "nearBlackRatio": 0,
+        "passed": true,
+        "problems": []
+      },
+      "regression": {
+        "passed": true,
+        "changedPixelRatio": 0,
+        "meanAbsoluteDifference": 0.07,
+        "tolerance": 30,
+        "reason": null
+      }
+    },
+    {
+      "name": "31. Settings tabs, graphics, audio, controls and environment",
+      "file": "settings-graphics.png",
+      "screenshot": "settings-graphics.png",
+      "passed": true,
+      "errors": [],
+      "details": "5 tabs; 4 quality presets with real shadow/post effects; audio, sensitivity, time, weather and guide controls all responded.",
+      "image": {
+        "width": 1280,
+        "height": 720,
+        "uniqueColorBuckets": 97,
+        "meanLuminance": 30.18,
+        "luminanceVariance": 213.54,
+        "nearBlackRatio": 0,
+        "passed": true,
+        "problems": []
+      },
+      "regression": {
+        "passed": true,
+        "changedPixelRatio": 0,
+        "meanAbsoluteDifference": 0.04,
+        "tolerance": 30,
+        "reason": null
+      }
+    },
+    {
+      "name": "32. Guide tab",
+      "file": "settings-guide.png",
+      "screenshot": "settings-guide.png",
+      "passed": true,
+      "errors": [],
+      "details": "Guide text length 727 characters.",
+      "image": {
+        "width": 1280,
+        "height": 720,
+        "uniqueColorBuckets": 97,
+        "meanLuminance": 30.21,
+        "luminanceVariance": 213.26,
+        "nearBlackRatio": 0,
+        "passed": true,
+        "problems": []
+      },
+      "regression": {
+        "passed": true,
+        "changedPixelRatio": 0,
+        "meanAbsoluteDifference": 0.04,
+        "tolerance": 30,
+        "reason": null
+      }
+    },
+    {
+      "name": "33. Closing settings returns to pause, then resume restores play",
+      "file": "pause-settings-resume.png",
+      "screenshot": "pause-settings-resume.png",
+      "passed": true,
+      "errors": [],
+      "details": "Resumed via drag-look fallback; sensitivity and time settings kept.",
+      "image": {
+        "width": 1280,
+        "height": 720,
+        "uniqueColorBuckets": 507,
+        "meanLuminance": 130.27,
+        "luminanceVariance": 2841.83,
+        "nearBlackRatio": 0.0002,
+        "passed": true,
+        "problems": []
+      },
+      "regression": {
+        "passed": true,
+        "changedPixelRatio": 0.0111,
+        "meanAbsoluteDifference": 0.92,
+        "tolerance": 30,
+        "reason": null
+      }
+    },
+    {
+      "name": "34. Narrow viewport pause and settings layout",
+      "file": "responsive-mobile.png",
+      "screenshot": "responsive-mobile.png",
+      "passed": true,
+      "errors": [],
+      "details": "Pause and settings fit 420×820 (no horizontal overflow); screenshot captured at 720×900.",
+      "image": {
+        "width": 720,
+        "height": 900,
+        "uniqueColorBuckets": 112,
+        "meanLuminance": 32.34,
+        "luminanceVariance": 284.76,
+        "nearBlackRatio": 0,
+        "passed": true,
+        "problems": []
+      },
+      "regression": {
+        "passed": true,
+        "changedPixelRatio": 0,
+        "meanAbsoluteDifference": 0.04,
+        "tolerance": 30,
+        "reason": null
+      }
+    }
+  ],
+  "consoleErrors": [],
+  "missingAssets": [],
+  "renderingProblems": [],
+  "performance": {
+    "fps": 1.6,
+    "rendererName": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "softwareRenderer": true,
+    "drawCalls": 162,
+    "geometries": 606,
+    "textures": 348,
+    "meshes": 3138,
+    "skinned": 1296,
+    "instanced": 103,
+    "canvasWidth": 960,
+    "canvasHeight": 540,
+    "qualityIndex": 0,
+    "webglContextLost": false
+  },
+  "baselineStatus": "All scenarios compared to baseline",
+  "baselineComparisons": 34
+}

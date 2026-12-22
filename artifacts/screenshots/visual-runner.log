@@ -1,0 +1,133 @@
+
+> tia-city@0.2.0 test:visual
+> node tests/visual/run.mjs
+
+[VISUAL QA] Using economy render preset for SwiftShader captures.
+[CAPTURE] 01. Start screen and clean HUD: writing start-screen.png
+[INSPECT] 01. Start screen and clean HUD: checking image pixels
+[PASS] 01. Start screen and clean HUD
+[CAPTURE] 02. First-person view without hands or body: writing first-person-view.png
+[INSPECT] 02. First-person view without hands or body: checking image pixels
+[PASS] 02. First-person view without hands or body
+[CAPTURE] 03. Looking down shows city ground, not a body: writing look-down.png
+[INSPECT] 03. Looking down shows city ground, not a body: checking image pixels
+[PASS] 03. Looking down shows city ground, not a body
+[CAPTURE] 04. Tree-lined street at spawn: writing street-spawn.png
+[INSPECT] 04. Tree-lined street at spawn: checking image pixels
+[PASS] 04. Tree-lined street at spawn
+[CAPTURE] 05. Crosswalk, lane markings and traffic lane: writing crosswalk-view.png
+[INSPECT] 05. Crosswalk, lane markings and traffic lane: checking image pixels
+[PASS] 05. Crosswalk, lane markings and traffic lane
+[CAPTURE] 06. Storefront row across the street: writing storefronts.png
+[INSPECT] 06. Storefront row across the street: checking image pixels
+[PASS] 06. Storefront row across the street
+[CAPTURE] 07. Park edge with trees and benches: writing park-edge.png
+[INSPECT] 07. Park edge with trees and benches: checking image pixels
+[PASS] 07. Park edge with trees and benches
+[CAPTURE] 08. Forward movement with W: writing walk-forward.png
+[INSPECT] 08. Forward movement with W: checking image pixels
+[PASS] 08. Forward movement with W
+[CAPTURE] 09. Left and right strafing with A and D: writing strafe-left-right.png
+[INSPECT] 09. Left and right strafing with A and D: checking image pixels
+[PASS] 09. Left and right strafing with A and D
+[CAPTURE] 10. Running with Shift + W: writing run-forward.png
+[INSPECT] 10. Running with Shift + W: checking image pixels
+[PASS] 10. Running with Shift + W
+[CAPTURE] 11. Crouching with Ctrl: writing crouch-eye.png
+[INSPECT] 11. Crouching with Ctrl: checking image pixels
+[PASS] 11. Crouching with Ctrl
+[CAPTURE] 12. Space jump and landing: writing jump-air.png
+[INSPECT] 12. Space jump and landing: checking image pixels
+[PASS] 12. Space jump and landing
+[CAPTURE] 13. E interaction with a pedestrian: writing pedestrian-talk.png
+[INSPECT] 13. E interaction with a pedestrian: checking image pixels
+[PASS] 13. E interaction with a pedestrian
+[CAPTURE] 14. Mouse look rotates the camera: writing camera-turn.png
+[INSPECT] 14. Mouse look rotates the camera: checking image pixels
+[PASS] 14. Mouse look rotates the camera
+[CAPTURE] 15. Building facades and shop signs: writing building-facades.png
+[INSPECT] 15. Building facades and shop signs: checking image pixels
+[PASS] 15. Building facades and shop signs
+[CAPTURE] 16. Rigged human pedestrians walking on sidewalks: writing pedestrians-rigged.png
+[INSPECT] 16. Rigged human pedestrians walking on sidewalks: checking image pixels
+[PASS] 16. Rigged human pedestrians walking on sidewalks
+[CAPTURE] 17. Close view of a pedestrian: writing pedestrians-closeup.png
+[INSPECT] 17. Close view of a pedestrian: checking image pixels
+[PASS] 17. Close view of a pedestrian
+[CAPTURE] 18. Moving traffic, parked cars and signals: writing traffic-flow.png
+[INSPECT] 18. Moving traffic, parked cars and signals: checking image pixels
+[PASS] 18. Moving traffic, parked cars and signals
+[CAPTURE] 19. First-person vehicle cockpit: writing vehicle-cockpit.png
+[INSPECT] 19. First-person vehicle cockpit: checking image pixels
+[FAIL] 19. First-person vehicle cockpit — Pixel difference is above the 38% regression threshold.
+[CAPTURE] 20. Driving input, steering and braking: writing vehicle-drive.png
+[INSPECT] 20. Driving input, steering and braking: checking image pixels
+[FAIL] 20. Driving input, steering and braking — Pixel difference is above the 38% regression threshold.
+[CAPTURE] 21. Exit vehicle and on-foot controls restore: writing vehicle-exit.png
+[INSPECT] 21. Exit vehicle and on-foot controls restore: checking image pixels
+[PASS] 21. Exit vehicle and on-foot controls restore
+[CAPTURE] 22. Night lighting, lit windows and street lamps: writing night-street.png
+[INSPECT] 22. Night lighting, lit windows and street lamps: checking image pixels
+[PASS] 22. Night lighting, lit windows and street lamps
+[CAPTURE] 23. Daytime rain and wet reflective road: writing rain-day.png
+[INSPECT] 23. Daytime rain and wet reflective road: checking image pixels
+[PASS] 23. Daytime rain and wet reflective road
+[CAPTURE] 24. Night rain with headlights and lamp pools: writing rain-night.png
+[INSPECT] 24. Night rain with headlights and lamp pools: checking image pixels
+[PASS] 24. Night rain with headlights and lamp pools
+[CAPTURE] 25. Foggy morning: writing fog-morning.png
+[INSPECT] 25. Foggy morning: checking image pixels
+[PASS] 25. Foggy morning
+[CAPTURE] 26. Clear noon lighting: writing noon-street.png
+[INSPECT] 26. Clear noon lighting: checking image pixels
+[PASS] 26. Clear noon lighting
+[CAPTURE] 27. Sunset golden-hour lighting: writing sunset-street.png
+[INSPECT] 27. Sunset golden-hour lighting: checking image pixels
+[PASS] 27. Sunset golden-hour lighting
+[CAPTURE] 28. HUD controls and pressed key indicators: writing hud-key-states.png
+[INSPECT] 28. HUD controls and pressed key indicators: checking image pixels
+[PASS] 28. HUD controls and pressed key indicators
+[CAPTURE] 29. Right-side control panel layout: writing key-panel-layout.png
+[INSPECT] 29. Right-side control panel layout: checking image pixels
+[PASS] 29. Right-side control panel layout
+[CAPTURE] 30. ESC pause menu: writing pause-card.png
+[INSPECT] 30. ESC pause menu: checking image pixels
+[PASS] 30. ESC pause menu
+[CAPTURE] 31. Settings tabs, graphics, audio, controls and environment: writing settings-graphics.png
+[INSPECT] 31. Settings tabs, graphics, audio, controls and environment: checking image pixels
+[PASS] 31. Settings tabs, graphics, audio, controls and environment
+[CAPTURE] 32. Guide tab: writing settings-guide.png
+[INSPECT] 32. Guide tab: checking image pixels
+[PASS] 32. Guide tab
+[CAPTURE] 33. Closing settings returns to pause, then resume restores play: writing pause-settings-resume.png
+[INSPECT] 33. Closing settings returns to pause, then resume restores play: checking image pixels
+[PASS] 33. Closing settings returns to pause, then resume restores play
+[CAPTURE] 34. Narrow viewport pause and settings layout: writing responsive-mobile.png
+[INSPECT] 34. Narrow viewport pause and settings layout: checking image pixels
+[PASS] 34. Narrow viewport pause and settings layout
+[VISUAL QA] All scenario captures finished. Building report.
+TIA CITY VISUAL QA: {
+  "browserStatus": "failed",
+  "screenshotCount": 34,
+  "failedScenarios": [
+    "19. First-person vehicle cockpit: Pixel difference is above the 38% regression threshold.",
+    "20. Driving input, steering and braking: Pixel difference is above the 38% regression threshold."
+  ],
+  "consoleErrors": 0,
+  "baselineStatus": "All scenarios compared to baseline",
+  "performance": {
+    "fps": 1.6,
+    "rendererName": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "softwareRenderer": true,
+    "drawCalls": 162,
+    "geometries": 606,
+    "textures": 348,
+    "meshes": 3138,
+    "skinned": 1296,
+    "instanced": 103,
+    "canvasWidth": 960,
+    "canvasHeight": 540,
+    "qualityIndex": 0,
+    "webglContextLost": false
+  }
+}
