@@ -1,6 +1,8 @@
 name: Kenney vehicle verification
 
 on:
+  push:
+    branches: [feature/kenney-cc0-models]
   workflow_dispatch:
 
 permissions:
