@@ -176,6 +176,33 @@ function getPaintMaterial(color) {
   return paintMaterialCache.get(color);
 }
 
+function makeSteeringWheel() {
+  const steeringWheelPivot = new THREE.Group();
+  steeringWheelPivot.position.set(0.34, 1.09, 0.46);
+  const steeringWheelTilt = new THREE.Group();
+  steeringWheelTilt.rotation.x = -0.45;
+  steeringWheelPivot.add(steeringWheelTilt);
+  const steeringWheelMaterial = new THREE.MeshStandardMaterial({ color: 0x10161b, roughness: 0.68, metalness: 0.18 });
+  const steeringWheelRing = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.022, 10, 28), steeringWheelMaterial);
+  steeringWheelRing.castShadow = true;
+  steeringWheelTilt.add(steeringWheelRing);
+  const steeringHub = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.055, 16), steeringWheelMaterial);
+  steeringHub.rotation.x = Math.PI / 2;
+  steeringHub.position.z = 0.012;
+  steeringWheelTilt.add(steeringHub);
+  const steeringSpokeMaterial = new THREE.MeshStandardMaterial({ color: 0x252d34, roughness: 0.62, metalness: 0.32 });
+  const lowerSpoke = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.17, 0.035), steeringSpokeMaterial);
+  lowerSpoke.position.set(0, -0.09, 0.018);
+  steeringWheelTilt.add(lowerSpoke);
+  for (const side of [-1, 1]) {
+    const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.032, 0.035), steeringSpokeMaterial);
+    spoke.position.set(side * 0.075, 0.035, 0.018);
+    spoke.rotation.z = side * -0.22;
+    steeringWheelTilt.add(spoke);
+  }
+  return steeringWheelPivot;
+}
+
 function buildCarVisual({ type, color }) {
   const paintColor = new THREE.Color(color);
   const trimColor = new THREE.Color(0x23282d);
@@ -274,29 +301,7 @@ function buildCarVisual({ type, color }) {
     }
     // Dashboard and steering wheel (left-hand drive).
     trimParts.push(cleanBox(boxPart(bodyWidth * 0.9, 0.14, 0.34, 0, 0.99, 0.6, trimColor), null));
-    steeringWheelPivot = new THREE.Group();
-    steeringWheelPivot.position.set(0.34, 1.09, 0.46);
-    const steeringWheelTilt = new THREE.Group();
-    steeringWheelTilt.rotation.x = -0.45;
-    steeringWheelPivot.add(steeringWheelTilt);
-    const steeringWheelMaterial = new THREE.MeshStandardMaterial({ color: 0x10161b, roughness: 0.68, metalness: 0.18 });
-    const steeringWheelRing = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.022, 10, 28), steeringWheelMaterial);
-    steeringWheelRing.castShadow = true;
-    steeringWheelTilt.add(steeringWheelRing);
-    const steeringHub = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.055, 16), steeringWheelMaterial);
-    steeringHub.rotation.x = Math.PI / 2;
-    steeringHub.position.z = 0.012;
-    steeringWheelTilt.add(steeringHub);
-    const steeringSpokeMaterial = new THREE.MeshStandardMaterial({ color: 0x252d34, roughness: 0.62, metalness: 0.32 });
-    const lowerSpoke = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.17, 0.035), steeringSpokeMaterial);
-    lowerSpoke.position.set(0, -0.09, 0.018);
-    steeringWheelTilt.add(lowerSpoke);
-    for (const side of [-1, 1]) {
-      const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.032, 0.035), steeringSpokeMaterial);
-      spoke.position.set(side * 0.075, 0.035, 0.018);
-      spoke.rotation.z = side * -0.22;
-      steeringWheelTilt.add(spoke);
-    }
+    steeringWheelPivot = makeSteeringWheel();
     trimParts.push(cleanBox(boxPart(0.05, 0.05, 0.3, 0.34, 1.04, 0.63, trimColor), null));
 
     // Bumpers, grille, sills, plates.
@@ -409,7 +414,9 @@ function applyGlbVehicle(vehicle, gltf, targetLength) {
   vehicle.glbWheels = wheels;
   vehicle.wheelMesh = null;
   vehicle.wheelPositions = [];
-  vehicle.steeringWheel = null;
+  vehicle.steeringWheel = makeSteeringWheel();
+  if (targetLength < 3) vehicle.steeringWheel.position.x = 0;
+  group.add(vehicle.steeringWheel);
   vehicle.wheelRadius = 0.3 * scale;
   vehicle.halfWidth = size.x / 2;
   vehicle.halfLength = size.z / 2;
@@ -422,6 +429,8 @@ function applyGlbVehicle(vehicle, gltf, targetLength) {
 
 function updateWheelMatrices(vehicle) {
   if (vehicle.glbWheels) {
+    // The cockpit steering wheel only costs draw calls while somebody is driving.
+    if (vehicle.steeringWheel) vehicle.steeringWheel.visible = Boolean(vehicle.driven);
     for (const wheel of vehicle.glbWheels) {
       wheel.node.rotation.x = vehicle.wheelSpin;
       wheel.node.rotation.y = wheel.steer ? -vehicle.steerAngle : 0;
