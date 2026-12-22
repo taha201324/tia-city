@@ -1,0 +1,51 @@
+name: Kenney vehicle verification
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  verify:
+    name: Kenney vehicles in live traffic (screenshots and checks)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies and Chromium
+        run: |
+          npm install
+          npx playwright install --with-deps chromium
+      - name: Start local game server
+        run: |
+          python3 -m http.server 8000 > /tmp/tia-city-http.log 2>&1 &
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:8000/ > /dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat /tmp/tia-city-http.log
+          exit 1
+      - name: Kenney vehicle verification
+        env:
+          BASE_URL: http://127.0.0.1:8000
+        run: node tests/kenney-verify.mjs 2>&1 | tee /tmp/kenney-verify.log
+      - name: Publish screenshots to the qa-kenney-screenshots review branch
+        if: always()
+        run: |
+          rm -rf /tmp/qa && mkdir -p /tmp/qa && cp -r artifacts/kenney/. /tmp/qa/ 2>/dev/null || true
+          cp /tmp/kenney-verify.log /tmp/qa/ 2>/dev/null || true
+          printf 'Commit: %s\nRun: %s\n' "${{ github.sha }}" "${{ github.run_id }}" > /tmp/qa/COMMIT.txt
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git checkout --orphan qa-kenney-screenshots
+          git rm -rf . -q
+          cp -r /tmp/qa/. .
+          git add -A
+          git commit -q -m "Kenney verification for ${{ github.sha }}"
+          git push -f origin HEAD:qa-kenney-screenshots
