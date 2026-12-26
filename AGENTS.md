@@ -12,13 +12,16 @@ These rules apply to every human or AI contributor working in this repository.
 
 ## Branch and collaboration rules
 
-- Never commit directly to `main`, force-push, or merge a pull request.
+- Never commit directly to `main` or force-push.
 - Work on one task per feature branch, created from the latest `main`.
 - Use branch names such as `agent/gameplay/<task>`, `agent/world/<task>`, `agent/performance/<task>`, or `agent/qa/<task>`.
 - One contributor owns a task branch. Do not have multiple agents edit the same files at the same time.
 - Before editing, state the task, intended files, dependencies, and tests. If the task overlaps another branch, coordinate first.
 - Keep changes small and reviewable. Do not bundle unrelated refactors or formatting sweeps.
 - A task is not complete until its diff, test results, and known limitations are reported.
+- A pull request may be merged only when the project owner has explicitly authorized merging, the target is the intended branch, the diff has been reviewed, and required checks pass. An explicit standing authorization from the owner may cover routine, non-destructive development PRs.
+- Never rely on standing authorization for deleting data or branches, rewriting history, changing repository access or security settings, changing billing, publishing secrets, deploying to an external service, or making other destructive/high-impact changes. Those require specific approval.
+- Never bypass required checks, branch protections, merge conflicts, or repository policy.
 
 ## Code and runtime rules
 
@@ -68,4 +71,4 @@ Every contributor must return:
 5. Known limitations, unverified behavior, and follow-up work.
 6. Branch name and pull-request URL, when available.
 
-The project owner is the final authority. Human approval is required before merging into `main`.
+The project owner is the final authority. AI contributors may act within the owner's explicit or standing authorization, but must obey all safeguards above.
