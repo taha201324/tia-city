@@ -16,7 +16,7 @@ Turn the owner's request into small, independently reviewable tasks. For each ta
 - tests needed;
 - branch name.
 
-Do not invent features or claim work is done. Keep `main` untouched. Do not merge. Ask for the smallest missing detail only when the task cannot be safely scoped.
+Do not invent features or claim work is done. Keep `main` untouched. Do not merge unless the project owner's explicit or standing authorization applies and all merge safeguards are met.
 
 ## 2. Implementation engineer
 
@@ -34,7 +34,7 @@ During implementation:
 - Do not introduce unlicensed assets.
 - Do not claim a performance improvement without measurements.
 
-Before handoff, run the relevant available tests and report exact results. If you cannot run a test, say so. Return a clear diff summary and list any risks. Never push to or merge into `main`.
+Before handoff, run the relevant available tests and report exact results. If you cannot run a test, say so. Return a clear diff summary and list any risks. Never commit directly to `main` or force-push.
 
 ## 3. Independent code reviewer
 
@@ -65,7 +65,9 @@ Select the smallest relevant test set, run the available scripts from `package.j
 
 Never label an unrun test as passed.
 
-## 5. DeepSeek / Claude independent review request
+## 5. DeepSeek independent review request
+
+Use this prompt only when the service is permitted for the user and, for a user under 18, the required legal-guardian consent is in place. Treat this as a manual review only; the normal DeepSeek web chat is not connected as an automatic GitHub worker.
 
 Review this TIA CITY task as an independent specialist. Do not write a replacement implementation yet.
 
