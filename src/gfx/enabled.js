@@ -9,5 +9,6 @@ export const ENABLED = [
   'bus-stop-lights',
   'airplanes',
   'moon',
-  'dust-motes'
+  'dust-motes',
+  'rain-ripples'
 ];
