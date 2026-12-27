@@ -78,13 +78,19 @@ async function implement() {
   const reset = () => { assertGitUntouched(); git('reset', '--hard', '-q'); git('clean', '-fdq', '-e', OUT); };
   const m = createManager();
   try {
+    // optional: a sharper brief for the planner and engineer; the task itself stays authoritative
+    let brief = '';
+    try {
+      ({ value: brief } = await m.ask('prompt-writer', `Write the brief for this task.\nTASK:\n${task}`, { timeoutMs: 120000 }));
+    } catch (e) { console.error(e.message); }
+    const spec = brief ? `${task}\n\nBRIEF (details only; the task above wins on any conflict):\n${brief.slice(0, 2000)}` : task;
     const { value: plan } = await m.ask('technical-director',
-      `Plan this task. Answer with JSON only: {"engineer":"one of ${engineers.join('|')}","complex":true|false,"steps":["..."],"risks":["..."]}\n\nTASK:\n${task}`,
+      `Plan this task. Answer with JSON only: {"engineer":"one of ${engineers.join('|')}","complex":true|false,"steps":["..."],"risks":["..."]}\n\nTASK:\n${spec}`,
       { parse: parsePlan });
     let design = '', members = [];
-    if (plan.complex) ({ design, members } = await council(m, task, plan.steps));
+    if (plan.complex) ({ design, members } = await council(m, spec, plan.steps));
     const role = plan.engineer;
-    const { model } = await m.ask(role, `Implement this task by editing files.\nTASK:\n${task}\nSTEPS:\n${plan.steps.join('\n')}\n${design}\nWhen done, summarise what you changed.`,
+    const { model } = await m.ask(role, `Implement this task by editing files.\nTASK:\n${spec}\nSTEPS:\n${plan.steps.join('\n')}\n${design}\nWhen done, summarise what you changed.`,
       { before: reset, parse: (t) => { assertGitUntouched(); if (!changedFiles().length) throw new Error('no file changed'); return t; } });
     assertGitUntouched();
     const files = changedFiles();
