@@ -42,7 +42,7 @@ test('rate limit cools the provider and falls back to another', async () => {
     run: async ({ model }) => { seen.push(model); return model.startsWith('opencode/') ? { ok: false, kind: 'rate_limit', error: '429' } : { ok: true, text: 'hi' }; },
   });
   const r = await m.ask('gameplay-engineer', 'x');
-  assert.equal(r.model, 'openrouter/google/gemma-4-31b-it:free');
+  assert.equal(r.model, 'openrouter/nvidia/nemotron-3.5-lightning:free');
   assert.equal(seen.filter((s) => s.startsWith('opencode/')).length, 1);
 });
 

@@ -12,7 +12,7 @@
       "zai/glm-4.7-flash",
       "groq/openai/gpt-oss-120b",
       "google/gemini-3.8-flash",
-      "openrouter/google/gemma-4-31b-it:free"
+      "openrouter/nvidia/nemotron-3.5-lightning:free"
     ]
   },
   "lead-architect": {
@@ -29,7 +29,7 @@
       "groq/openai/gpt-oss-120b",
       "opencode/hy4-flash-free",
       "google/gemini-3.8-flash",
-      "openrouter/google/gemma-4-31b-it:free"
+      "openrouter/nvidia/nemotron-3.5-lightning:free"
     ]
   },
   "gameplay-engineer": {
@@ -52,7 +52,7 @@
       "opencode/hy4-flash-free",
       "cloudflare-workers-ai/@cf/qwen/qwen2.5-coder-32b-instruct",
       "google/gemini-3.8-flash",
-      "openrouter/google/gemma-4-31b-it:free"
+      "openrouter/nvidia/nemotron-3.5-lightning:free"
     ]
   },
   "threejs-engineer": {
@@ -75,7 +75,7 @@
       "opencode/hy4-flash-free",
       "cloudflare-workers-ai/@cf/qwen/qwen2.5-coder-32b-instruct",
       "google/gemini-3.8-flash",
-      "openrouter/google/gemma-4-31b-it:free"
+      "openrouter/nvidia/nemotron-3.5-lightning:free"
     ]
   },
   "vehicle-engineer": {
@@ -98,7 +98,7 @@
       "opencode/hy4-flash-free",
       "cloudflare-workers-ai/@cf/qwen/qwen2.5-coder-32b-instruct",
       "google/gemini-3.8-flash",
-      "openrouter/google/gemma-4-31b-it:free"
+      "openrouter/nvidia/nemotron-3.5-lightning:free"
     ]
   },
   "npc-traffic-engineer": {
@@ -121,7 +121,7 @@
       "opencode/hy4-flash-free",
       "cloudflare-workers-ai/@cf/qwen/qwen2.5-coder-32b-instruct",
       "google/gemini-3.8-flash",
-      "openrouter/google/gemma-4-31b-it:free"
+      "openrouter/nvidia/nemotron-3.5-lightning:free"
     ]
   },
   "world-designer": {
@@ -144,7 +144,7 @@
       "opencode/hy4-flash-free",
       "cloudflare-workers-ai/@cf/qwen/qwen2.5-coder-32b-instruct",
       "google/gemini-3.8-flash",
-      "openrouter/google/gemma-4-31b-it:free"
+      "openrouter/nvidia/nemotron-3.5-lightning:free"
     ]
   },
   "ai-engineer": {
@@ -167,7 +167,7 @@
       "opencode/hy4-flash-free",
       "cloudflare-workers-ai/@cf/qwen/qwen2.5-coder-32b-instruct",
       "google/gemini-3.8-flash",
-      "openrouter/google/gemma-4-31b-it:free"
+      "openrouter/nvidia/nemotron-3.5-lightning:free"
     ]
   },
   "performance-engineer": {
@@ -190,7 +190,7 @@
       "opencode/hy4-flash-free",
       "cloudflare-workers-ai/@cf/qwen/qwen2.5-coder-32b-instruct",
       "google/gemini-3.8-flash",
-      "openrouter/google/gemma-4-31b-it:free"
+      "openrouter/nvidia/nemotron-3.5-lightning:free"
     ]
   },
   "ui-ux-designer": {
@@ -213,7 +213,7 @@
       "opencode/hy4-flash-free",
       "cloudflare-workers-ai/@cf/qwen/qwen2.5-coder-32b-instruct",
       "google/gemini-3.8-flash",
-      "openrouter/google/gemma-4-31b-it:free"
+      "openrouter/nvidia/nemotron-3.5-lightning:free"
     ]
   },
   "qa-engineer": {
@@ -233,7 +233,7 @@
       "opencode/hy4-flash-free",
       "cloudflare-workers-ai/@cf/qwen/qwen2.5-coder-32b-instruct",
       "google/gemini-3.8-flash",
-      "openrouter/google/gemma-4-31b-it:free"
+      "openrouter/nvidia/nemotron-3.5-lightning:free"
     ]
   },
   "security-reviewer": {
@@ -251,7 +251,7 @@
       "opencode/deepseek-v4.1-flash-free",
       "groq/openai/gpt-oss-120b",
       "google/gemini-3.8-flash",
-      "openrouter/google/gemma-4-31b-it:free",
+      "openrouter/nvidia/nemotron-3.5-lightning:free",
       "google/gemini-3.5-flash-lite"
     ]
   },
@@ -269,7 +269,7 @@
       "opencode/mimo-v2.6-flash-free",
       "opencode/deepseek-v4.1-flash-free",
       "groq/openai/gpt-oss-120b",
-      "openrouter/google/gemma-4-31b-it:free",
+      "openrouter/nvidia/nemotron-3.5-lightning:free",
       "google/gemini-3.8-flash",
       "google/gemini-3.5-flash-lite"
     ]
