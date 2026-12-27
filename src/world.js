@@ -698,7 +698,7 @@ export function buildCity(scene) {
     windowLit: new THREE.MeshStandardMaterial({ map: windowAtlas, emissiveMap: windowLitAtlas, emissive: 0xffc57a, emissiveIntensity: 0.02, roughness: 0.2, metalness: 0.25 }),
     trim: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78 }),
     metal: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.46, metalness: 0.68 }),
-    sign: new THREE.MeshStandardMaterial({ map: signAtlas, roughness: 0.7, metalness: 0.05 }),
+    sign: new THREE.MeshStandardMaterial({ map: signAtlas, emissiveMap: signAtlas, emissive: 0xffffff, emissiveIntensity: 0.02, roughness: 0.7, metalness: 0.05 }),
     awning: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, side: THREE.DoubleSide }),
     shopGlass: new THREE.MeshPhysicalMaterial({ color: 0x7e9aa6, roughness: 0.1, metalness: 0.3, transparent: true, opacity: 0.7, clearcoat: 1, envMapIntensity: 1.4 }),
     entrance: new THREE.MeshStandardMaterial({ color: 0x263a46, roughness: 0.3, metalness: 0.2 }),
@@ -1159,13 +1159,13 @@ export function buildCity(scene) {
             props.lamps.push({ p: [lx, 2.75, along], s: [0.12, 5.5, 0.12] });
             props.lampArms.push({ p: [lx - side * 0.62, 5.42, along], s: [1.3, 0.08, 0.08] });
             props.bulbs.push({ p: [lx - side * 1.2, 5.34, along], s: [0.46, 0.12, 0.26] });
-            props.pools.push({ p: [lx - side * 3.6, 0.062, along], s: [16, 1, 16] });
+            props.pools.push({ p: [lx - side * 3.6, 0.062, along], s: [18, 1, 18] });
           }
           if (!inTowerClearance(along, lx)) {
             props.lamps.push({ p: [along, 2.75, lx], s: [0.12, 5.5, 0.12] });
             props.lampArms.push({ p: [along, 5.42, lx - side * 0.62], s: [0.08, 0.08, 1.3] });
             props.bulbs.push({ p: [along, 5.34, lx - side * 1.2], s: [0.26, 0.12, 0.46] });
-            props.pools.push({ p: [along, 0.062, lx - side * 3.6], s: [16, 1, 16] });
+            props.pools.push({ p: [along, 0.062, lx - side * 3.6], s: [18, 1, 18] });
           }
 
           const tx = line + side * (SIDEWALK_CENTER + 2.2);
@@ -1413,10 +1413,11 @@ export function buildCity(scene) {
   function applyLampState() {
     const night = state.night;
     materials.lamp.color.setHex(night ? 0xffd28a : 0x776a52);
-    materials.windowLit.emissiveIntensity = night ? 1.25 : 0.02;
+    materials.windowLit.emissiveIntensity = night ? 1.45 : 0.02;
     materials.window.envMapIntensity = night ? 0.55 : 1.35;
+    materials.sign.emissiveIntensity = night ? 0.55 : 0.02;
     if (animated.pools) {
-      materials.pool.opacity = night ? 0.62 : 0;
+      materials.pool.opacity = night ? 0.78 : 0;
       animated.pools.visible = night;
     }
   }

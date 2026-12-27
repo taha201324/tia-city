@@ -1437,11 +1437,11 @@ export class CityLife {
     for (const vehicle of this.vehicles) {
       if (!vehicle.active || !vehicle.group.visible) continue;
       const flash = vehicle.headlightFlashUntil > elapsed;
-      const headIntensity = flash ? 3.4 : night ? 2.3 : 0.32;
+      const headIntensity = flash ? 3.6 : night ? 2.8 : 0.32;
       // Brake lights: bright while the car is slowing down noticeably.
       const braking = vehicle.speed < (vehicle.prevSpeed ?? vehicle.speed) - 0.02;
       vehicle.prevSpeed = vehicle.speed;
-      const tailIntensity = braking ? 3.2 : night ? 1.5 : 0.5;
+      const tailIntensity = braking ? 3.4 : night ? 1.95 : 0.5;
       vehicle.headlightMaterial.emissiveIntensity = headIntensity;
       vehicle.tailMaterial.emissiveIntensity = tailIntensity;
     }
