@@ -27,9 +27,9 @@ const WEATHER_LABELS = { clear: 'آفتابی', cloudy: 'ابری', rain: 'با�
 const WEATHER_ICONS = { clear: '☀', cloudy: '⛅', rain: '☂', fog: '≋' };
 const QUALITY_PRESETS = [
   { label: 'اقتصادی', pixelRatio: 0.75, shadows: false, shadowSize: 512, shadowArea: 45, far: 320, fogScale: 0.74, post: false, traffic: 0.26, peds: 0.15, rain: 900, anisotropy: 2 },
-  { label: 'متعادل', pixelRatio: 1.0, shadows: true, shadowSize: 1536, shadowArea: 58, far: 520, fogScale: 0.74, post: false, traffic: 0.93, peds: 1.0, rain: 1600, anisotropy: 4 },
-  { label: 'فوق‌العاده', pixelRatio: 1.5, shadows: true, shadowSize: 3072, shadowArea: 78, far: 800, fogScale: 0.76, post: true, traffic: 1.0, peds: 1.0, rain: 2800, anisotropy: 8 },
-  { label: 'حداکثر', pixelRatio: 2.0, shadows: true, shadowSize: 4096, shadowArea: 95, far: 1000, fogScale: 0.78, post: true, traffic: 1.0, peds: 1.0, rain: 3600, anisotropy: 16 }
+  { label: 'متعادل', pixelRatio: 1.0, shadows: true, shadowSize: 2048, shadowArea: 36, far: 520, fogScale: 0.74, post: false, traffic: 0.93, peds: 1.0, rain: 1600, anisotropy: 4 },
+  { label: 'فوق‌العاده', pixelRatio: 1.5, shadows: true, shadowSize: 4096, shadowArea: 44, far: 800, fogScale: 0.76, post: true, traffic: 1.0, peds: 1.0, rain: 2800, anisotropy: 8 },
+  { label: 'حداکثر', pixelRatio: 2.0, shadows: true, shadowSize: 4096, shadowArea: 48, far: 1000, fogScale: 0.78, post: true, traffic: 1.0, peds: 1.0, rain: 3600, anisotropy: 16 }
 ];
 
 function clamp01(value) { return Math.min(1, Math.max(0, value)); }
@@ -135,10 +135,10 @@ const hemisphere = new THREE.HemisphereLight(0xcfe2ff, 0x6b6558, 0.75);
 scene.add(hemisphere);
 const sun = new THREE.DirectionalLight(0xfff1dc, 3.0);
 sun.castShadow = true;
-sun.shadow.mapSize.set(1536, 1536);
+sun.shadow.mapSize.set(2048, 2048);
 sun.shadow.bias = -0.0002;
-sun.shadow.normalBias = 0.022;
-sun.shadow.radius = 3;
+sun.shadow.normalBias = 0.016;
+sun.shadow.radius = 2;
 scene.add(sun);
 scene.add(sun.target);
 

@@ -184,7 +184,7 @@ function makeSurfaceTexture(kind, variant = 0) {
         context.fillRect(Math.random() * size, Math.random() * size, 1 + Math.random() * 2, 2 + Math.random() * 5);
       }
     } else if (kind === 'facade') {
-      const bases = ['#a17d68', '#a6acab', '#bfb6a6', '#85827d', '#9a8a76', '#6f7f86'];
+      const bases = ['#a17d68', '#a6acab', '#bfb6a6', '#85827d', '#9a8a76', '#84898a'];
       context.fillStyle = bases[variant % bases.length];
       context.fillRect(0, 0, size, size);
       if (variant === 4) {
@@ -209,11 +209,11 @@ function makeSurfaceTexture(kind, variant = 0) {
       } else if (variant === 5) {
         // Dark blue-grey vertical cladding panels with narrow shadow joints.
         for (let col = 0; col < 8; col++) {
-          context.fillStyle = col % 2 ? 'rgba(20,30,38,.16)' : 'rgba(190,210,224,.08)';
+          context.fillStyle = col % 2 ? 'rgba(24,28,30,.16)' : 'rgba(206,212,212,.08)';
           context.fillRect(col * 128, 0, 128, size);
-          context.fillStyle = 'rgba(14,20,26,.4)';
+          context.fillStyle = 'rgba(16,20,22,.4)';
           context.fillRect(col * 128, 0, 5, size);
-          context.fillStyle = 'rgba(210,225,235,.09)';
+          context.fillStyle = 'rgba(214,220,220,.09)';
           context.fillRect(col * 128 + 5, 0, 3, size);
         }
         for (let y = 0; y < size; y += 170) {
@@ -222,7 +222,7 @@ function makeSurfaceTexture(kind, variant = 0) {
         }
         for (let i = 0; i < 1800; i++) {
           const shade = 90 + Math.random() * 90;
-          context.fillStyle = 'rgba(' + shade + ',' + (shade + 10) + ',' + (shade + 18) + ',.08)';
+          context.fillStyle = 'rgba(' + shade + ',' + (shade + 4) + ',' + (shade + 6) + ',.08)';
           context.fillRect(Math.random() * size, Math.random() * size, 2 + Math.random() * 6, 2 + Math.random() * 10);
         }
       } else if (variant === 0) {
