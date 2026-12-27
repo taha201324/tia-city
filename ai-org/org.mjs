@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // Technical Director pipeline. Stages: status | implement | review
 import { execFileSync } from 'node:child_process';
-import { appendFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { blockedReason, config, createManager, extractJson, pathAllowed, roles, runOpenCode } from './lib.mjs';
 
 const OUT = process.env.TIA_OUT || '.ai-run';
@@ -155,7 +157,29 @@ async function review() {
   }
 }
 
+// Can a model really edit a file as a coder? The written file is only read, never executed.
+async function probe(refs) {
+  const rows = ['| model | result |', '|---|---|'];
+  const root = process.cwd();
+  for (const ref of refs) {
+    const why = blockedReason(ref);
+    let result = why;
+    if (!why) {
+      const dir = mkdtempSync(join(tmpdir(), 'tia-probe-'));
+      cpSync(join(root, '.opencode'), join(dir, '.opencode'), { recursive: true });
+      cpSync(join(root, 'opencode.json'), join(dir, 'opencode.json'));
+      const r = await runOpenCode({ model: ref, agent: 'gameplay-engineer', cwd: dir, timeoutMs: 180000,
+        prompt: 'Create the file src/probe.js containing an exported JavaScript function named add that returns the sum of its two arguments.' });
+      let written = '';
+      try { written = readFileSync(join(dir, 'src', 'probe.js'), 'utf8'); } catch {}
+      result = /export[\s\S]*add/.test(written) ? 'CODES' : `no usable file (${r.ok ? 'answered without writing' : r.kind + ': ' + r.error.slice(0, 160)})`;
+    }
+    rows.push(`| ${ref} | ${result.replace(/[\n|]/g, ' ')} |`);
+  }
+  summary(`## Coder probe\n${rows.join('\n')}`);
+}
+
 const [cmd, flag] = process.argv.slice(2);
-const stages = { status: () => status(flag === '--live'), implement, review };
+const stages = { status: () => status(flag === '--live'), probe: () => probe(process.argv.slice(3)), implement, review };
 if (!stages[cmd]) { console.error('usage: org.mjs status [--live] | implement | review'); process.exit(2); }
 stages[cmd]().catch((e) => { console.error(e.message); process.exit(1); });

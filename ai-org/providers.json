@@ -23,9 +23,11 @@
       "modelSuffix": ":free",
       "minIntervalMs": 3500,
       "models": [
+        "thinkingmachines/inkling-2-small:free",
+        "recursive/flint-v1.0:free",
+        "nvidia/nemotron-3.5-super-vl:free",
         "google/gemma-4-31b-it:free",
-        "nvidia/nemotron-3.5-lightning:free",
-        "inclusionai/ling-3.2-flash:free"
+        "nvidia/nemotron-3.5-lightning:free"
       ],
       "note": "20 req/min, 50 req/day without purchased credits."
     },
