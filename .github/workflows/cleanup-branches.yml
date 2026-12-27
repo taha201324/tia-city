@@ -1,0 +1,38 @@
+name: Cleanup - archive and delete extra branches
+
+# Manual only. Every branch except main is deleted. A branch with work that is not in
+# main is first saved as the tag archive/<branch>; if that fails, the branch is kept.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Archive and delete
+        env:
+          GH_TOKEN: ${{ github.token }}
+          R: ${{ github.repository }}
+        run: |
+          set -uo pipefail
+          kept=0
+          branches=$(gh api --paginate "repos/$R/branches" --jq '.[].name') || exit 1
+          for b in $branches; do
+            [ "$b" = main ] && continue
+            sha=$(gh api "repos/$R/git/ref/heads/$b" --jq .object.sha) || { kept=1; continue; }
+            ahead=$(gh api "repos/$R/compare/main...$sha" --jq .ahead_by) || { echo "KEPT $b (cannot compare)"; kept=1; continue; }
+            if [ "$ahead" != 0 ]; then
+              tag="archive/$b"
+              have=$(gh api "repos/$R/git/ref/tags/$tag" --jq .object.sha 2>/dev/null) || have=""
+              if [ "$have" != "$sha" ]; then
+                gh api "repos/$R/git/refs" -f ref="refs/tags/$tag" -f sha="$sha" >/dev/null || { echo "KEPT $b (archive failed)"; kept=1; continue; }
+              fi
+            fi
+            if gh api -X DELETE "repos/$R/git/refs/heads/$b"; then echo "DELETED $b (commits not in main: $ahead)"; else echo "KEPT $b (delete failed)"; kept=1; fi
+          done | tee log.txt
+          { echo '```'; cat log.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          ! grep -q '^KEPT' log.txt
