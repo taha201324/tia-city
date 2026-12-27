@@ -710,7 +710,9 @@ export function buildCity(scene) {
     roofDark: new THREE.MeshStandardMaterial({ color: 0x4a4f52, roughness: 0.9 }),
     skyline: new THREE.MeshStandardMaterial({ map: skylineTexture, roughness: 0.86, vertexColors: true }),
     lamp: new THREE.MeshBasicMaterial({ color: 0x6b5c40, toneMapped: false }),
-    pool: new THREE.MeshBasicMaterial({ map: poolTexture, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false })
+    pool: new THREE.MeshBasicMaterial({ map: poolTexture, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false }),
+    bollard: new THREE.MeshStandardMaterial({ color: 0x3d4448, roughness: 0.5, metalness: 0.55 }),
+    hydrant: new THREE.MeshStandardMaterial({ color: 0xb33a2e, roughness: 0.58, metalness: 0.2 })
   };
   // Manhole covers: one instanced draw call, placed on lane centres away from the intersections.
   const manholeSpots = [];
@@ -1039,19 +1041,30 @@ export function buildCity(scene) {
   const whiteItems = [];
   const yellowItems = [];
   const crosswalkItems = [];
+  // Deterministic wear: brightness fades on some painted marks and a few dashes are rubbed away.
+  const paintWear = (seed, min = 0.74, span = 0.26) => {
+    const n = Math.abs(Math.sin(seed * 12.9898) * 43758.5453) % 1;
+    return new THREE.Color().setScalar(min + n * span);
+  };
+  const paintLength = (seed) => 0.84 + (Math.abs(Math.sin(seed * 7.13) * 43758.5453) % 1) * 0.16;
   for (const line of ROAD_LINES) {
     for (const [start, end] of segments) {
       for (let along = start + 4; along <= end - 4; along += 9) {
-        whiteItems.push({ p: [line + 3.3, 0.045, along], s: [0.13, 0.02, 3.6] });
-        whiteItems.push({ p: [along, 0.046, line + 3.3], s: [3.6, 0.02, 0.13] });
-        whiteItems.push({ p: [line - 3.3, 0.045, along], s: [0.13, 0.02, 3.6] });
-        whiteItems.push({ p: [along, 0.046, line - 3.3], s: [3.6, 0.02, 0.13] });
+        if ((Math.round(along) + line * 3) % 13 === 0) continue;
+        const w = paintWear(along + line * 5);
+        const len = 3.6 * paintLength(along * 0.37 + line);
+        whiteItems.push({ p: [line + 3.3, 0.045, along], s: [0.13, 0.02, len], c: w });
+        whiteItems.push({ p: [along, 0.046, line + 3.3], s: [len, 0.02, 0.13], c: paintWear(along * 0.5 + line * 7) });
+        whiteItems.push({ p: [line - 3.3, 0.045, along], s: [0.13, 0.02, len], c: paintWear(along + line * 11) });
+        whiteItems.push({ p: [along, 0.046, line - 3.3], s: [len, 0.02, 0.13], c: paintWear(along * 0.3 + line * 9) });
       }
       for (let along = start + 2; along <= end - 2; along += 6) {
-        yellowItems.push({ p: [line - 0.17, 0.047, along + 1.5], s: [0.1, 0.02, 3.4] });
-        yellowItems.push({ p: [line + 0.17, 0.047, along + 1.5], s: [0.1, 0.02, 3.4] });
-        yellowItems.push({ p: [along + 1.5, 0.048, line - 0.17], s: [3.4, 0.02, 0.1] });
-        yellowItems.push({ p: [along + 1.5, 0.048, line + 0.17], s: [3.4, 0.02, 0.1] });
+        const yw = paintWear(along * 0.7 + line * 4, 0.8, 0.2);
+        const ylen = 3.4 * paintLength(along * 0.23 + line * 2);
+        yellowItems.push({ p: [line - 0.17, 0.047, along + 1.5], s: [0.1, 0.02, ylen], c: yw });
+        yellowItems.push({ p: [line + 0.17, 0.047, along + 1.5], s: [0.1, 0.02, ylen], c: paintWear(along * 0.9 + line * 4, 0.8, 0.2) });
+        yellowItems.push({ p: [along + 1.5, 0.048, line - 0.17], s: [ylen, 0.02, 0.1], c: paintWear(along * 0.4 + line * 8, 0.8, 0.2) });
+        yellowItems.push({ p: [along + 1.5, 0.048, line + 0.17], s: [ylen, 0.02, 0.1], c: yw });
       }
     }
   }
@@ -1060,8 +1073,10 @@ export function buildCity(scene) {
       for (const side of [-1, 1]) {
         for (let i = 0; i < 10; i++) {
           const offset = -6.1 + i * 1.35;
-          crosswalkItems.push({ p: [x + offset, 0.052, z + side * 9.8], s: [0.72, 0.02, 0.72] });
-          crosswalkItems.push({ p: [x + side * 9.8, 0.052, z + offset], s: [0.72, 0.02, 0.72] });
+          if ((i + x + z + side * 17) % 17 === 0) continue;
+          const cw = paintWear(offset * 0.61 + x + z * 2 + side, 0.72, 0.28);
+          crosswalkItems.push({ p: [x + offset, 0.052, z + side * 9.8], s: [0.72, 0.02, 0.72], c: cw });
+          crosswalkItems.push({ p: [x + side * 9.8, 0.052, z + offset], s: [0.72, 0.02, 0.72], c: paintWear(offset * 0.43 + x * 2 + z + side, 0.72, 0.28) });
         }
       }
     }
@@ -1093,6 +1108,34 @@ export function buildCity(scene) {
   addInstances(scene, UNIT_BOX, whiteMaterial, whiteItems);
   addInstances(scene, UNIT_BOX, yellowMaterial, yellowItems);
   addInstances(scene, UNIT_BOX, whiteMaterial, crosswalkItems);
+
+  // Instanced street furniture: curb bollards near crossings and red fire hydrants along the central roads.
+  const bollardItems = [];
+  for (let i = 0; i < 28; i++) {
+    const line = ROAD_LINES[i % ROAD_LINES.length];
+    const side = i % 2 ? 1 : -1;
+    const along = -56 + (i * 37) % 122;
+    const mod = ((along % 70) + 70) % 70;
+    if (mod < 13 || mod > 57) continue;
+    bollardItems.push({ p: [line + side * 7.75, 0.5, along], s: [0.13, 1, 0.13] });
+    bollardItems.push({ p: [along, 0.5, line + side * 7.75], s: [0.13, 1, 0.13] });
+  }
+  addInstances(scene, UNIT_CYLINDER, materials.bollard, bollardItems, true);
+  const hydrantBodies = [];
+  const hydrantCaps = [];
+  for (const line of [-70, 0, 70]) {
+    for (const along of [-52, -29, 29, 52]) {
+      if (line !== 0 && Math.abs(along) > 55) continue;
+      for (const side of [-1, 1]) {
+        hydrantBodies.push({ p: [line + side * 7.75, 0.38, along], s: [0.24, 0.76, 0.24] });
+        hydrantCaps.push({ p: [line + side * 7.75, 0.82, along], s: [0.3, 0.16, 0.3] });
+        hydrantBodies.push({ p: [along, 0.38, line + side * 7.75], s: [0.24, 0.76, 0.24] });
+        hydrantCaps.push({ p: [along, 0.82, line + side * 7.75], s: [0.3, 0.16, 0.3] });
+      }
+    }
+  }
+  addInstances(scene, UNIT_CYLINDER, materials.hydrant, hydrantBodies, true);
+  addInstances(scene, UNIT_CYLINDER, materials.bollard, hydrantCaps, false);
 
   // Buildings per cell with near/far LOD.
   let buildingIndex = 0;
