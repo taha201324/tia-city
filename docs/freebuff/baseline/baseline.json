@@ -1,0 +1,132 @@
+{
+  "generatedAt": "2026-12-27T11:57:07.794Z",
+  "commit": "local",
+  "rendererName": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "softwareRenderer": true,
+  "viewport": [
+    1280,
+    720
+  ],
+  "weather": "clear",
+  "timeHours": 12.5,
+  "screenshotQuality": 0,
+  "presets": [
+    {
+      "quality": 0,
+      "label": "اقتصادی",
+      "pixelRatio": 0.75,
+      "canvas": [
+        960,
+        540
+      ],
+      "shadows": false,
+      "post": false,
+      "drawCalls": 155,
+      "triangles": 575287,
+      "renderOnceMs": 11.18,
+      "fps": 0.1
+    },
+    {
+      "quality": 1,
+      "label": "متعادل",
+      "pixelRatio": 1,
+      "canvas": [
+        1280,
+        720
+      ],
+      "shadows": true,
+      "post": false,
+      "drawCalls": 642,
+      "triangles": 1110139,
+      "renderOnceMs": 32.24,
+      "fps": 0
+    },
+    {
+      "quality": 2,
+      "label": "فوق‌العاده",
+      "pixelRatio": 1,
+      "canvas": [
+        1280,
+        720
+      ],
+      "shadows": true,
+      "post": true,
+      "drawCalls": 1584,
+      "triangles": 2320443,
+      "renderOnceMs": 88.58,
+      "fps": 0
+    },
+    {
+      "quality": 3,
+      "label": "حداکثر",
+      "pixelRatio": 1,
+      "canvas": [
+        1280,
+        720
+      ],
+      "shadows": true,
+      "post": true,
+      "drawCalls": 1796,
+      "triangles": 2385611,
+      "renderOnceMs": 66.1,
+      "fps": 0
+    }
+  ],
+  "screenshots": [
+    {
+      "name": "01-avenue",
+      "file": "01-avenue.png",
+      "pose": {
+        "name": "01-avenue",
+        "x": 1.2,
+        "z": 0,
+        "yaw": 2,
+        "pitch": 0.02
+      }
+    },
+    {
+      "name": "02-spawn-trees",
+      "file": "02-spawn-trees.png",
+      "pose": {
+        "name": "02-spawn-trees",
+        "x": 9,
+        "z": 20.5,
+        "yaw": 3.141592653589793,
+        "pitch": 0.01
+      }
+    },
+    {
+      "name": "03-storefronts",
+      "file": "03-storefronts.png",
+      "pose": {
+        "name": "03-storefronts",
+        "x": -1.2,
+        "z": 26,
+        "yaw": 1.5707963267948966,
+        "pitch": 0.04
+      }
+    },
+    {
+      "name": "04-park-edge",
+      "file": "04-park-edge.png",
+      "pose": {
+        "name": "04-park-edge",
+        "x": -1,
+        "z": 42,
+        "yaw": -1.5707963267948966,
+        "pitch": 0.03
+      }
+    },
+    {
+      "name": "05-facades",
+      "file": "05-facades.png",
+      "pose": {
+        "name": "05-facades",
+        "x": -1.2,
+        "z": 32,
+        "yaw": 1.5707963267948966,
+        "pitch": 0.06
+      }
+    }
+  ]
+}

@@ -11,7 +11,8 @@
     "test:tower": "node tests/tower.mjs",
     "test:ai-org": "node --test ai-org/test/*.test.mjs",
     "test:tower:visual": "node tests/tower-visual.mjs",
-    "test:visual": "node tests/visual/run.mjs"
+    "test:visual": "node tests/visual/run.mjs",
+    "test:baseline": "node tests/baseline.mjs"
   },
   "devDependencies": {
     "playwright": "1.57.0",
