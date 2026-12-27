@@ -744,9 +744,9 @@ export function buildCity(scene) {
       surfaceDetail.value = texture;
     }, undefined, () => {});
   }
-  applyPuddlePatch(materials.road, wetUniform, { scale: 0.05, lo: 0.47, hi: 0.52, seed: 1, grain: 1.1 });
-  applyPuddlePatch(materials.sidewalk, wetUniform, { scale: 0.09, lo: 0.52, hi: 0.57, seed: 2, grain: 0.7 });
-  applyPuddlePatch(materials.blockPaving, wetUniform, { scale: 0.07, lo: 0.54, hi: 0.59, seed: 3 });
+  applyPuddlePatch(materials.road, wetUniform, { scale: 0.065, lo: 0.49, hi: 0.54, seed: 1, grain: 1.1 });
+  applyPuddlePatch(materials.sidewalk, wetUniform, { scale: 0.1, lo: 0.53, hi: 0.58, seed: 2, grain: 0.7 });
+  applyPuddlePatch(materials.blockPaving, wetUniform, { scale: 0.085, lo: 0.55, hi: 0.6, seed: 3 });
 
   const facadeColors = [0xa38b73, 0x8f989c, 0xb5aa95, 0x7f8990, 0xa88c72, 0x777470, 0xafa897, 0x8d7e6f];
   const trimColor = new THREE.Color(0xd9d5ca);
@@ -1474,13 +1474,13 @@ export function buildCity(scene) {
       state.wet = enabled;
       wetUniform.value = enabled ? 1 : 0;
       windUniforms.uStrength.value = enabled ? 0.9 : 0.35;
-      materials.road.roughness = enabled ? 0.36 : 0.9;
-      materials.road.metalness = enabled ? 0.2 : 0.04;
-      materials.road.color.setHex(enabled ? 0x8b949b : 0xffffff);
-      materials.road.envMapIntensity = enabled ? 1.4 : 1;
-      materials.sidewalk.roughness = enabled ? 0.44 : 0.9;
-      materials.sidewalk.color.setHex(enabled ? 0xb3bbc1 : 0xffffff);
-      materials.sidewalk.envMapIntensity = enabled ? 1.5 : 1;
+      materials.road.roughness = enabled ? 0.32 : 0.9;
+      materials.road.metalness = enabled ? 0.24 : 0.04;
+      materials.road.color.setHex(enabled ? 0x7f8991 : 0xffffff);
+      materials.road.envMapIntensity = enabled ? 1.6 : 1;
+      materials.sidewalk.roughness = enabled ? 0.38 : 0.9;
+      materials.sidewalk.color.setHex(enabled ? 0xa8b0b6 : 0xffffff);
+      materials.sidewalk.envMapIntensity = enabled ? 1.7 : 1;
       materials.blockPaving.roughness = enabled ? 0.58 : 0.93;
       materials.blockPaving.color.setHex(enabled ? 0xa3acb2 : 0xc9c6bd);
     },
