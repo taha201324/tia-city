@@ -599,6 +599,9 @@ const LENS_SHADER = {
       }
       // Time-of-day split tone: warm highlights at golden hour, cool shadows at night.
       float luma = dot(col, vec3(0.299, 0.587, 0.114));
+      // Gentle cinematic balance: warm highlights, slightly cool shadows (kept subtle so the city stays natural).
+      col = mix(col, col * vec3(1.04, 1.0, 0.94), smoothstep(0.45, 0.95, luma) * 0.35);
+      col = mix(col, col * vec3(0.95, 1.0, 1.06), (1.0 - smoothstep(0.0, 0.35, luma)) * 0.3);
       col = mix(col, col * vec3(1.07, 1.0, 0.9), uGolden * 0.6 * smoothstep(0.2, 0.8, luma));
       col = mix(col, col * vec3(0.93, 0.98, 1.08), uNight * 0.5);
       // Photo looks: 1 cinematic (teal/orange), 2 noir, 3 vivid.
@@ -819,8 +822,8 @@ function applyTimeLighting() {
   skyUniforms.uCloudShade.value.copy(fogColor).multiplyScalar(0.72 + 0.1 * dayAmount).lerp(new THREE.Color(0x4b5668), weatherGrey * 0.5);
 
   const baseFogFar = scenarioFogFar(preset, weather);
-  scene.fog.near = weather === 'fog' ? 8 : 110;
-  scene.fog.far = Math.max(40, baseFogFar);
+  scene.fog.near = weather === 'fog' ? 8 : 88;
+  scene.fog.far = Math.max(40, baseFogFar * 0.94);
 
   renderer.toneMappingExposure = 0.94 + nightAmount * 0.03 + golden * 0.05 + morning * 0.03 + (weather === 'rain' || weather === 'fog' ? 0.08 : 0);
 
