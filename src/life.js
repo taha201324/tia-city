@@ -3,6 +3,7 @@ import { buildSpatialGrid, querySpatialGrid, circleIntersectsAABB, resolveCircle
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { decimateByClustering } from './lod.js';
 import { clone as cloneSkinnedModel } from 'three/addons/utils/SkeletonUtils.js';
+import { signalStateAt, redLightDecision, junctionBlocked, nextIntersectionAlong, STOP_LINE_CLEARANCE } from './traffic.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // CC0 vehicles by Kenney (assets/models/kenney, see CREDITS.md). Wheels are separate nodes, so they spin and steer.
@@ -1215,18 +1216,13 @@ export class CityLife {
   }
 
   signalState(axis) {
-    const cycle = (this.elapsed + 2.5) % 18;
-    if (cycle < 7.5) return axis === 'z' ? 'green' : 'red';
-    if (cycle < 9) return axis === 'z' ? 'yellow' : 'red';
-    if (cycle < 16.5) return axis === 'x' ? 'green' : 'red';
-    return axis === 'x' ? 'yellow' : 'red';
+    return signalStateAt(this.elapsed, axis);
   }
 
   updateSignals() {
-    const second = Math.floor(this.elapsed * 2);
-    if (second === this.lastSignalSecond) return;
-    this.lastSignalSecond = second;
     const states = { z: this.signalState('z'), x: this.signalState('x') };
+    if (this.lastSignalStates && this.lastSignalStates.z === states.z && this.lastSignalStates.x === states.x) return;
+    this.lastSignalStates = states;
     let i = 0;
     const color = new THREE.Color();
     for (const signal of this.signalBulbs) {
@@ -1415,22 +1411,24 @@ export class CityLife {
         }
       }
 
-      // Red light check.
+      // Red light / yellow dilemma check, plus "do not block the box" while cross traffic clears.
+      let stopDecision = null;
       if (vehicle.axis === 'z' || vehicle.axis === 'x') {
-        const nextIntersection = vehicle.dir > 0
-          ? Math.ceil((aheadVector + 5) / 70) * 70
-          : Math.floor((aheadVector - 5) / 70) * 70;
-        if (Math.abs(nextIntersection) <= 140) {
-          const stopLine = nextIntersection - vehicle.dir * 8.6;
-          const distanceToStop = (stopLine - aheadVector) * vehicle.dir;
-          const state = this.signalState(vehicle.axis);
-          if (distanceToStop > -1.2 && distanceToStop < 13 && (state !== 'green')) {
-            targetSpeed = distanceToStop < 1.5 ? 0 : 0;
-            if (distanceToStop < 0.6) targetSpeed = 0;
-          } else if (distanceToStop > -1.2 && distanceToStop < 5 && state === 'yellow') {
-            targetSpeed = 0;
+        stopDecision = redLightDecision({ ahead: aheadVector, axis: vehicle.axis, dir: vehicle.dir, elapsed, speed: vehicle.speed });
+        if (!stopDecision) {
+          const nextIntersection = nextIntersectionAlong(aheadVector, vehicle.dir);
+          if (Math.abs(nextIntersection) <= 140) {
+            const stopLine = nextIntersection - vehicle.dir * STOP_LINE_CLEARANCE;
+            const distanceToStop = (stopLine - aheadVector) * vehicle.dir;
+            if (distanceToStop >= -1.2 && distanceToStop < 6 && junctionBlocked(vehicle, activeTraffic, nextIntersection)) {
+              stopDecision = {
+                intersection: nextIntersection, stopLine, distanceToStop, mustStop: true,
+                targetSpeed: Math.max(0, (distanceToStop - 0.7) * 2.2)
+              };
+            }
           }
         }
+        if (stopDecision) targetSpeed = Math.min(targetSpeed, stopDecision.targetSpeed);
       }
       // Spacing to car ahead in the same lane.
       const group = laneGroups.get(vehicle.axis + ':' + vehicle.lane + ':' + vehicle.dir);
@@ -1444,13 +1442,24 @@ export class CityLife {
         }
         if (gap < 9) targetSpeed = Math.min(targetSpeed, Math.max(0, (gap - 5.5) * 2.4));
       }
-      const yielding = vehicle.yieldingToPlayer || vehicle.yieldingToPedestrian;
+      const yielding = vehicle.yieldingToPlayer || vehicle.yieldingToPedestrian || Boolean(stopDecision);
       vehicle.speed = vehicle.speed < targetSpeed
         ? THREE.MathUtils.damp(vehicle.speed, targetSpeed, 0.9, delta)
         : THREE.MathUtils.damp(vehicle.speed, targetSpeed, yielding ? 5.5 : 2.4, delta);
       if (targetSpeed === 0 && vehicle.speed < (yielding ? 0.2 : 0.12)) vehicle.speed = 0;
 
-      vehicle.pos += vehicle.dir * vehicle.speed * delta;
+      const prevPos = vehicle.pos;
+      let nextPos = prevPos + vehicle.dir * vehicle.speed * delta;
+      // Never creep across the stop line on red: clamp the position at the line and stop there.
+      if (stopDecision && stopDecision.mustStop) {
+        const beforeLine = (stopDecision.stopLine - prevPos) * vehicle.dir >= -0.001;
+        const pastLine = (stopDecision.stopLine - nextPos) * vehicle.dir < 0;
+        if (beforeLine && pastLine) {
+          nextPos = stopDecision.stopLine;
+          vehicle.speed = 0;
+        }
+      }
+      vehicle.pos = nextPos;
       if (vehicle.pos > bounds) vehicle.pos -= bounds * 2;
       if (vehicle.pos < -bounds) vehicle.pos += bounds * 2;
       if (vehicle.axis === 'z') vehicle.group.position.z = vehicle.pos;

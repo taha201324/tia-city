@@ -6,13 +6,14 @@
   "description": "First-person browser-based 3D city exploration project",
   "scripts": {
     "build": "node scripts/build.mjs",
-    "test:collision": "node tests/collision.mjs",
+    "test:collision": "node tests/collision.mjs && node tests/traffic.mjs",
     "test:smoke": "node tests/smoke.mjs",
     "test:tower": "node tests/tower.mjs",
     "test:ai-org": "node --test ai-org/test/*.test.mjs",
     "test:tower:visual": "node tests/tower-visual.mjs",
     "test:visual": "node tests/visual/run.mjs",
-    "test:baseline": "node tests/baseline.mjs"
+    "test:baseline": "node tests/baseline.mjs",
+    "test:traffic": "node tests/traffic.mjs"
   },
   "devDependencies": {
     "playwright": "1.57.0",
