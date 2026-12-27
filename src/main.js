@@ -83,7 +83,8 @@ function skyParams(hour) {
   const dayAmount = smoothstep(-4, 10, elevation);
   const golden = clamp01(1 - Math.abs(elevation - 8) / 20) * (elevation > -6 ? 1 : 0);
   const nightAmount = 1 - smoothstep(-6, 4, elevation);
-  return { elevation, azimuth, dayAmount, golden, nightAmount };
+  const morning = clamp01(1 - Math.abs(hour - 8) / 2.2) * (elevation > 0 ? 1 : 0);
+  return { elevation, azimuth, dayAmount, golden, nightAmount, morning };
 }
 
 const envPresets = [
@@ -738,7 +739,7 @@ function cycleQuality() {
 // ---------- Environment: time & weather ----------
 function applyTimeLighting() {
   const hour = state.timeHours;
-  const { elevation, dayAmount, golden, nightAmount } = skyParams(hour);
+  const { elevation, dayAmount, golden, nightAmount, morning } = skyParams(hour);
   const weather = state.weather;
   const preset = QUALITY_PRESETS[state.qualityIndex];
 
@@ -751,27 +752,31 @@ function applyTimeLighting() {
   if (elevation > 0) {
     const warmth = smoothstep(3, 24, elevation);
     sun.color.copy(sunColorWarm).lerp(sunColorDay, warmth).lerp(sunColorWarm, golden * 0.8);
+    sun.color.lerp(new THREE.Color(0xffe4c2), morning * 0.35);
     sun.intensity = (0.55 + 3.0 * smoothstep(0, 32, elevation) + golden * 0.9) * weatherSun;
+    sun.intensity *= 1 - morning * 0.14;
   } else {
     sun.color.copy(moonColor);
-    sun.intensity = 0.32 * (0.55 + 0.45 * (weather === 'clear' ? 1 : 0.6));
+    sun.intensity = 0.38 * (0.55 + 0.45 * (weather === 'clear' ? 1 : 0.6));
   }
 
   const daySky = new THREE.Color(0xcfe2ff);
   const duskSky = new THREE.Color(0xffc59a);
-  const nightSky = new THREE.Color(0x34456f);
+  const nightSky = new THREE.Color(0x344a78);
   const skyColor = new THREE.Color().copy(nightSky).lerp(duskSky, smoothstep(0, 0.4, dayAmount)).lerp(daySky, smoothstep(0.35, 1, dayAmount));
   const dayGround = new THREE.Color(0x6b6558);
   const nightGround = new THREE.Color(0x131a26);
   skyColor.lerp(new THREE.Color(0xffc99a), golden * 0.6);
+  skyColor.lerp(new THREE.Color(0xd7e4f4), morning * 0.25);
   hemisphere.color.copy(skyColor);
   hemisphere.groundColor.copy(nightGround).lerp(dayGround, dayAmount);
-  hemisphere.intensity = (0.36 + 0.1 * dayAmount + golden * 0.08) * weatherAmbient;
+  hemisphere.intensity = (0.36 + 0.1 * dayAmount + golden * 0.08) * weatherAmbient * (1 + morning * 0.06);
 
   const fogDay = new THREE.Color(0xc4d6e8);
   const fogDusk = new THREE.Color(0xe3a071);
-  const fogNight = new THREE.Color(0x0d1524);
+  const fogNight = new THREE.Color(0x101a2c);
   const fogColor = new THREE.Color().copy(fogNight).lerp(fogDusk, smoothstep(0, 0.32, dayAmount)).lerp(fogDay, smoothstep(0.3, 0.95, dayAmount));
+  fogColor.lerp(new THREE.Color(0xd2e0ee), morning * 0.25);
   fogColor.lerp(fogDusk, golden * 0.7);
   if (weather === 'rain') fogColor.lerp(new THREE.Color(dayAmount > 0.4 ? 0x6f7d8a : 0x0c121c), 0.6);
   if (weather === 'cloudy') fogColor.lerp(new THREE.Color(dayAmount > 0.4 ? 0x9fadb9 : 0x0f1622), 0.35);
@@ -812,7 +817,7 @@ function applyTimeLighting() {
   scene.fog.near = weather === 'fog' ? 8 : 110;
   scene.fog.far = Math.max(40, baseFogFar);
 
-  renderer.toneMappingExposure = 0.94 - nightAmount * 0.01 + golden * 0.05 + (weather === 'rain' || weather === 'fog' ? 0.08 : 0);
+  renderer.toneMappingExposure = 0.94 + nightAmount * 0.03 + golden * 0.05 + morning * 0.03 + (weather === 'rain' || weather === 'fog' ? 0.08 : 0);
 
   starMaterial.opacity = weather === 'rain' || weather === 'fog' ? 0 : clamp01(nightAmount * 1.15 - 0.15) * (weather === 'clear' ? 0.9 : 0.35);
   stars.visible = starMaterial.opacity > 0.02;
