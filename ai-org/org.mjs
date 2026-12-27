@@ -51,6 +51,21 @@ function changedFiles() {
   return git('diff', '--cached', '--no-renames', '--name-only', '-z').split('\0').filter(Boolean);
 }
 
+// Design council: independent proposals from different models, one critique each, one decision.
+async function council(m, task, steps) {
+  const brief = `TASK:\n${task}\nSTEPS:\n${steps.join('\n')}`;
+  const proposals = [];
+  for (const prompt of ['Propose a design', 'Propose a different design and name the main risk of the obvious one']) {
+    try {
+      proposals.push(await m.ask('lead-architect', `${prompt}, at most 200 words.\n${brief}`, { exclude: proposals.map((p) => p.model) }));
+    } catch (e) { console.error(e.message); }
+  }
+  if (!proposals.length) throw new Error('design council: no model answered');
+  const { value: design } = await m.ask('technical-director',
+    `Compare these proposals against the code. Say where they disagree and why one wins, then give one final plan of at most 300 words.\n${brief}\n\n${proposals.map((p, i) => `PROPOSAL ${i + 1}:\n${p.value}`).join('\n\n')}`);
+  return { design, members: proposals.map((p) => p.model) };
+}
+
 async function implement() {
   const task = (process.env.TIA_TASK || '').trim();
   if (!task) throw new Error('TIA_TASK is empty');
@@ -66,8 +81,8 @@ async function implement() {
     const { value: plan } = await m.ask('technical-director',
       `Plan this task. Answer with JSON only: {"engineer":"one of ${engineers.join('|')}","complex":true|false,"steps":["..."],"risks":["..."]}\n\nTASK:\n${task}`,
       { parse: parsePlan });
-    let design = '';
-    if (plan.complex) design = (await m.ask('lead-architect', `Give a design of at most 200 words.\nTASK:\n${task}\nSTEPS:\n${plan.steps.join('\n')}`)).value;
+    let design = '', members = [];
+    if (plan.complex) ({ design, members } = await council(m, task, plan.steps));
     const role = plan.engineer;
     const { model } = await m.ask(role, `Implement this task by editing files.\nTASK:\n${task}\nSTEPS:\n${plan.steps.join('\n')}\n${design}\nWhen done, summarise what you changed.`,
       { before: reset, parse: (t) => { assertGitUntouched(); if (!changedFiles().length) throw new Error('no file changed'); return t; } });
@@ -76,7 +91,7 @@ async function implement() {
     const bad = files.filter((f) => !pathAllowed(f, roles[role].paths));
     if (bad.length) throw new Error(`${role} touched protected files: ${bad.join(', ')}`);
     save('change.patch', git('diff', '--cached', '--binary', '--no-renames'));
-    save('plan.json', JSON.stringify({ task, ...plan, author: model }, null, 2));
+    save('plan.json', JSON.stringify({ task, ...plan, author: model, design, members }, null, 2));
   } finally {
     summary(`## Implement\n${callTable(m.log)}`);
   }
@@ -109,6 +124,7 @@ async function review() {
     result.approved = verdict === 'approve' && process.env.TIA_TESTS === 'success';
   } finally {
     const body = [`## AI organisation report`, `**Task:** ${plan.task}`, `**Engineer:** ${plan.engineer} (${plan.author})`,
+      plan.design ? `### Design council (${plan.members.join(', ')})\n${plan.design}` : '',
       `**Tests:** ${process.env.TIA_TESTS || 'unknown'}`, `**AI verdict:** ${result.approved ? 'approve' : 'needs work'} (advisory; a human merges)`,
       result.selfReview ? '**Warning:** only the author model was available for one review.' : '',
       ...Object.entries(result.reviews).map(([n, r]) => `### ${n} (${r.model}): ${r.verdict}\n${r.findings.map((f) => '- ' + String(f)).join('\n') || '- no findings'}`),

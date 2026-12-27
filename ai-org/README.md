@@ -6,7 +6,7 @@
 
 `Actions → AI Organisation - run task` و نوشتن وظیفه (فارسی یا انگلیسی):
 
-1. **implement** — Technical Director برنامه می‌ریزد و یک مهندس را انتخاب می‌کند (برای کار پیچیده، Lead Architect هم طرح می‌دهد). مهندس فایل‌ها را ویرایش می‌کند.
+1. **implement** — Technical Director برنامه می‌ریزد و یک مهندس را انتخاب می‌کند (برای کار پیچیده «شورای طراحی» تشکیل می‌شود: دو طرح مستقل، ترجیحاً از دو مدل، و تصمیم مدیر). مهندس فایل‌ها را ویرایش می‌کند.
 2. **test** — بدون هیچ کلیدی: syntax، type check، build، collision، smoke.
 3. **review** — Independent Reviewer و Security Reviewer، در صورت امکان با مدلی غیر از نویسنده. اگر اختلاف داشته باشند مدیر داوری می‌کند.
 4. **publish** — شاخه `ai/task-…` و Pull Request (اگر تست یا بازبینی رد شود، Draft). **ادغام همیشه با شماست.**
