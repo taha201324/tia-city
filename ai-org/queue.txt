@@ -1,0 +1,7 @@
+# One task per line. Kept away from graphics, which Freebuff is working on.
+QA Engineer only: add tests/collision-edge.test.mjs using node:test, covering edge cases of src/collision.js that tests/collision.mjs does not cover. Assert current correct behaviour only.
+In the start screen and pause menu, make buttons keyboard accessible with a clearly visible focus outline. Change style.css only.
+In style.css improve readability of the Persian HUD on screens narrower than 420px without changing the desktop layout.
+Add a short Persian controls hint inside the pause menu, listing the movement keys from README.md. Change index.html and style.css only.
+QA Engineer only: add tests/assets.test.mjs using node:test that checks every local file referenced by index.html exists.
+Respect the prefers-reduced-motion media query for CSS animations and transitions. Change style.css only.

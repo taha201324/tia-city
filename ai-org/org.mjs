@@ -121,7 +121,8 @@ async function review() {
       result.reviews.arbitration = { model: d.model, ...d.value };
       verdict = d.value.verdict;
     }
-    result.approved = verdict === 'approve' && process.env.TIA_TESTS === 'success';
+    // a model approving its own change does not count
+    result.approved = verdict === 'approve' && process.env.TIA_TESTS === 'success' && !result.selfReview;
   } finally {
     const body = [`## AI organisation report`, `**Task:** ${plan.task}`, `**Engineer:** ${plan.engineer} (${plan.author})`,
       plan.design ? `### Design council (${plan.members.join(', ')})\n${plan.design}` : '',

@@ -4,9 +4,19 @@ on:
   workflow_dispatch:
     inputs:
       task:
-        description: "Task for the Technical Director (Persian or English)"
-        required: true
+        description: "Task for the Technical Director (ignored in night shift)"
+        required: false
         type: string
+      night_shift:
+        description: "Work through ai-org/queue.txt and push approved changes to main"
+        required: false
+        type: boolean
+        default: false
+      index:
+        description: "Night shift: queue line to start from"
+        required: false
+        type: number
+        default: 1
 
 permissions:
   contents: read
@@ -34,6 +44,8 @@ jobs:
       - name: Plan and implement
         env:
           TIA_TASK: ${{ inputs.task }}
+          NIGHT: ${{ inputs.night_shift }}
+          INDEX: ${{ inputs.index }}
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
@@ -41,7 +53,11 @@ jobs:
           ZHIPU_API_KEY: ${{ secrets.ZHIPU_API_KEY }}
           CLOUDFLARE_API_KEY: ${{ secrets.CLOUDFLARE_API_KEY }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: node ai-org/org.mjs implement
+        run: |
+          if [ "$NIGHT" = true ]; then
+            export TIA_TASK="$(grep -v '^[[:space:]]*\(#\|$\)' ai-org/queue.txt | sed -n "$((INDEX))p")"
+          fi
+          node ai-org/org.mjs implement
       - id: patch
         run: echo "sha=$(sha256sum .ai-run/change.patch | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
@@ -79,6 +95,7 @@ jobs:
           python3 -m http.server 8000 > /tmp/http.log 2>&1 &
           sleep 3
           npm run test:smoke
+          for f in tests/*.test.mjs; do if [ -e "$f" ]; then node --test "$f"; fi; done
 
   review:
     needs: [implement, test]
@@ -118,7 +135,7 @@ jobs:
   # Opens a pull request. No model keys here, no force push, never merges.
   publish:
     needs: [implement, test, review]
-    if: ${{ !cancelled() && needs.implement.result == 'success' }}
+    if: ${{ !cancelled() && needs.implement.result == 'success' && !inputs.night_shift }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -156,3 +173,64 @@ jobs:
             || echo "::warning::Could not open the PR. Allow Actions to create pull requests (Settings > Actions > General), or open it from branch $branch."
           # PRs made with GITHUB_TOKEN do not trigger pull_request workflows, so start the repo CI explicitly.
           gh workflow run ci.yml --ref "$branch"
+
+  # Night shift: only tested AND approved changes reach main. No branch, no force push.
+  push-main:
+    needs: [implement, test, review]
+    if: ${{ inputs.night_shift && needs.test.result == 'success' && needs.review.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main, fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v4
+        with: { name: ai-change, path: "${{ runner.temp }}/change" }
+      - uses: actions/download-artifact@v4
+        with: { name: ai-report, path: "${{ runner.temp }}/report" }
+      - name: Commit to main if approved
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ needs.implement.outputs.sha }}
+        run: |
+          set -euo pipefail
+          patch="$RUNNER_TEMP/change/change.patch"
+          echo "$SHA  $patch" | sha256sum -c -
+          if ! grep -q '"approved":true' "$RUNNER_TEMP/report/verdict.json"; then
+            echo "::warning::Reviewers did not approve; nothing pushed."; exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # main may have moved (Freebuff): a conflict stops here, nothing is pushed
+          git apply --3way --index "$patch"
+          git commit -m "night-shift: $(jq -r '.task' "$RUNNER_TEMP/change/plan.json" | head -c 70)"
+          npm run build
+          npm run test:collision
+          git push origin HEAD:main
+          gh workflow run ci.yml --ref main
+
+  next:
+    needs: [implement, test, review, push-main]
+    if: ${{ !cancelled() && inputs.night_shift }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main, persist-credentials: false }
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          INDEX: ${{ inputs.index }}
+        run: |
+          total=$(grep -vc '^[[:space:]]*\(#\|$\)' ai-org/queue.txt)
+          next=$((INDEX + 1))
+          if [ "$next" -le "$total" ]; then
+            gh workflow run ai-org.yml --ref main -f night_shift=true -f index="$next"
+          else
+            echo "Queue finished" >> "$GITHUB_STEP_SUMMARY"
+          fi

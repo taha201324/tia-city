@@ -41,6 +41,10 @@ GitHub Models هم از ۳۰ ژوئیه ۲۰۲۶ بازنشسته شده است.
 Freebuff API عمومی ندارد، پس شما آن را اجرا می‌کنید: قوانین در `FREEBUFF.md` و صف کارها در `docs/freebuff/TASKS.md` است.
 Freebuff مستقیم روی `main` کار می‌کند: هر کار یک commit جدا، فقط بعد از موفقیت تست‌ها، بدون force push.
 
+## شیفت شب
+
+`run task` با گزینه `night_shift` کارهای `ai-org/queue.txt` را یکی‌یکی انجام می‌دهد و فقط اگر تست‌ها موفق و هر دو بازبین موافق باشند روی `main` می‌فرستد. برای توقف: اجرای جاری را Cancel کنید.
+
 ## تنظیمات
 
 - غیرفعال کردن سرویس: متغیر مخزن `TIA_DISABLED_PROVIDERS` (مثلاً `openrouter`) یا `enabled` در `providers.json`.
