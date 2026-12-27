@@ -15,6 +15,12 @@ test('only allowlisted free models pass', () => {
   assert.match(blockedReason('opencode/deepseek-v4.1-flash-free', { TIA_DISABLED_PROVIDERS: 'opencode' }), /disabled/);
 });
 
+test('Cloudflare needs both secrets and passes both to the model process', () => {
+  const ref = 'cloudflare-workers-ai/@cf/zai-org/glm-4.7-flash';
+  assert.match(blockedReason(ref, { CLOUDFLARE_API_KEY: 'k' }), /ACCOUNT_ID/);
+  assert.deepEqual(childEnv(ref, { CLOUDFLARE_API_KEY: 'k', CLOUDFLARE_ACCOUNT_ID: 'a', ZHIPU_API_KEY: 'z' }), { CLOUDFLARE_API_KEY: 'k', CLOUDFLARE_ACCOUNT_ID: 'a' });
+});
+
 test('every role uses known, free-tier, allowlisted models', () => {
   for (const [name, r] of Object.entries(roles)) for (const ref of r.models) {
     const i = ref.indexOf('/');

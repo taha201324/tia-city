@@ -1,0 +1,92 @@
+name: AI Organisation - review pull request
+
+on:
+  workflow_run:
+    workflows: ["Validate TIA City"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: "Pull request number"
+        required: true
+        type: number
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  # Runs the code of main only. The PR diff is read as text: never applied, never executed.
+  review:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      startsWith(github.event.workflow_run.head_branch, 'freebuff/'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    outputs:
+      pr: ${{ steps.pr.outputs.number }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main, persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install -g opencode-ai@1.19.6
+      - id: pr
+        name: Collect the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_PR: ${{ inputs.pr }}
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+          RUN_RESULT: ${{ github.event.workflow_run.conclusion }}
+        run: |
+          set -euo pipefail
+          repo="$GITHUB_REPOSITORY"
+          number="$INPUT_PR"
+          [ -n "$number" ] || number=$(gh api "repos/$repo/commits/$RUN_SHA/pulls" --jq '[.[]|select(.state=="open")][0].number // empty')
+          [ -n "$number" ] || { echo "no open pull request"; exit 0; }
+          sha=$(gh api "repos/$repo/pulls/$number" --jq .head.sha)
+          tests="$RUN_RESULT"
+          [ -n "$tests" ] || tests=$(gh api "repos/$repo/actions/workflows/ci.yml/runs?head_sha=$sha" --jq '.workflow_runs[0].conclusion // "unknown"')
+          mkdir -p .ai-run
+          gh api "repos/$repo/pulls/$number" -H "Accept: application/vnd.github.diff" > .ai-run/change.patch
+          gh api "repos/$repo/pulls/$number" --jq '{task: (.title + "\n" + (.body // "")), engineer: "external", author: .head.ref}' > .ai-run/plan.json
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+          echo "TIA_TESTS=$tests" >> "$GITHUB_ENV"
+      - name: Independent and security review
+        if: steps.pr.outputs.number
+        env:
+          TIA_DISABLED_PROVIDERS: ${{ vars.TIA_DISABLED_PROVIDERS }}
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GOOGLE_GENERATIVE_AI_API_KEY: ${{ secrets.GOOGLE_GENERATIVE_AI_API_KEY }}
+          ZHIPU_API_KEY: ${{ secrets.ZHIPU_API_KEY }}
+          CLOUDFLARE_API_KEY: ${{ secrets.CLOUDFLARE_API_KEY }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          node ai-org/org.mjs review
+          if grep -qE '^\+\+\+ b/(\.github|ai-org|\.opencode|tests)/|^--- a/(\.github|ai-org|\.opencode|tests)/' .ai-run/change.patch; then
+            printf '\n\n**Warning:** this PR changes CI, the AI organisation or tests. Check those files by hand.\n' >> .ai-run/report.md
+          fi
+      - uses: actions/upload-artifact@v4
+        if: steps.pr.outputs.number
+        with:
+          name: ai-pr-report
+          path: .ai-run/report.md
+          include-hidden-files: true
+
+  comment:
+    needs: review
+    if: needs.review.outputs.pr
+    runs-on: ubuntu-24.04
+    permissions:
+      pull-requests: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: ai-pr-report }
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ needs.review.outputs.pr }}
+        run: gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -F body=@report.md

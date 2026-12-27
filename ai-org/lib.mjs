@@ -23,6 +23,8 @@ export function blockedReason(ref, env = process.env, cfg = config) {
   if (!p.models.includes(model)) return 'model not in allowlist';
   if (p.modelSuffix && !model.endsWith(p.modelSuffix)) return 'not a free model id';
   if (!p.keyOptional && !env[p.keyEnv]) return `missing secret ${p.keyEnv}`;
+  const missing = (p.extraEnv || []).find((k) => !env[k]);
+  if (missing) return `missing secret ${missing}`;
   return null;
 }
 
@@ -40,8 +42,8 @@ export function childEnv(ref, env = process.env, cfg = config) {
     'HTTPS_PROXY', 'HTTP_PROXY', 'NO_PROXY', 'NODE_EXTRA_CA_CERTS', 'OPENCODE_CONFIG', 'OPENCODE_CONFIG_CONTENT', 'OPENCODE_DISABLE_MODELS_FETCH'];
   const out = {};
   for (const k of keep) if (env[k]) out[k] = env[k];
-  const key = cfg.providers[splitModel(ref)[0]]?.keyEnv;
-  if (key && env[key]) out[key] = env[key];
+  const p = cfg.providers[splitModel(ref)[0]];
+  for (const k of [p?.keyEnv, ...(p?.extraEnv || [])]) if (k && env[k]) out[k] = env[k];
   return out;
 }
 
