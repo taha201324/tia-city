@@ -1,0 +1,43 @@
+name: Windows build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['desktop/**', '.github/workflows/windows.yml']
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Build the portable exe
+        working-directory: desktop
+        run: |
+          npm install --no-audit --no-fund
+          npm run prepare-game
+          npm run dist
+      - name: Start the packaged game once
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath desktop/dist/win-unpacked/"TIA CITY.exe" -ArgumentList '--smoke' -PassThru
+          if (-not $p.WaitForExit(300000)) { $p.Kill(); throw 'the game did not finish starting' }
+          if ($p.ExitCode -ne 0) { throw "the game failed to start (exit $($p.ExitCode))" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TIA-CITY-windows
+          path: desktop/dist/TIA-CITY-windows-x64.exe
+      - name: Publish a release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "windows-v1.0.${{ github.run_number }}" desktop/dist/TIA-CITY-windows-x64.exe
+          --target "$GITHUB_SHA" --title "TIA CITY Windows 1.0.${{ github.run_number }}"
+          --notes "Portable build for Windows 10/11 (64-bit). Unsigned: Windows SmartScreen may ask for confirmation. Credits: CREDITS.md."

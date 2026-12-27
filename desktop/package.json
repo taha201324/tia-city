@@ -1,0 +1,26 @@
+{
+  "name": "tia-city-desktop",
+  "productName": "TIA CITY",
+  "version": "1.0.0",
+  "private": true,
+  "description": "TIA CITY for Windows",
+  "author": "TIA",
+  "main": "main.js",
+  "scripts": {
+    "prepare-game": "node prepare.mjs",
+    "dist": "electron-builder --win portable --x64 --publish never"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@fontsource/vazirmatn": "6.0.1",
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
+    "three": "0.170.0"
+  },
+  "build": {
+    "appId": "ir.tia.city",
+    "files": ["main.js", "game/**"],
+    "win": { "target": "portable" },
+    "portable": { "artifactName": "TIA-CITY-windows-x64.exe" }
+  }
+}
