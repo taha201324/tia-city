@@ -24,7 +24,7 @@ jobs:
           for b in $branches; do
             [ "$b" = main ] && continue
             sha=$(gh api "repos/$R/git/ref/heads/$b" --jq .object.sha) || { kept=1; continue; }
-            ahead=$(gh api "repos/$R/compare/main...$sha" --jq .ahead_by) || { echo "KEPT $b (cannot compare)"; kept=1; continue; }
+            ahead=$(gh api "repos/$R/compare/main...$sha" --jq .ahead_by 2>/dev/null) || ahead="unknown"
             if [ "$ahead" != 0 ]; then
               tag="archive/$b"
               have=$(gh api "repos/$R/git/ref/tags/$tag" --jq .object.sha 2>/dev/null) || have=""
