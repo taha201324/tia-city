@@ -2,5 +2,6 @@
 export const ENABLED = [
   'missions',
   'minimap',
-  'odometer'
+  'odometer',
+  'achievements'
 ];
