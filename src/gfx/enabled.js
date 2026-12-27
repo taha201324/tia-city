@@ -11,5 +11,6 @@ export const ENABLED = [
   'moon',
   'dust-motes',
   'rain-ripples',
-  'flags'
+  'flags',
+  'balloons'
 ];
