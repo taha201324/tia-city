@@ -54,14 +54,18 @@ export function parseEvents(stdout) {
     let e;
     try { e = JSON.parse(line); } catch { continue; }
     if (e.type === 'text' && e.part?.text) text += e.part.text;
-    if (e.type === 'error') errors.push(JSON.stringify(e.error ?? e));
+    if (e.type === 'error') {
+      // keep the status and message; response headers would push them out of the log
+      const d = e.error?.data;
+      errors.push(d?.statusCode ? `${d.statusCode} ${d.message} ${String(d.responseBody ?? '').slice(0, 200)}` : JSON.stringify(e.error ?? e));
+    }
   }
   return { text: text.trim(), errors: errors.join('; ') };
 }
 
-export function runOpenCode({ model, agent, prompt, cwd = process.cwd(), env = process.env, timeoutMs = config.limits.callTimeoutMs }) {
+export function runOpenCode({ model, agent, prompt, cwd = process.cwd(), env = process.env, timeoutMs = config.limits.callTimeoutMs, debug = false }) {
   const bin = env.OPENCODE_BIN || 'opencode';
-  const args = ['run', '--format', 'json', '--model', model, '--agent', agent, '--title', `tia-${agent}`];
+  const args = ['run', '--format', 'json', '--model', model, '--agent', agent, '--title', `tia-${agent}`, ...(debug ? ['--print-logs', '--log-level', 'ERROR'] : [])];
   return new Promise((resolve) => {
     // detached: the whole process group can be killed on timeout
     const child = spawn(bin, args, { cwd, env: childEnv(model, env), stdio: ['pipe', 'pipe', 'pipe'], detached: true });
@@ -77,7 +81,8 @@ export function runOpenCode({ model, agent, prompt, cwd = process.cwd(), env = p
       const { text, errors } = parseEvents(out);
       if (code === 0 && !errors && text && !timedOut) return resolve({ ok: true, text });
       const error = (timedOut ? 'timeout' : errors || err || `exit ${code}, empty answer`).slice(-800);
-      resolve({ ok: false, error, kind: classify(error) });
+      const cause = debug ? err.split('\n').filter((l) => /error/i.test(l)).join(' ').slice(0, 400) : '';
+      resolve({ ok: false, error, kind: classify(error), cause });
     });
   });
 }

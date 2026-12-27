@@ -19,8 +19,8 @@ async function status(live) {
     if (live && state.startsWith('configured')) {
       // try each model so one retired id does not hide a working key
       for (const model of p.models) {
-        const r = await runOpenCode({ model: `${id}/${model}`, agent: 'prompt-writer', prompt: 'Reply with the single word OK.', timeoutMs: 120000 });
-        state = r.ok ? `CONNECTED (${model})` : `FAILED (${r.kind}, ${model}): ${r.error.slice(0, 200).replace(/[\n|]/g, ' ')}`;
+        const r = await runOpenCode({ model: `${id}/${model}`, agent: 'prompt-writer', prompt: 'Reply with the single word OK.', timeoutMs: 120000, debug: true });
+        state = r.ok ? `CONNECTED (${model})` : `FAILED (${r.kind}, ${model}): ${(r.error.slice(0, 250) + ' ' + (r.cause || '')).replace(/[\n|]/g, ' ')}`;
         if (r.ok) { working++; break; }
       }
     }
