@@ -15,12 +15,14 @@ async function status(live) {
   const rows = ['| provider | tier | state |', '|---|---|---|'];
   let working = 0;
   for (const [id, p] of Object.entries(config.providers)) {
-    const ref = `${id}/${p.models[0]}`;
-    let state = blockedReason(ref) || 'configured (not tested)';
+    let state = blockedReason(`${id}/${p.models[0]}`) || 'configured (not tested)';
     if (live && state.startsWith('configured')) {
-      const r = await runOpenCode({ model: ref, agent: 'technical-director', prompt: 'Reply with the single word OK.', timeoutMs: 120000 });
-      state = r.ok ? 'CONNECTED' : `FAILED (${r.kind}): ${r.error.slice(0, 200).replace(/[\n|]/g, ' ')}`;
-      if (r.ok) working++;
+      // try each model so one retired id does not hide a working key
+      for (const model of p.models) {
+        const r = await runOpenCode({ model: `${id}/${model}`, agent: 'prompt-writer', prompt: 'Reply with the single word OK.', timeoutMs: 120000 });
+        state = r.ok ? `CONNECTED (${model})` : `FAILED (${r.kind}, ${model}): ${r.error.slice(0, 200).replace(/[\n|]/g, ' ')}`;
+        if (r.ok) { working++; break; }
+      }
     }
     rows.push(`| ${p.label} | ${p.tier} | ${state} |`);
   }

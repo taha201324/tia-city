@@ -5,6 +5,8 @@
     "edit": false,
     "paths": [],
     "models": [
+      "nvidia/deepseek-ai/deepseek-v4.1-flash",
+      "mistral/mistral-medium-latest",
       "opencode/deepseek-v4.1-flash-free",
       "opencode/hy4-flash-free",
       "zai/glm-4.7-flash",
@@ -19,6 +21,9 @@
     "edit": false,
     "paths": [],
     "models": [
+      "sambanova/MiniMax-M3.1-Flash",
+      "nvidia/z-ai/glm-5.3-flash",
+      "cohere/command-a-plus-05-2026",
       "opencode/deepseek-v4.1-flash-free",
       "zai/glm-4.7-flash",
       "cloudflare-workers-ai/@cf/zai-org/glm-4.7-flash",
@@ -38,6 +43,11 @@
       "index.html"
     ],
     "models": [
+      "mistral/codestral-latest",
+      "nvidia/deepseek-ai/deepseek-v4.1-flash",
+      "nvidia/z-ai/glm-5.3-flash",
+      "sambanova/MiniMax-M3.1-Flash",
+      "cohere/north-mini-code-1-0",
       "opencode/deepseek-v4.1-flash-free",
       "zai/glm-4.7-flash",
       "opencode/mimo-v2.6-flash-free",
@@ -57,6 +67,11 @@
       "index.html"
     ],
     "models": [
+      "mistral/codestral-latest",
+      "nvidia/deepseek-ai/deepseek-v4.1-flash",
+      "nvidia/z-ai/glm-5.3-flash",
+      "sambanova/MiniMax-M3.1-Flash",
+      "cohere/north-mini-code-1-0",
       "opencode/deepseek-v4.1-flash-free",
       "zai/glm-4.7-flash",
       "opencode/mimo-v2.6-flash-free",
@@ -76,6 +91,11 @@
       "index.html"
     ],
     "models": [
+      "mistral/codestral-latest",
+      "nvidia/deepseek-ai/deepseek-v4.1-flash",
+      "nvidia/z-ai/glm-5.3-flash",
+      "sambanova/MiniMax-M3.1-Flash",
+      "cohere/north-mini-code-1-0",
       "opencode/deepseek-v4.1-flash-free",
       "zai/glm-4.7-flash",
       "opencode/mimo-v2.6-flash-free",
@@ -95,6 +115,11 @@
       "index.html"
     ],
     "models": [
+      "mistral/codestral-latest",
+      "nvidia/deepseek-ai/deepseek-v4.1-flash",
+      "nvidia/z-ai/glm-5.3-flash",
+      "sambanova/MiniMax-M3.1-Flash",
+      "cohere/north-mini-code-1-0",
       "opencode/deepseek-v4.1-flash-free",
       "zai/glm-4.7-flash",
       "opencode/mimo-v2.6-flash-free",
@@ -114,6 +139,11 @@
       "index.html"
     ],
     "models": [
+      "mistral/codestral-latest",
+      "nvidia/deepseek-ai/deepseek-v4.1-flash",
+      "nvidia/z-ai/glm-5.3-flash",
+      "sambanova/MiniMax-M3.1-Flash",
+      "cohere/north-mini-code-1-0",
       "opencode/deepseek-v4.1-flash-free",
       "zai/glm-4.7-flash",
       "opencode/mimo-v2.6-flash-free",
@@ -133,6 +163,11 @@
       "index.html"
     ],
     "models": [
+      "mistral/codestral-latest",
+      "nvidia/deepseek-ai/deepseek-v4.1-flash",
+      "nvidia/z-ai/glm-5.3-flash",
+      "sambanova/MiniMax-M3.1-Flash",
+      "cohere/north-mini-code-1-0",
       "opencode/deepseek-v4.1-flash-free",
       "zai/glm-4.7-flash",
       "opencode/mimo-v2.6-flash-free",
@@ -152,6 +187,11 @@
       "index.html"
     ],
     "models": [
+      "mistral/codestral-latest",
+      "nvidia/deepseek-ai/deepseek-v4.1-flash",
+      "nvidia/z-ai/glm-5.3-flash",
+      "sambanova/MiniMax-M3.1-Flash",
+      "cohere/north-mini-code-1-0",
       "opencode/deepseek-v4.1-flash-free",
       "zai/glm-4.7-flash",
       "opencode/mimo-v2.6-flash-free",
@@ -171,6 +211,11 @@
       "index.html"
     ],
     "models": [
+      "mistral/codestral-latest",
+      "nvidia/deepseek-ai/deepseek-v4.1-flash",
+      "nvidia/z-ai/glm-5.3-flash",
+      "sambanova/MiniMax-M3.1-Flash",
+      "cohere/north-mini-code-1-0",
       "opencode/deepseek-v4.1-flash-free",
       "zai/glm-4.7-flash",
       "opencode/mimo-v2.6-flash-free",
@@ -188,6 +233,9 @@
       "tests/"
     ],
     "models": [
+      "cohere/north-mini-code-1-0",
+      "mistral/codestral-latest",
+      "cerebras/qwen-3.8-27b",
       "opencode/deepseek-v4.1-flash-free",
       "zai/glm-4.7-flash",
       "opencode/mimo-v2.6-flash-free",
@@ -202,14 +250,39 @@
     "focus": "Secrets, injection (innerHTML, eval), remote code or asset loading, unsafe storage.",
     "edit": false,
     "paths": [],
-    "models": ["cloudflare-workers-ai/@cf/zai-org/glm-4.7-flash", "zai/glm-4.7-flash", "opencode/mimo-v2.6-flash-free", "opencode/deepseek-v4.1-flash-free", "groq/openai/gpt-oss-120b", "google/gemini-3.8-flash", "openrouter/cohere/north-mini-code:free", "google/gemini-3.5-flash-lite"]
+    "models": [
+      "mistral/mistral-medium-latest",
+      "nvidia/z-ai/glm-5.3-flash",
+      "cerebras/qwen-3.8-27b",
+      "cloudflare-workers-ai/@cf/zai-org/glm-4.7-flash",
+      "zai/glm-4.7-flash",
+      "opencode/mimo-v2.6-flash-free",
+      "opencode/deepseek-v4.1-flash-free",
+      "groq/openai/gpt-oss-120b",
+      "google/gemini-3.8-flash",
+      "openrouter/cohere/north-mini-code:free",
+      "google/gemini-3.5-flash-lite"
+    ]
   },
   "independent-reviewer": {
     "title": "Independent Code Reviewer",
     "focus": "Correctness and regressions. You did not write this change.",
     "edit": false,
     "paths": [],
-    "models": ["zai/glm-4.7-flash", "cloudflare-workers-ai/@cf/zai-org/glm-4.7-flash", "opencode/hy4-flash-free", "opencode/mimo-v2.6-flash-free", "opencode/deepseek-v4.1-flash-free", "groq/openai/gpt-oss-120b", "openrouter/cohere/north-mini-code:free", "google/gemini-3.8-flash", "google/gemini-3.5-flash-lite"]
+    "models": [
+      "nvidia/z-ai/glm-5.3-flash",
+      "mistral/mistral-medium-latest",
+      "sambanova/gpt-oss-120b",
+      "zai/glm-4.7-flash",
+      "cloudflare-workers-ai/@cf/zai-org/glm-4.7-flash",
+      "opencode/hy4-flash-free",
+      "opencode/mimo-v2.6-flash-free",
+      "opencode/deepseek-v4.1-flash-free",
+      "groq/openai/gpt-oss-120b",
+      "openrouter/cohere/north-mini-code:free",
+      "google/gemini-3.8-flash",
+      "google/gemini-3.5-flash-lite"
+    ]
   },
   "prompt-writer": {
     "title": "Prompt Writer",
@@ -217,6 +290,8 @@
     "edit": false,
     "paths": [],
     "models": [
+      "cohere/command-a-plus-05-2026",
+      "cerebras/gpt-oss-120b",
       "zai/glm-4.7-flash",
       "cloudflare-workers-ai/@cf/zai-org/glm-4.7-flash",
       "groq/openai/gpt-oss-120b"
