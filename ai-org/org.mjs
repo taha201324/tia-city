@@ -18,10 +18,12 @@ async function status(live) {
     let state = blockedReason(`${id}/${p.models[0]}`) || 'configured (not tested)';
     if (live && state.startsWith('configured')) {
       // try each model so one retired id does not hide a working key
+      const failed = [];
       for (const model of p.models) {
         const r = await runOpenCode({ model: `${id}/${model}`, agent: 'prompt-writer', prompt: 'Reply with the single word OK.', timeoutMs: 120000, debug: true });
-        state = r.ok ? `CONNECTED (${model})` : `FAILED (${r.kind}, ${model}): ${(r.error.slice(0, 250) + ' ' + (r.cause || '')).replace(/[\n|]/g, ' ')}`;
-        if (r.ok) { working++; break; }
+        if (r.ok) { state = `CONNECTED (${model})`; working++; break; }
+        failed.push(`${model}: ${r.kind} ${(r.error.slice(0, 160) + ' ' + (r.cause || '').replace(/^.*?error\.error=|^.*?error=/, '').slice(0, 160))}`);
+        state = `FAILED - ${failed.join(' ;; ').replace(/[\n|]/g, ' ')}`;
       }
     }
     rows.push(`| ${p.label} | ${p.tier} | ${state} |`);

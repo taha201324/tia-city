@@ -5,14 +5,15 @@
   "provider": {
     "openrouter": {
       "models": {
-        "cohere/north-mini-code:free": {}
+        "google/gemma-4-31b-it:free": {},
+        "nvidia/nemotron-3.5-lightning:free": {},
+        "inclusionai/ling-3.2-flash:free": {}
       }
     },
     "mistral": {
       "models": {
         "mistral-large-latest": {},
-        "mistral-small-latest": {},
-        "codestral-latest": {}
+        "mistral-small-latest": {}
       }
     }
   }
