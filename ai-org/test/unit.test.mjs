@@ -10,8 +10,8 @@ test('paid providers are blocked even with a key and when enabled', () => {
 
 test('only allowlisted free models pass', () => {
   assert.equal(blockedReason('opencode/deepseek-v4.1-flash-free', {}), null);
-  assert.match(blockedReason('openrouter/cohere/north-mini-code', { OPENROUTER_API_KEY: 'x' }), /allowlist/);
-  assert.match(blockedReason('openrouter/cohere/north-mini-code:free', {}), /missing secret/);
+  assert.match(blockedReason('openrouter/google/gemma-4-31b-it', { OPENROUTER_API_KEY: 'x' }), /allowlist/);
+  assert.match(blockedReason('openrouter/google/gemma-4-31b-it:free', {}), /missing secret/);
   assert.match(blockedReason('opencode/deepseek-v4.1-flash-free', { TIA_DISABLED_PROVIDERS: 'opencode' }), /disabled/);
 });
 
@@ -32,7 +32,7 @@ test('every role uses known, free-tier, allowlisted models', () => {
 
 test('the model process sees only its own provider key', () => {
   const env = { PATH: '/bin', OPENROUTER_API_KEY: 'a', OPENAI_API_KEY: 'b', GH_TOKEN: 'c', GITHUB_TOKEN: 'd' };
-  assert.deepEqual(childEnv('openrouter/cohere/north-mini-code:free', env), { PATH: '/bin', OPENROUTER_API_KEY: 'a' });
+  assert.deepEqual(childEnv('openrouter/google/gemma-4-31b-it:free', env), { PATH: '/bin', OPENROUTER_API_KEY: 'a' });
 });
 
 test('rate limit cools the provider and falls back to another', async () => {
@@ -42,7 +42,7 @@ test('rate limit cools the provider and falls back to another', async () => {
     run: async ({ model }) => { seen.push(model); return model.startsWith('opencode/') ? { ok: false, kind: 'rate_limit', error: '429' } : { ok: true, text: 'hi' }; },
   });
   const r = await m.ask('gameplay-engineer', 'x');
-  assert.equal(r.model, 'openrouter/cohere/north-mini-code:free');
+  assert.equal(r.model, 'openrouter/google/gemma-4-31b-it:free');
   assert.equal(seen.filter((s) => s.startsWith('opencode/')).length, 1);
 });
 
