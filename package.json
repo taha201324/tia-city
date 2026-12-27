@@ -9,6 +9,7 @@
     "test:collision": "node tests/collision.mjs",
     "test:smoke": "node tests/smoke.mjs",
     "test:tower": "node tests/tower.mjs",
+    "test:ai-org": "node --test ai-org/test/*.test.mjs",
     "test:tower:visual": "node tests/tower-visual.mjs",
     "test:visual": "node tests/visual/run.mjs"
   },

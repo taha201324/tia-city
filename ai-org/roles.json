@@ -1,0 +1,189 @@
+{
+  "technical-director": {
+    "title": "Technical Director",
+    "focus": "Analyse requests, choose the engineer, settle disagreements between reviewers.",
+    "edit": false,
+    "paths": [],
+    "models": [
+      "opencode/deepseek-v4.1-flash-free",
+      "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free",
+      "opencode/hy4-flash-free"
+    ]
+  },
+  "lead-architect": {
+    "title": "Lead Architect",
+    "focus": "Module boundaries and a short design for complex changes. Keep the native ES module + Three.js structure.",
+    "edit": false,
+    "paths": [],
+    "models": [
+      "opencode/deepseek-v4.1-flash-free",
+      "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free",
+      "opencode/hy4-flash-free"
+    ]
+  },
+  "gameplay-engineer": {
+    "title": "Gameplay Engineer",
+    "focus": "Player, controls, interactions, game loop (src/main.js, src/player.js, src/collision.js).",
+    "edit": true,
+    "paths": [
+      "src/",
+      "style.css",
+      "index.html"
+    ],
+    "models": [
+      "opencode/deepseek-v4.1-flash-free",
+      "opencode/mimo-v2.6-flash-free",
+      "openrouter/cohere/north-mini-code:free",
+      "opencode/hy4-flash-free"
+    ]
+  },
+  "threejs-engineer": {
+    "title": "Three.js Engineer",
+    "focus": "Rendering, shaders, materials, lighting, LOD.",
+    "edit": true,
+    "paths": [
+      "src/",
+      "style.css",
+      "index.html"
+    ],
+    "models": [
+      "opencode/deepseek-v4.1-flash-free",
+      "opencode/mimo-v2.6-flash-free",
+      "openrouter/cohere/north-mini-code:free",
+      "opencode/hy4-flash-free"
+    ]
+  },
+  "vehicle-engineer": {
+    "title": "Vehicle Engineer",
+    "focus": "Driving physics, cockpit, steering, vehicle audio.",
+    "edit": true,
+    "paths": [
+      "src/",
+      "style.css",
+      "index.html"
+    ],
+    "models": [
+      "opencode/deepseek-v4.1-flash-free",
+      "opencode/mimo-v2.6-flash-free",
+      "openrouter/cohere/north-mini-code:free",
+      "opencode/hy4-flash-free"
+    ]
+  },
+  "npc-traffic-engineer": {
+    "title": "NPC & Traffic Engineer",
+    "focus": "Pedestrians, traffic, signals, avoidance (src/life.js).",
+    "edit": true,
+    "paths": [
+      "src/",
+      "style.css",
+      "index.html"
+    ],
+    "models": [
+      "opencode/deepseek-v4.1-flash-free",
+      "opencode/mimo-v2.6-flash-free",
+      "openrouter/cohere/north-mini-code:free",
+      "opencode/hy4-flash-free"
+    ]
+  },
+  "world-designer": {
+    "title": "World Designer",
+    "focus": "City layout, buildings, park, props (src/world.js, src/tower.js).",
+    "edit": true,
+    "paths": [
+      "src/",
+      "style.css",
+      "index.html"
+    ],
+    "models": [
+      "opencode/deepseek-v4.1-flash-free",
+      "opencode/mimo-v2.6-flash-free",
+      "openrouter/cohere/north-mini-code:free",
+      "opencode/hy4-flash-free"
+    ]
+  },
+  "ai-engineer": {
+    "title": "AI Engineer",
+    "focus": "In-game behaviour logic. No external AI calls and no keys in the game.",
+    "edit": true,
+    "paths": [
+      "src/",
+      "style.css",
+      "index.html"
+    ],
+    "models": [
+      "opencode/deepseek-v4.1-flash-free",
+      "opencode/mimo-v2.6-flash-free",
+      "openrouter/cohere/north-mini-code:free",
+      "opencode/hy4-flash-free"
+    ]
+  },
+  "performance-engineer": {
+    "title": "Performance Engineer",
+    "focus": "Draw calls, memory, frame time.",
+    "edit": true,
+    "paths": [
+      "src/",
+      "style.css",
+      "index.html"
+    ],
+    "models": [
+      "opencode/deepseek-v4.1-flash-free",
+      "opencode/mimo-v2.6-flash-free",
+      "openrouter/cohere/north-mini-code:free",
+      "opencode/hy4-flash-free"
+    ]
+  },
+  "ui-ux-designer": {
+    "title": "UI/UX Designer",
+    "focus": "HUD, menus, settings, Persian RTL text, mobile layout.",
+    "edit": true,
+    "paths": [
+      "src/",
+      "style.css",
+      "index.html"
+    ],
+    "models": [
+      "opencode/deepseek-v4.1-flash-free",
+      "opencode/mimo-v2.6-flash-free",
+      "openrouter/cohere/north-mini-code:free",
+      "opencode/hy4-flash-free"
+    ]
+  },
+  "qa-engineer": {
+    "title": "QA Engineer",
+    "focus": "Add or extend tests. Never weaken an existing assertion.",
+    "edit": true,
+    "paths": [
+      "tests/"
+    ],
+    "models": [
+      "opencode/deepseek-v4.1-flash-free",
+      "opencode/mimo-v2.6-flash-free",
+      "openrouter/cohere/north-mini-code:free",
+      "opencode/hy4-flash-free"
+    ]
+  },
+  "security-reviewer": {
+    "title": "Security Reviewer",
+    "focus": "Secrets, injection (innerHTML, eval), remote code or asset loading, unsafe storage.",
+    "edit": false,
+    "paths": [],
+    "models": [
+      "opencode/mimo-v2.6-flash-free",
+      "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free",
+      "opencode/deepseek-v4.1-flash-free"
+    ]
+  },
+  "independent-reviewer": {
+    "title": "Independent Code Reviewer",
+    "focus": "Correctness and regressions. You did not write this change.",
+    "edit": false,
+    "paths": [],
+    "models": [
+      "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free",
+      "opencode/hy4-flash-free",
+      "opencode/mimo-v2.6-flash-free",
+      "opencode/deepseek-v4.1-flash-free"
+    ]
+  }
+}

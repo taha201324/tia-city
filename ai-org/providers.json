@@ -1,0 +1,22 @@
+{
+  "providers": {
+    "opencode": { "label": "OpenCode Zen (free models)", "tier": "free", "enabled": true, "keyEnv": "OPENCODE_API_KEY", "keyOptional": true, "modelSuffix": "-free", "minIntervalMs": 5000,
+      "models": ["deepseek-v4.1-flash-free", "mimo-v2.6-flash-free", "hy4-flash-free"],
+      "note": "Limited-time models; the list changes. Only OpenCode itself may call them." },
+    "openrouter": { "label": "OpenRouter (:free models)", "tier": "free", "enabled": true, "keyEnv": "OPENROUTER_API_KEY", "modelSuffix": ":free", "minIntervalMs": 3500,
+      "models": ["nvidia/nemotron-3-ultra-550b-a55b:free", "cohere/north-mini-code:free"],
+      "note": "20 req/min, 50 req/day without purchased credits." },
+    "groq": { "label": "Groq (free plan)", "tier": "free", "enabled": false, "keyEnv": "GROQ_API_KEY", "minIntervalMs": 7000,
+      "models": ["openai/gpt-oss-120b", "qwen/qwen3.8-27b"],
+      "note": "Off by default: 8K tokens/min is likely too small for agent runs. Keep the account without billing." },
+    "google": { "label": "Google Gemini API (free tier)", "tier": "free", "enabled": false, "keyEnv": "GOOGLE_GENERATIVE_AI_API_KEY", "minIntervalMs": 7000,
+      "models": ["gemini-3.8-flash", "gemini-3.5-flash-lite"],
+      "note": "Iran is not an available region. Enable only if your account is eligible and has no billing." },
+    "openai": { "label": "OpenAI (ChatGPT) API", "tier": "paid", "enabled": false, "keyEnv": "OPENAI_API_KEY", "models": ["gpt-5.6"], "note": "Paid. Iran is not a supported country." },
+    "anthropic": { "label": "Claude API", "tier": "paid", "enabled": false, "keyEnv": "ANTHROPIC_API_KEY", "models": ["claude-sonnet-5-5"], "note": "Paid. Iran is not a supported country." },
+    "deepseek": { "label": "DeepSeek API", "tier": "paid", "enabled": false, "keyEnv": "DEEPSEEK_API_KEY", "models": ["deepseek-flash"], "note": "Paid API." },
+    "alibaba": { "label": "Qwen API (Alibaba Model Studio)", "tier": "paid", "enabled": false, "keyEnv": "DASHSCOPE_API_KEY", "models": ["qwen3-coder-flash"], "note": "Only a time-limited trial quota, then paid." }
+  },
+  "unsupported": { "freebuff": "No public API of its own; interactive ad-funded client only. Not integrated." },
+  "limits": { "maxCallsPerRun": 10, "callTimeoutMs": 600000 }
+}
