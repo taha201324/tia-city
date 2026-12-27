@@ -1,5 +1,6 @@
 // One module name per line. Each name is a file src/gfx/<name>.js.
 export const ENABLED = [
   'rooftops',
-  'lamp-glow'
+  'lamp-glow',
+  'rooftop-antennas'
 ];
