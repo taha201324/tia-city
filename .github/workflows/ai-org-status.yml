@@ -16,6 +16,13 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm install -g opencode-ai@1.19.6
+      - name: List the model ids OpenCode knows
+        env:
+          OPENROUTER_API_KEY: x
+          MISTRAL_API_KEY: x
+        run: |
+          opencode models openrouter | grep ':free$' || true
+          opencode models mistral || true
       - name: Test each enabled free provider with one real call
         env:
           TIA_DISABLED_PROVIDERS: ${{ vars.TIA_DISABLED_PROVIDERS }}

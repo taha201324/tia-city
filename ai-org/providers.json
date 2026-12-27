@@ -110,8 +110,9 @@
       "keyEnv": "MISTRAL_API_KEY",
       "minIntervalMs": 1500,
       "models": [
-        "codestral-latest",
-        "mistral-medium-latest"
+        "mistral-large-latest",
+        "mistral-small-latest",
+        "codestral-latest"
       ],
       "note": "Free plan content may be used for training."
     },
@@ -130,14 +131,14 @@
     "sambanova": {
       "label": "SambaNova (free tier)",
       "tier": "free",
-      "enabled": true,
+      "enabled": false,
       "keyEnv": "SAMBANOVA_API_KEY",
       "minIntervalMs": 4000,
       "models": [
         "gpt-oss-120b",
         "MiniMax-M3.1-Flash"
       ],
-      "note": "About 20 requests a day per model. No payment method on the account."
+      "note": "Returned 402 payment method required on 2026-12-27; disabled by the free-only policy."
     },
     "openai": {
       "label": "OpenAI (ChatGPT) API",
