@@ -1,0 +1,25 @@
+
+> tia-city@0.2.0 test:tower
+> node tests/tower.mjs
+
+[PASS] TIA LAB tower exists in the city — {"x":105,"z":105}
+[PASS] Tower has lobby and ten science floors — 11
+[PASS] Tower has forty interactive laboratories — 40
+[PASS] Player can walk through the main door into the tower lobby — {"inside":true,"enteredAt":3.1166666666666667,"baseY":0,"floor":0,"colliders":27}
+[PASS] Lobby has real wall and prop colliders — 27
+[PASS] Entering TIA LAB immediately hides all city buildings and the skyline — {"inside":true,"cityMode":{"active":true,"visibleBuildingCells":0,"skylineVisible":false},"visibleSkyline":false}
+[PASS] Elevator reaches all ten science floors — 1,2,3,4,5,6,7,8,9,10
+[PASS] Each floor has a vertical level and colliders — [[1,7,22],[2,14,22],[3,21,22],[4,28,22],[5,35,22],[6,42,22],[7,49,22],[8,56,22],[9,63,22],[10,70,22]]
+[PASS] Each floor has four laboratories — 4,4,4,4,4,4,4,4,4,4
+[PASS] Elevator cabin physically travels to the selected floor — {"floor":6,"carY":42,"moving":false,"door":-4.45}
+[PASS] Public corridor cannot trigger stair traversal or a floor drop — {"floor":3,"baseY":21,"opaqueDoor":true,"founderClear":true,"doorCount":1}
+[PASS] Stairwell uses one opaque public door and does not overlap the founder display — {"floor":3,"baseY":21,"opaqueDoor":true,"founderClear":true,"doorCount":1}
+[PASS] Player climbs the enclosed right-hand stair flight to the next landing — {"before":3,"after":4,"y":28,"x":93,"z":100.45}
+[PASS] Player descends the enclosed left-hand stair flight to the previous floor — {"floor":3,"y":21,"x":89}
+[PASS] Laboratory interaction opens a real experiment panel — {"message":"حرکت پرتابه","open":true,"panelVisible":true,"title":"حرکت پرتابه","experiment":317,"lab":"حرکت پرتابه"}
+[PASS] Laboratory panel closes cleanly
+[PASS] Player can walk back out to the city — {"inside":false,"leftAt":0.8666666666666667,"baseY":0,"z":135,"colliders":579}
+[PASS] Exiting TIA LAB restores city buildings and skyline — {"active":false,"visibleBuildingCells":15,"skylineVisible":true}
+[PASS] No console or page errors
+
+Tower summary: {"passed":19,"failed":0}
