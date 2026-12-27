@@ -102,6 +102,7 @@ jobs:
           sleep 3
           npm run test:smoke
           node tests/gfx.mjs
+          node tests/features.mjs
           for f in tests/*.test.mjs; do if [ -e "$f" ]; then node --test "$f"; fi; done
 
   review:
@@ -215,8 +216,8 @@ jobs:
           if ! grep -q '"approved":true' "$RUNNER_TEMP/report/verdict.json"; then
             echo "::warning::Reviewers did not approve; nothing pushed."; exit 0
           fi
-          outside=$(git apply --numstat "$patch" | cut -f3 | grep -v '^src/gfx/' || true)
-          if [ -n "$outside" ]; then echo "::warning::Night shift may only change src/gfx/: $outside"; exit 0; fi
+          outside=$(git apply --numstat "$patch" | cut -f3 | grep -vE '^(src/(gfx|features)/|tests/[a-z0-9-]+\.test\.mjs$)' || true)
+          if [ -n "$outside" ]; then echo "::warning::Night shift may only change src/gfx/, src/features/ and tests: $outside"; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           # main may have moved (Freebuff): a conflict stops here, nothing is pushed

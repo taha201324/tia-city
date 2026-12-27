@@ -16,6 +16,7 @@ import { FirstPersonPlayer } from './player.js';
 import { CityLife, setVehiclesWet } from './life.js';
 import { TIALabTower } from './tower.js';
 import { createGfx } from './gfx/index.js';
+import { createFeatures } from './features/index.js';
 
 const SETTINGS_KEY = 'tia-city-settings-v1';
 const TIME_PRESETS = [
@@ -223,6 +224,7 @@ const treeAssetsReady = city.loadRealTrees();
 const player = new FirstPersonPlayer(camera, city.colliders);
 const life = new CityLife(scene, city.colliders);
 const gfx = createGfx({ scene, camera, city });
+const features = createFeatures({ scene, player, city, life, toast: (message) => showToast(message) });
 const pedestrianAssetsReady = life.peopleReady;
 let cityInteriorMode = false;
 player.setStaticColliders(city.colliders);
@@ -1443,6 +1445,7 @@ window.TIA_CITY_TEST = {
   openSettings,
   closeSettings,
   gfx,
+  features,
   renderOnce() {
     updateGfx(0);
     updateTreeLod(true);
@@ -1624,6 +1627,7 @@ function animate() {
   }
 
   updateGfx(delta);
+  features.update(delta, { playing: state.locked && !state.paused && !state.settingsOpen && !tower.ui.isOpen, night: state.night, weather: state.weather, hour: state.timeHours, indoors: tower.inside });
   if (!window.__TIA_CAPTURE_MODE) {
     updateTreeLod(false);
     life.cullPedestrians(camera);

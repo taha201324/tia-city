@@ -39,7 +39,8 @@
     "paths": [
       "src/",
       "style.css",
-      "index.html"
+      "index.html",
+      "tests/"
     ],
     "models": [
       "openrouter/nvidia/nemotron-3.5-super-vl:free",
@@ -63,7 +64,8 @@
     "paths": [
       "src/",
       "style.css",
-      "index.html"
+      "index.html",
+      "tests/"
     ],
     "models": [
       "openrouter/nvidia/nemotron-3.5-super-vl:free",
@@ -87,7 +89,8 @@
     "paths": [
       "src/",
       "style.css",
-      "index.html"
+      "index.html",
+      "tests/"
     ],
     "models": [
       "openrouter/nvidia/nemotron-3.5-super-vl:free",
@@ -111,7 +114,8 @@
     "paths": [
       "src/",
       "style.css",
-      "index.html"
+      "index.html",
+      "tests/"
     ],
     "models": [
       "openrouter/nvidia/nemotron-3.5-super-vl:free",
@@ -135,7 +139,8 @@
     "paths": [
       "src/",
       "style.css",
-      "index.html"
+      "index.html",
+      "tests/"
     ],
     "models": [
       "openrouter/nvidia/nemotron-3.5-super-vl:free",
@@ -159,7 +164,8 @@
     "paths": [
       "src/",
       "style.css",
-      "index.html"
+      "index.html",
+      "tests/"
     ],
     "models": [
       "openrouter/nvidia/nemotron-3.5-super-vl:free",
@@ -183,7 +189,8 @@
     "paths": [
       "src/",
       "style.css",
-      "index.html"
+      "index.html",
+      "tests/"
     ],
     "models": [
       "openrouter/nvidia/nemotron-3.5-super-vl:free",
@@ -207,7 +214,8 @@
     "paths": [
       "src/",
       "style.css",
-      "index.html"
+      "index.html",
+      "tests/"
     ],
     "models": [
       "openrouter/nvidia/nemotron-3.5-super-vl:free",
@@ -304,7 +312,8 @@
     "paths": [
       "src/",
       "style.css",
-      "index.html"
+      "index.html",
+      "tests/"
     ],
     "models": [
       "openrouter/nvidia/nemotron-3.5-super-vl:free",
@@ -328,7 +337,8 @@
     "paths": [
       "src/",
       "style.css",
-      "index.html"
+      "index.html",
+      "tests/"
     ],
     "models": [
       "openrouter/nvidia/nemotron-3.5-super-vl:free",

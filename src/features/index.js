@@ -1,0 +1,83 @@
+// Loader for self-contained game features. See src/features/README.md.
+// A feature that fails to load or throws is removed; the game keeps running.
+import * as THREE from 'three';
+import { ENABLED } from './enabled.js';
+
+const SAVE_KEY = 'tia-city-save-v1';
+
+function createStore() {
+  let data = {};
+  try { data = JSON.parse(localStorage.getItem(SAVE_KEY)) || {}; } catch {}
+  return {
+    get: (key, fallback) => (key in data ? data[key] : fallback),
+    set(key, value) {
+      data[key] = value;
+      try { localStorage.setItem(SAVE_KEY, JSON.stringify(data)); } catch {}
+    }
+  };
+}
+
+export function createFeatures({ scene, player, city, life, toast, names = ENABLED }) {
+  const hud = document.createElement('div');
+  hud.id = 'features';
+  (document.querySelector('#hud') || document.body).appendChild(hud);
+  const keys = new Map();
+  const listeners = new Map();
+  const modules = [];
+  const errors = [];
+  let active = false;
+
+  const game = {
+    THREE, scene, player, city, life, toast, hud,
+    save: createStore(),
+    // shared between features, e.g. the mission target shown on the minimap
+    shared: {},
+    onKey: (code, handler) => keys.set(code, handler),
+    on: (event, handler) => listeners.set(event, [...(listeners.get(event) || []), handler]),
+    emit: (event, detail) => (listeners.get(event) || []).forEach((handler) => handler(detail))
+  };
+
+  const fail = (name, error) => {
+    errors.push(name + ': ' + (error?.message || error));
+    console.warn('feature disabled:', name, error);
+  };
+
+  addEventListener('keydown', (event) => {
+    if (!active || event.repeat) return;
+    try { keys.get(event.code)?.(); } catch (error) { fail(event.code, error); }
+  });
+
+  const ready = (async () => {
+    for (const name of names) {
+      try {
+        const module = await import('./' + name + '.js');
+        modules.push({ name, instance: module.create(game) || {} });
+      } catch (error) {
+        fail(name, error);
+      }
+    }
+  })();
+
+  return {
+    game,
+    errors,
+    modules,
+    ready,
+    update(delta, state) {
+      active = state.playing;
+      // visual tests keep their baseline
+      hud.hidden = Boolean(window.__TIA_CAPTURE_MODE);
+      for (const object of Object.values(game.shared.objects || {})) object.visible = !hud.hidden && !state.indoors;
+      if (!active || hud.hidden) return;
+      for (let i = modules.length - 1; i >= 0; i--) {
+        const { name, instance } = modules[i];
+        try {
+          instance.update?.(delta, state);
+        } catch (error) {
+          modules.splice(i, 1);
+          fail(name, error);
+        }
+      }
+    }
+  };
+}
