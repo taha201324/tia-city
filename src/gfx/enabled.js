@@ -5,5 +5,6 @@ export const ENABLED = [
   'rooftop-antennas',
   'water-towers-pipes',
   'street-planters',
-  'manholes'
+  'manholes',
+  'bus-stop-lights'
 ];
