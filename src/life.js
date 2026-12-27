@@ -1106,15 +1106,24 @@ export class CityLife {
     const speed = vehicle.driveSpeed;
 
     if (braking) {
-      vehicle.driveSpeed = THREE.MathUtils.damp(vehicle.driveSpeed, 0, 9, delta);
+      // Hand/foot brake: progressive deceleration from ~9 m/s² at walking pace to ~18 m/s² at top speed.
+      const brakeForce = 9 + Math.abs(speed) * 0.3;
+      vehicle.driveSpeed -= Math.sign(speed) * Math.min(Math.abs(speed), brakeForce * delta);
     } else if (forward > 0) {
-      const boost = speed < 0 ? 14 : 7.6 * (1 - Math.min(Math.abs(speed) / 32, 0.82));
+      // Engine torque fades with speed; reversing first brakes the backward roll out.
+      const boost = speed < 0 ? 14 : 7.4 * (1 - Math.min(speed / 31, 0.9));
       vehicle.driveSpeed += boost * delta;
     } else if (forward < 0) {
-      if (speed > 0.4) vehicle.driveSpeed -= 13 * delta;
-      else vehicle.driveSpeed -= 4.6 * delta;
+      if (speed > 0.4) {
+        // S while rolling forward is a service brake that gets stronger with speed.
+        vehicle.driveSpeed = Math.max(0, vehicle.driveSpeed - (7 + speed * 0.35) * delta);
+      } else {
+        vehicle.driveSpeed -= 4.4 * delta;
+      }
     } else {
-      vehicle.driveSpeed = THREE.MathUtils.damp(vehicle.driveSpeed, 0, 0.75, delta);
+      // Coasting: rolling resistance plus aerodynamic drag (gentler at low speed, more at high speed).
+      const drag = Math.abs(speed) > 0.05 ? 0.4 + Math.abs(speed) * 0.045 : 0;
+      vehicle.driveSpeed -= Math.sign(speed) * Math.min(Math.abs(speed), drag * delta);
     }
     vehicle.driveSpeed = THREE.MathUtils.clamp(vehicle.driveSpeed, -7.5, 29);
 

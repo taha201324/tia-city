@@ -168,19 +168,27 @@ export class FirstPersonPlayer {
       const worldX = vehicle.group.position.x + seatX * cos + seatZ * sin;
       const worldZ = vehicle.group.position.z - seatX * sin + seatZ * cos;
       const speed = Math.abs(vehicle.driveSpeed);
-      const rumble = Math.sin(this.driveTime * 19) * Math.min(speed / 28, 1) * 0.006 + Math.sin(this.driveTime * 7.3) * 0.003;
+      const speedFactor = Math.min(speed / 29, 1);
+      const rumble = Math.sin(this.driveTime * 19) * Math.min(speed / 28, 1) * 0.006 + Math.sin(this.driveTime * 7.3) * 0.003
+        + Math.sin(this.driveTime * 31) * speedFactor * speedFactor * 0.0035;
       this.position.set(vehicle.group.position.x, 0, vehicle.group.position.z);
-      this.camera.position.set(worldX, (vehicle.isBus ? 1.95 : 1.34) + rumble, worldZ);
+      // Subtle lateral weight transfer and roof sway at speed make the cockpit feel alive.
+      const sway = Math.sin(this.driveTime * 3.7) * speedFactor * 0.006;
+      this.camera.position.set(worldX + sway * cos, (vehicle.isBus ? 1.95 : 1.34) + rumble, worldZ - sway * sin);
       this.driveTime += delta;
       if (locked) this.driveLookYaw = THREE.MathUtils.damp(this.driveLookYaw, 0, 1.8, delta);
       this.yaw = heading + Math.PI + this.driveLookYaw;
-      const roll = -vehicle.steerAngle * Math.min(speed / 13, 1) * 0.16;
-      const pitchShift = THREE.MathUtils.clamp((vehicle.driveSpeed - (this.lastDriveSpeed || 0)) / Math.max(delta, 0.001) * -0.004, -0.03, 0.03);
+      // Damped roll from steering and pitch from acceleration/braking (brake dive, acceleration squat).
+      const targetRoll = -vehicle.steerAngle * Math.min(speed / 15, 1) * 0.14;
+      const accel = (vehicle.driveSpeed - (this.lastDriveSpeed ?? vehicle.driveSpeed)) / Math.max(delta, 0.001);
+      const targetPitch = THREE.MathUtils.clamp(-accel * 0.0022, -0.035, 0.035);
+      this.cockpitRoll = THREE.MathUtils.damp(this.cockpitRoll || 0, targetRoll, 6, delta);
+      this.cockpitPitch = THREE.MathUtils.damp(this.cockpitPitch || 0, targetPitch, 5, delta);
       this.lastDriveSpeed = vehicle.driveSpeed;
       this.camera.rotation.order = 'YXZ';
       this.camera.rotation.y = this.yaw;
-      this.camera.rotation.x = this.pitch + pitchShift;
-      this.camera.rotation.z = roll;
+      this.camera.rotation.x = this.pitch + this.cockpitPitch;
+      this.camera.rotation.z = this.cockpitRoll;
       return;
     }
 
