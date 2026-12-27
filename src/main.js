@@ -9,6 +9,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { SSAOPass } from 'three/addons/postprocessing/SSAOPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { buildCity } from './world.js';
 import { FirstPersonPlayer } from './player.js';
@@ -294,6 +295,7 @@ let elapsed = 0;
 let lastFrame = performance.now();
 const keys = new Set();
 let composer = null;
+let smaaPass = null;
 let ssaoPass = null;
 let bloomPass = null;
 let lastEnvIndex = -1;
@@ -667,6 +669,8 @@ function createPostProcessing() {
     bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.1, 0.42, 0.86);
     composer.addPass(bloomPass);
     composer.addPass(new OutputPass());
+    smaaPass = new SMAAPass(innerWidth, innerHeight);
+    composer.addPass(smaaPass);
     lensPass = new ShaderPass(LENS_SHADER);
     composer.addPass(lensPass);
   } catch (error) {
@@ -676,6 +680,7 @@ function createPostProcessing() {
     godRayPass = null;
     lensPass = null;
     bloomPass = null;
+    smaaPass = null;
   }
 }
 
