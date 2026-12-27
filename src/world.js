@@ -184,10 +184,48 @@ function makeSurfaceTexture(kind, variant = 0) {
         context.fillRect(Math.random() * size, Math.random() * size, 1 + Math.random() * 2, 2 + Math.random() * 5);
       }
     } else if (kind === 'facade') {
-      const bases = ['#a17d68', '#a6acab', '#bfb6a6', '#85827d'];
+      const bases = ['#a17d68', '#a6acab', '#bfb6a6', '#85827d', '#9a8a76', '#6f7f86'];
       context.fillStyle = bases[variant % bases.length];
       context.fillRect(0, 0, size, size);
-      if (variant === 0) {
+      if (variant === 4) {
+        // Warm ashlar stone courses with staggered vertical joints.
+        for (let row = 0; row < 10; row++) {
+          const y = row * 102.4;
+          context.fillStyle = row % 2 ? 'rgba(225,214,196,.1)' : 'rgba(56,48,40,.09)';
+          context.fillRect(0, y, size, 102.4);
+          context.strokeStyle = 'rgba(52,44,38,.34)';
+          context.lineWidth = 3;
+          context.beginPath(); context.moveTo(0, y); context.lineTo(size, y); context.stroke();
+          const offset = row % 2 ? 0 : 128;
+          for (let x = offset; x <= size; x += 256) {
+            context.beginPath(); context.moveTo(x, y); context.lineTo(x, y + 102.4); context.stroke();
+          }
+        }
+        for (let i = 0; i < 1600; i++) {
+          const shade = 120 + Math.random() * 80;
+          context.fillStyle = 'rgba(' + shade + ',' + (shade - 8) + ',' + (shade - 22) + ',.1)';
+          context.fillRect(Math.random() * size, Math.random() * size, 2 + Math.random() * 8, 2 + Math.random() * 4);
+        }
+      } else if (variant === 5) {
+        // Dark blue-grey vertical cladding panels with narrow shadow joints.
+        for (let col = 0; col < 8; col++) {
+          context.fillStyle = col % 2 ? 'rgba(20,30,38,.16)' : 'rgba(190,210,224,.08)';
+          context.fillRect(col * 128, 0, 128, size);
+          context.fillStyle = 'rgba(14,20,26,.4)';
+          context.fillRect(col * 128, 0, 5, size);
+          context.fillStyle = 'rgba(210,225,235,.09)';
+          context.fillRect(col * 128 + 5, 0, 3, size);
+        }
+        for (let y = 0; y < size; y += 170) {
+          context.fillStyle = 'rgba(12,18,24,.32)';
+          context.fillRect(0, y, size, 4);
+        }
+        for (let i = 0; i < 1800; i++) {
+          const shade = 90 + Math.random() * 90;
+          context.fillStyle = 'rgba(' + shade + ',' + (shade + 10) + ',' + (shade + 18) + ',.08)';
+          context.fillRect(Math.random() * size, Math.random() * size, 2 + Math.random() * 6, 2 + Math.random() * 10);
+        }
+      } else if (variant === 0) {
         const brickColors = ['#9b7866', '#a4826d', '#876857', '#b18b75', '#8e6e5f', '#a17c68'];
         for (let row = 0; row < 32; row++) {
           const offset = row % 2 ? 0 : -48;
@@ -325,7 +363,7 @@ function makeNormalMapFromCanvas(sourceInput, strength = 2.5) {
 
 function buildWindowAtlas(lit) {
   const columns = 4;
-  const rows = 2;
+  const rows = 3;
   const cell = 128;
   const canvas = document.createElement('canvas');
   canvas.width = cell * columns;
@@ -343,7 +381,7 @@ function buildWindowAtlas(lit) {
       if (lit) {
         context.fillStyle = '#000000';
         context.fillRect(x, y, cell, cell);
-        const warmth = ['#ffd58a', '#ffc46b', '#ffe2ad', '#f7b65a', '#ffd089', '#e8b06a', '#ffe7bd', '#ffcf7e'][variant % 8];
+        const warmth = ['#ffd58a', '#ffc46b', '#ffe2ad', '#f7b65a', '#ffd089', '#e8b06a', '#ffe7bd', '#ffcf7e', '#ffda9c', '#f9be78', '#ffe9c4', '#e6a860'][variant % 12];
         context.fillStyle = warmth;
         context.fillRect(x + 12, y + 12, cell - 24, cell - 24);
         const gradient = context.createLinearGradient(x, y, x, y + cell);
@@ -376,8 +414,8 @@ function buildWindowAtlas(lit) {
         context.fillStyle = frame;
         context.fillRect(x, y, cell, cell);
         const glass = context.createLinearGradient(x, y, x + cell, y + cell);
-        const top = ['#93b8cf', '#7ea5c0', '#a3c4d6', '#6e94b0'][variant % 4];
-        const bottom = ['#3b5a71', '#335068', '#46657c', '#2c465c'][variant % 4];
+        const top = ['#93b8cf', '#7ea5c0', '#a3c4d6', '#6e94b0', '#8fb0b8', '#9cbfd8', '#7598ad', '#b0c8d2'][variant % 8];
+        const bottom = ['#3b5a71', '#335068', '#46657c', '#2c465c', '#355259', '#3f6178', '#2d4757', '#45636d'][variant % 8];
         glass.addColorStop(0, top);
         glass.addColorStop(0.55, bottom);
         glass.addColorStop(1, '#263d4f');
@@ -388,7 +426,7 @@ function buildWindowAtlas(lit) {
         context.fillRect(x + 12, y + 12, cell - 24, 16);
         context.fillStyle = 'rgba(214,200,176,.16)';
         context.fillRect(x + 12, y + 28, cell - 24, cell - 60);
-        const room = variant % 3;
+        const room = variant % 4;
         if (room === 0) {
           context.fillStyle = ['rgba(150,70,64,.6)', 'rgba(70,96,140,.6)', 'rgba(196,170,110,.6)', 'rgba(90,130,98,.6)'][variant % 4];
           context.fillRect(x + 12, y + 12, 24, cell - 30);
@@ -396,13 +434,22 @@ function buildWindowAtlas(lit) {
         } else if (room === 1) {
           context.fillStyle = 'rgba(232,230,220,.5)';
           for (let slat = 0; slat < 8; slat++) context.fillRect(x + 12, y + 14 + slat * 6, cell - 24, 3);
-        } else {
+        } else if (room === 2) {
           context.fillStyle = 'rgba(30,26,24,.55)';
           context.fillRect(x + 22, y + 82, 40, 24);
           context.fillRect(x + 74, y + 66, 6, 40);
           context.beginPath();
           context.arc(x + 77, y + 62, 11, 0, Math.PI * 2);
           context.fill();
+        } else {
+          // Open venetian blinds and a warm desk lamp in the corner.
+          context.fillStyle = 'rgba(228,224,212,.42)';
+          for (let slat = 0; slat < 5; slat++) context.fillRect(x + 12, y + 16 + slat * 8, cell - 24, 4);
+          const deskLamp = context.createRadialGradient(x + 96, y + 70, 1, x + 96, y + 70, 28);
+          deskLamp.addColorStop(0, 'rgba(255,236,190,.75)');
+          deskLamp.addColorStop(1, 'rgba(255,236,190,0)');
+          context.fillStyle = deskLamp;
+          context.fillRect(x + 64, y + 40, 56, 58);
         }
         context.fillStyle = 'rgba(255,255,255,.13)';
         context.beginPath();
@@ -625,7 +672,7 @@ export function buildCity(scene) {
   const concreteNormal = makeNormalMapFromCanvas(concreteCanvas, 2.4);
   const grassTexture = makeSurfaceTexture('grass');
   const grassNormal = makeNormalMapFromCanvas(grassTexture, 1.2);
-  const facadeTextures = [0, 1, 2, 3].map(index => {
+  const facadeTextures = [0, 1, 2, 3, 4, 5].map(index => {
     const map = makeSurfaceTexture('facade', index);
     return { map, normal: makeNormalMapFromCanvas(map.image, 1.6), rough: makeRoughnessMapFromCanvas(map.image, 0.74, 0.26, true) };
   });
@@ -645,7 +692,9 @@ export function buildCity(scene) {
     facade1: new THREE.MeshStandardMaterial({ map: facadeTextures[1].map, normalMap: facadeTextures[1].normal, normalScale: new THREE.Vector2(0.4, 0.4), roughnessMap: facadeTextures[1].rough, roughness: 0.82, metalness: 0.08, vertexColors: true }),
     facade2: new THREE.MeshStandardMaterial({ map: facadeTextures[2].map, normalMap: facadeTextures[2].normal, normalScale: new THREE.Vector2(0.4, 0.4), roughnessMap: facadeTextures[2].rough, roughness: 0.88, metalness: 0.01, vertexColors: true }),
     facade3: new THREE.MeshStandardMaterial({ map: facadeTextures[3].map, normalMap: facadeTextures[3].normal, normalScale: new THREE.Vector2(0.4, 0.4), roughnessMap: facadeTextures[3].rough, roughness: 0.8, metalness: 0.06, vertexColors: true }),
-    window: new THREE.MeshStandardMaterial({ map: windowAtlas, roughness: 0.12, metalness: 0.42, envMapIntensity: 1.35 }),
+    facade4: new THREE.MeshStandardMaterial({ map: facadeTextures[4].map, normalMap: facadeTextures[4].normal, normalScale: new THREE.Vector2(0.5, 0.5), roughnessMap: facadeTextures[4].rough, roughness: 0.84, metalness: 0.02, vertexColors: true }),
+    facade5: new THREE.MeshStandardMaterial({ map: facadeTextures[5].map, normalMap: facadeTextures[5].normal, normalScale: new THREE.Vector2(0.45, 0.45), roughnessMap: facadeTextures[5].rough, roughness: 0.72, metalness: 0.16, vertexColors: true }),
+    window: new THREE.MeshStandardMaterial({ map: windowAtlas, roughness: 0.1, metalness: 0.46, envMapIntensity: 1.4 }),
     windowLit: new THREE.MeshStandardMaterial({ map: windowAtlas, emissiveMap: windowLitAtlas, emissive: 0xffc57a, emissiveIntensity: 0.02, roughness: 0.2, metalness: 0.25 }),
     trim: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78 }),
     metal: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.46, metalness: 0.68 }),
@@ -703,10 +752,10 @@ export function buildCity(scene) {
   const trimColor = new THREE.Color(0xd9d5ca);
   const metalColor = new THREE.Color(0x39444c);
 
-  function facadeKey(variant) { return 'facade' + (variant % 4); }
+  function facadeKey(variant) { return 'facade' + (variant % 6); }
 
   function addBuilding(batch, farBatch, x, z, width, depth, height, index, sx, sz, side) {
-    const variant = index % 4;
+    const variant = index % 6;
     const facadeColor = new THREE.Color(facadeColors[index % facadeColors.length]);
     const wallTile = FACADE_TILE;
 
@@ -1087,7 +1136,7 @@ export function buildCity(scene) {
           }
         }
       }
-      const castKeys = new Set(['facade0', 'facade1', 'facade2', 'facade3', 'trim', 'metal', 'awning', 'hedge', 'wood', 'entrance', 'curb']);
+      const castKeys = new Set(['facade0', 'facade1', 'facade2', 'facade3', 'facade4', 'facade5', 'trim', 'metal', 'awning', 'hedge', 'wood', 'entrance', 'curb']);
       const nearGroup = nearBatch.build(materials, castKeys);
       const farGroup = farBatch.build(materials, new Set());
       farGroup.visible = false;
