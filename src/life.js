@@ -146,31 +146,38 @@ function getWheelGeometry(radius, width) {
 
 const CAR_SHARED_MATERIALS = {
   trim: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.35 }),
-  glass: new THREE.MeshPhysicalMaterial({ color: 0x2a4257, roughness: 0.06, metalness: 0.25, transparent: true, opacity: 0.42, depthWrite: false, clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 1.5 }),
+  glass: new THREE.MeshPhysicalMaterial({ color: 0x1f3345, roughness: 0.04, metalness: 0.1, transparent: true, opacity: 0.5, depthWrite: false, ior: 1.5, specularIntensity: 1, reflectivity: 0.7, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.8 }),
   wheels: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.3 }),
   hub: new THREE.MeshStandardMaterial({ color: 0x2a3036, roughness: 0.5, metalness: 0.5 })
 };
 
 const paintMaterialCache = new Map();
+const kenneyPaintMaterials = [];
 // Rain: wet paint is glossier and reflects the environment more (clearcoat water film).
 export function setVehiclesWet(wet) {
   for (const material of paintMaterialCache.values()) {
-    material.roughness = wet ? 0.18 : 0.3;
-    material.clearcoatRoughness = wet ? 0.04 : 0.12;
-    material.envMapIntensity = wet ? 2.0 : 1.35;
+    material.roughness = wet ? 0.14 : 0.26;
+    material.clearcoatRoughness = wet ? 0.03 : 0.08;
+    material.envMapIntensity = wet ? 2.2 : 1.5;
   }
-  CAR_SHARED_MATERIALS.glass.envMapIntensity = wet ? 2.2 : 1.5;
+  for (const material of kenneyPaintMaterials) {
+    material.roughness = wet ? 0.16 : 0.3;
+    material.clearcoatRoughness = wet ? 0.04 : 0.1;
+    material.envMapIntensity = wet ? 2.2 : 1.5;
+  }
+  CAR_SHARED_MATERIALS.glass.envMapIntensity = wet ? 2.4 : 1.8;
 }
 
 function getPaintMaterial(color) {
   if (!paintMaterialCache.has(color)) {
     paintMaterialCache.set(color, new THREE.MeshPhysicalMaterial({
       color,
-      roughness: 0.3,
-      metalness: 0.45,
-      clearcoat: 0.9,
-      clearcoatRoughness: 0.12,
-      envMapIntensity: 1.35
+      roughness: 0.26,
+      metalness: 0.5,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.08,
+      envMapIntensity: 1.5,
+      reflectivity: 0.7
     }));
   }
   return paintMaterialCache.get(color);
@@ -887,8 +894,25 @@ export class CityLife {
       for (const { gltf } of loaded) {
         gltf.scene.traverse(object => {
           if (!object.isMesh) return;
+          // Kenney vehicles use one colour-map texture per model; the body gets a glossy clearcoat paint layer.
+          if (/^body$/i.test(object.name)) {
+            const source = object.material;
+            const paint = new THREE.MeshPhysicalMaterial({
+              map: source.map || null,
+              color: 0xffffff,
+              roughness: 0.3,
+              metalness: 0.35,
+              clearcoat: 0.9,
+              clearcoatRoughness: 0.1,
+              envMapIntensity: 1.5,
+              side: THREE.FrontSide
+            });
+            object.material = paint;
+            kenneyPaintMaterials.push(paint);
+            return;
+          }
           for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
-            material.roughness = 0.55; material.metalness = 0.12; material.envMapIntensity = 1.2; material.side = THREE.FrontSide;
+            material.roughness = 0.68; material.metalness = 0.12; material.envMapIntensity = 1.05; material.side = THREE.FrontSide;
           }
         });
       }
