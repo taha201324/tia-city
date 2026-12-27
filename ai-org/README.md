@@ -6,7 +6,7 @@
 
 `Actions → AI Organisation - run task` و نوشتن وظیفه (فارسی یا انگلیسی):
 
-1. **implement** — Technical Director برنامه می‌ریزد و یک مهندس را انتخاب می‌کند (برای کار پیچیده، Lead Architect هم طرح می‌دهد). مهندس فایل‌ها را ویرایش می‌کند.
+1. **implement** — Technical Director برنامه می‌ریزد و یک مهندس را انتخاب می‌کند (برای کار پیچیده «شورای طراحی» تشکیل می‌شود: دو طرح مستقل، ترجیحاً از دو مدل، و تصمیم مدیر). مهندس فایل‌ها را ویرایش می‌کند.
 2. **test** — بدون هیچ کلیدی: syntax، type check، build، collision، smoke.
 3. **review** — Independent Reviewer و Security Reviewer، در صورت امکان با مدلی غیر از نویسنده. اگر اختلاف داشته باشند مدیر داوری می‌کند.
 4. **publish** — شاخه `ai/task-…` و Pull Request (اگر تست یا بازبینی رد شود، Draft). **ادغام همیشه با شماست.**
@@ -39,7 +39,7 @@ GitHub Models هم از ۳۰ ژوئیه ۲۰۲۶ بازنشسته شده است.
 ## Freebuff
 
 Freebuff API عمومی ندارد، پس شما آن را اجرا می‌کنید: قوانین در `FREEBUFF.md` و صف کارها در `docs/freebuff/TASKS.md` است.
-Pull Requestهای شاخه‌های `freebuff/…` بعد از تمام شدن CI خودکار با `AI Organisation - review pull request` بازبینی می‌شوند (اجرای دستی هم دارد).
+Freebuff مستقیم روی `main` کار می‌کند: هر کار یک commit جدا، فقط بعد از موفقیت تست‌ها، بدون force push.
 
 ## تنظیمات
 

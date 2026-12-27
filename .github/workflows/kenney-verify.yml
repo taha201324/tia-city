@@ -1,12 +1,10 @@
 name: Kenney vehicle verification
 
 on:
-  push:
-    branches: [feature/kenney-cc0-models]
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   verify:
@@ -37,17 +35,11 @@ jobs:
         env:
           BASE_URL: http://127.0.0.1:8000
         run: node tests/kenney-verify.mjs 2>&1 | tee /tmp/kenney-verify.log
-      - name: Publish screenshots to the qa-kenney-screenshots review branch
+      - uses: actions/upload-artifact@v4
         if: always()
-        run: |
-          rm -rf /tmp/qa && mkdir -p /tmp/qa && cp -r artifacts/kenney/. /tmp/qa/ 2>/dev/null || true
-          cp /tmp/kenney-verify.log /tmp/qa/ 2>/dev/null || true
-          printf 'Commit: %s\nRun: %s\n' "${{ github.sha }}" "${{ github.run_id }}" > /tmp/qa/COMMIT.txt
-          git config user.name "github-actions"
-          git config user.email "github-actions@users.noreply.github.com"
-          git checkout --orphan qa-kenney-screenshots
-          git rm -rf . -q
-          cp -r /tmp/qa/. .
-          git add -A
-          git commit -q -m "Kenney verification for ${{ github.sha }}"
-          git push -f origin HEAD:qa-kenney-screenshots
+        with:
+          name: kenney-verify
+          path: |
+            artifacts/kenney/
+            /tmp/kenney-verify.log
+          if-no-files-found: warn

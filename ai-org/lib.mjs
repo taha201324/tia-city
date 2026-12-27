@@ -112,7 +112,8 @@ export function createManager({ run = runOpenCode, env = process.env, cfg = conf
         } catch (e) { log.push({ role, model, error: `bad answer: ${e.message}` }); continue; }
       }
       log.push({ role, model, error: res.kind, detail: res.error });
-      if (res.kind === 'rate_limit' || res.kind === 'auth') cooled.add(provider);
+      // a silent provider would otherwise cost a full timeout again for the next role
+      if (res.kind === 'rate_limit' || res.kind === 'auth' || /timeout/i.test(res.error)) cooled.add(provider);
     }
     throw new Error(`no free model could serve ${role}: ${JSON.stringify(log.filter((l) => l.role === role))}`);
   }
