@@ -99,9 +99,9 @@ jobs:
 
   review:
     needs: [implement, test]
-    if: ${{ !cancelled() && needs.implement.result == 'success' }}
+    if: ${{ !cancelled() && needs.implement.result == 'success' && (!inputs.night_shift || needs.test.result == 'success') }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with: { ref: main, persist-credentials: false }

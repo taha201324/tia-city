@@ -95,7 +95,7 @@ export function createManager({ run = runOpenCode, env = process.env, cfg = conf
     chain.sort((a, b) => exclude.includes(a) - exclude.includes(b));
     for (const model of chain) {
       const [provider] = splitModel(model);
-      const why = blockedReason(model, env, cfg) || (cooled.has(provider) && 'provider cooling down');
+      const why = blockedReason(model, env, cfg) || (cooled.has(provider) && 'provider cooling down') || (cooled.has(model) && 'model timed out earlier');
       if (why) { log.push({ role, model, skipped: why }); continue; }
       if (calls >= cfg.limits.maxCallsPerRun) throw new Error(`call budget (${cfg.limits.maxCallsPerRun}) exhausted`);
       const wait = (lastCall[provider] ?? -Infinity) + (cfg.providers[provider].minIntervalMs ?? 0) - Date.now();
@@ -112,8 +112,9 @@ export function createManager({ run = runOpenCode, env = process.env, cfg = conf
         } catch (e) { log.push({ role, model, error: `bad answer: ${e.message}` }); continue; }
       }
       log.push({ role, model, error: res.kind, detail: res.error });
-      // a silent provider would otherwise cost a full timeout again for the next role
-      if (res.kind === 'rate_limit' || res.kind === 'auth' || /timeout/i.test(res.error)) cooled.add(provider);
+      if (res.kind === 'rate_limit' || res.kind === 'auth') cooled.add(provider);
+      // one slow model says nothing about the provider's other models
+      if (/timeout/i.test(res.error)) cooled.add(model);
     }
     throw new Error(`no free model could serve ${role}: ${JSON.stringify(log.filter((l) => l.role === role))}`);
   }

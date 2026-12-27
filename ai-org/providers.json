@@ -23,7 +23,6 @@
       "modelSuffix": ":free",
       "minIntervalMs": 3500,
       "models": [
-        "nvidia/nemotron-3-ultra-550b-a55b:free",
         "cohere/north-mini-code:free"
       ],
       "note": "20 req/min, 50 req/day without purchased credits."
@@ -125,7 +124,7 @@
     "freebuff": "No public API of its own; interactive ad-funded client only. Not integrated."
   },
   "limits": {
-    "maxCallsPerRun": 10,
-    "callTimeoutMs": 600000
+    "maxCallsPerRun": 14,
+    "callTimeoutMs": 420000
   }
 }

@@ -46,6 +46,16 @@ test('rate limit cools the provider and falls back to another', async () => {
   assert.equal(seen.filter((s) => s.startsWith('opencode/')).length, 1);
 });
 
+test('a timeout cools only that model', async () => {
+  const seen = [];
+  const m = createManager({
+    env: {}, sleep: async () => {},
+    run: async ({ model }) => { seen.push(model); return seen.length === 1 ? { ok: false, kind: 'network', error: 'timeout' } : { ok: true, text: 'x' }; },
+  });
+  assert.match((await m.ask('gameplay-engineer', 'x')).model, /^opencode\//);
+  assert.notEqual(seen[0], seen[1]);
+});
+
 test('call budget is enforced', async () => {
   const cfg = structuredClone(config);
   cfg.limits.maxCallsPerRun = 1;

@@ -10,7 +10,7 @@
       "zai/glm-4.7-flash",
       "groq/openai/gpt-oss-120b",
       "google/gemini-3.8-flash",
-      "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free"
+      "openrouter/cohere/north-mini-code:free"
     ]
   },
   "lead-architect": {
@@ -25,7 +25,7 @@
       "groq/openai/gpt-oss-120b",
       "opencode/hy4-flash-free",
       "google/gemini-3.8-flash",
-      "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free"
+      "openrouter/cohere/north-mini-code:free"
     ]
   },
   "gameplay-engineer": {
@@ -208,7 +208,7 @@
       "zai/glm-4.7-flash",
       "groq/openai/gpt-oss-120b",
       "google/gemini-3.8-flash",
-      "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free"
+      "openrouter/cohere/north-mini-code:free"
     ]
   },
   "independent-reviewer": {
@@ -222,7 +222,7 @@
       "opencode/deepseek-v4.1-flash-free",
       "zai/glm-4.7-flash",
       "groq/openai/gpt-oss-120b",
-      "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free",
+      "openrouter/cohere/north-mini-code:free",
       "google/gemini-3.8-flash"
     ]
   }
