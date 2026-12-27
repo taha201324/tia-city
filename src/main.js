@@ -15,6 +15,7 @@ import { buildCity } from './world.js';
 import { FirstPersonPlayer } from './player.js';
 import { CityLife, setVehiclesWet } from './life.js';
 import { TIALabTower } from './tower.js';
+import { createGfx } from './gfx/index.js';
 
 const SETTINGS_KEY = 'tia-city-settings-v1';
 const TIME_PRESETS = [
@@ -221,6 +222,7 @@ const tower = new TIALabTower(scene, city.colliders, {
 const treeAssetsReady = city.loadRealTrees();
 const player = new FirstPersonPlayer(camera, city.colliders);
 const life = new CityLife(scene, city.colliders);
+const gfx = createGfx({ scene, camera, city });
 const pedestrianAssetsReady = life.peopleReady;
 let cityInteriorMode = false;
 player.setStaticColliders(city.colliders);
@@ -1440,7 +1442,9 @@ window.TIA_CITY_TEST = {
   resumeGame,
   openSettings,
   closeSettings,
+  gfx,
   renderOnce() {
+    updateGfx(0);
     updateTreeLod(true);
     life.cullPedestrians(camera);
     updateGodRays();
@@ -1450,6 +1454,9 @@ window.TIA_CITY_TEST = {
 };
 
 // ---------- Main loop ----------
+function updateGfx(delta) {
+  gfx.update(delta, { night: state.night, hour: state.timeHours, weather: state.weather, quality: state.qualityIndex, indoors: tower.inside });
+}
 let stepTimer = 0;
 let trafficTimer = 0;
 let fovCurrent = 76;
@@ -1616,6 +1623,7 @@ function animate() {
     if (weatherLabel) weatherLabel.textContent = state.night && state.weather === 'clear' ? 'شب صاف' : WEATHER_LABELS[state.weather];
   }
 
+  updateGfx(delta);
   if (!window.__TIA_CAPTURE_MODE) {
     updateTreeLod(false);
     life.cullPedestrians(camera);

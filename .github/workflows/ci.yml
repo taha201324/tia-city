@@ -53,5 +53,7 @@ jobs:
           python3 -m http.server 8000 > /tmp/tia-city-server.log 2>&1 &
       - name: Run browser smoke test
         run: node tests/smoke.mjs
+      - name: Graphics modules test
+        run: node tests/gfx.mjs
       - name: Run WebGPU / hybrid renderer prototype test
         run: BASE_URL=http://127.0.0.1:8000 node tests/renderer-select.mjs

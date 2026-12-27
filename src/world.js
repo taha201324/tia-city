@@ -914,7 +914,8 @@ export function buildCity(scene) {
       maxX: x + width / 2 + 0.28,
       minZ: z - depth / 2 - 0.28,
       maxZ: z + depth / 2 + 0.28,
-      type: 'building'
+      type: 'building',
+      height
     });
     side.cellBuildings++;
   }
@@ -1433,7 +1434,8 @@ export function buildCity(scene) {
       minZ: bz - halfZ - 0.28,
       maxZ: bz + halfZ + 0.28,
       type: 'building',
-      source: 'skyline'
+      source: 'skyline',
+      height: bh
     });
 
     const geometry = new THREE.BoxGeometry(bw, bh, bd).toNonIndexed();
