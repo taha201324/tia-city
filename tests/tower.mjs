@@ -194,6 +194,36 @@ try {
   });
   check('Laboratory panel closes cleanly', !close.open);
 
+  const coverage = await page.evaluate(() => {
+    const t = window.TIA_CITY_TEST.tower;
+    const failed = [];
+    let rendered = 0;
+    // Previously only one lab was opened; walk all 40 so every experiment renderer is exercised.
+    for (const lab of t.labs) {
+      t.ui.openLab(lab);
+      const host = document.querySelector('#towerExperiment');
+      const text = host?.textContent?.trim().length || 0;
+      const nodes = host?.querySelectorAll('*').length || 0;
+      const controls = host?.querySelectorAll('canvas,svg,input,select,button').length || 0;
+      // Canvas-only experiments have short captions, so accept either readable text or an interactive control.
+      if (!t.ui.isOpen || !host || nodes === 0 || (controls === 0 && text < 20)) failed.push(`${lab.id}:${text}:${nodes}:${controls}`);
+      else rendered++;
+      t.ui.close();
+    }
+    t.ui.openElevator();
+    const floorButtons = document.querySelectorAll('#towerPanelContent [data-floor]').length;
+    t.ui.close();
+    const infoTexts = [];
+    for (const key of ['welcome', 'founder', 'history', 'vision', 'facilities']) {
+      t.ui.openInfo(key, key);
+      infoTexts.push(document.querySelector('#towerPanelContent')?.textContent?.trim().length || 0);
+      t.ui.close();
+    }
+    return { total: t.labs.length, rendered, failed, floorButtons, infoMin: Math.min(...infoTexts), open: t.ui.isOpen };
+  });
+  check('All 40 laboratories render a real experiment panel', coverage.total === 40 && coverage.rendered === 40 && coverage.failed.length === 0, `${coverage.rendered}/${coverage.total}` + (coverage.failed.length ? ' failed: ' + coverage.failed.slice(0, 3).join(', ') : ''));
+  check('Elevator and info panels populate with content', coverage.floorButtons === 11 && coverage.infoMin > 50 && !coverage.open, JSON.stringify({ floors: coverage.floorButtons, infoMin: coverage.infoMin, open: coverage.open }));
+
   const exit = await page.evaluate(() => {
     const game = window.TIA_CITY_TEST;
     const t = game.tower;
