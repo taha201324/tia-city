@@ -166,3 +166,9 @@
 
 ### وضعیت نهایی
 همه تست‌های محلی (build، collision+traffic، tower، smoke با timeout کافی، visual ۳۴/۳۴، baseline) موفق. کد تست‌نشده یا ضعیف‌شده‌ای push نشد. خط پایه مورد ۳ بدون تغییر باقی ماند.
+
+## مورد ۲۱ — شخصیت ماموریت‌دهنده
+
+- **تغییر:** فایل جدید `src/mission-givers.js` با ۴ عابر ثابت (کتابدار، پستچی، راهنما، دانشمند) روی پیاده‌روها، هر کدام با نشانگر شناور (کره + حلقه)؛ در `src/main.js` بارگذاری، تعامل با E (نمایش گفت‌وگوی کوتاه فارسی چرخشی)، به‌روزرسانی در حلقهٔ اصلی، و افشای `window.TIA_CITY_TEST.missionGivers`. `scripts/build.mjs` به‌روز شد.
+- **تست:** `node --check src/mission-givers.js`، `npm run build` (۲۰ ماژول)، `npm run test:collision` (8+20)، smoke ۶۵/۶۵، visual ۳۴/۳۴. draw call اقتصادی ۱۴۷ (<۲۵۰).
+- **محدودیت:** GLBها در این VM با timeout پیش‌فرض تایم‌اوت می‌خورند؛ تأیید با timeout موقت ۳۰۰۰۰۰ms.

@@ -15,6 +15,7 @@ import { buildCity } from './world.js';
 import { FirstPersonPlayer } from './player.js';
 import { CityLife, setVehiclesWet } from './life.js';
 import { TIALabTower } from './tower.js';
+import { MissionGivers } from './mission-givers.js';
 import { createGfx } from './gfx/index.js';
 import { createFeatures } from './features/index.js';
 
@@ -220,6 +221,7 @@ const tower = new TIALabTower(scene, city.colliders, {
     city.setTowerInteriorMode(cityInteriorMode);
   }
 });
+const missionGivers = new MissionGivers(scene);
 const treeAssetsReady = city.loadRealTrees();
 const player = new FirstPersonPlayer(camera, city.colliders);
 const life = new CityLife(scene, city.colliders);
@@ -1169,6 +1171,11 @@ function interact() {
     showToast('برای تعامل پیاده شو');
     return;
   }
+  const giverResult = missionGivers.interact(player.position);
+  if (giverResult) {
+    showToast(giverResult.message);
+    return;
+  }
   if (tower.inside || tower.isNearEntrance(player.position)) {
     const towerResult = tower.interact(player);
     showToast(towerResult.message);
@@ -1385,6 +1392,7 @@ window.TIA_CITY_TEST = {
   player,
   life,
   tower,
+  missionGivers,
   keys,
   audio,
   get locked() { return state.locked; },
@@ -1525,6 +1533,7 @@ function animate() {
       city.setTowerInteriorMode(cityInteriorMode);
     }
     life.update(delta, elapsed, player.position, player.isDriving);
+    missionGivers.update(delta);
     city.updateLOD(player.position);
     if (rainPoints) rainPoints.visible = state.weather === 'rain' && !tower.inside;
   }
