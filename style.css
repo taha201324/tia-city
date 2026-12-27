@@ -187,3 +187,9 @@ button:focus-visible{outline:2px solid #c0b1ff;outline-offset:3px}
 .tower-article-row b{color:#c9b8ff}
 .tower-search{width:100%;margin-bottom:10px;padding:10px 12px;border:1px solid #ffffff24;border-radius:10px;background:#ffffff0b;color:#fff;font:inherit;font-size:12px}
 @media(max-width:650px){.tower-panel{padding:10px}.tower-card{max-height:calc(100vh - 20px);border-radius:16px}.tower-head{padding:16px 16px 10px}.tower-head h2{font-size:21px}.tower-panel-content{padding:14px 16px 18px}.tower-control{grid-template-columns:1fr 1.5fr 42px}.tower-elevator-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+  .loader{animation:none!important;border-color:#a78bfa}
+  .controls button:hover,#startButton:hover,#resumeButton:hover,.tower-elevator-grid button:hover,.tower-elevator-grid button.active,.key-row kbd.active{transform:none}
+}
