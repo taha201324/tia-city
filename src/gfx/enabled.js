@@ -7,5 +7,6 @@ export const ENABLED = [
   'street-planters',
   'manholes',
   'bus-stop-lights',
-  'airplanes'
+  'airplanes',
+  'moon'
 ];
