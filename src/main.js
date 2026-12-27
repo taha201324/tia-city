@@ -51,6 +51,9 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 1));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+// Shadows are re-rendered on demand (player move / sun turn / interval), not every frame.
+renderer.shadowMap.autoUpdate = false;
+const shadowTracker = { x: Infinity, z: Infinity, dx: Infinity, dz: Infinity, timer: 0 };
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.0;
@@ -694,6 +697,9 @@ function applyQuality() {
   sun.castShadow = preset.shadows;
   sun.shadow.mapSize.set(preset.shadowSize, preset.shadowSize);
   sun.shadow.needsUpdate = true;
+  renderer.shadowMap.needsUpdate = true;
+  shadowTracker.x = Infinity;
+  shadowTracker.timer = 0;
   sun.shadow.camera.left = -preset.shadowArea;
   sun.shadow.camera.right = preset.shadowArea;
   sun.shadow.camera.top = preset.shadowArea;
@@ -1527,6 +1533,18 @@ function animate() {
   sun.target.position.set(target.x, 0, target.z);
   sun.position.set(target.x + lightDir.x * 170, Math.max(lightDir.y * 170, 22), target.z + lightDir.z * 170);
   sun.target.updateMatrixWorld();
+  // Refresh the shadow map only when it can visibly change: the player moved far enough,
+  // the sun/moon direction turned, or a short interval passed for LOD and traffic changes.
+  shadowTracker.timer += delta;
+  if (Math.hypot(target.x - shadowTracker.x, target.z - shadowTracker.z) > 1.25 || Math.hypot(lightDir.x - shadowTracker.dx, lightDir.z - shadowTracker.dz) > 0.01 || shadowTracker.timer > 0.3) {
+    sun.shadow.needsUpdate = true;
+    renderer.shadowMap.needsUpdate = true;
+    shadowTracker.x = target.x;
+    shadowTracker.z = target.z;
+    shadowTracker.dx = lightDir.x;
+    shadowTracker.dz = lightDir.z;
+    shadowTracker.timer = 0;
+  }
   clouds.position.x = target.x;
   clouds.position.z = target.z;
   cloudTexture.offset.x = (cloudTexture.offset.x + delta * (state.weather === 'clear' ? 0.0018 : 0.0045)) % 1;
