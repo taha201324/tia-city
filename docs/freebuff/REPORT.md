@@ -77,6 +77,14 @@
 - **بازبینی عکس:** Economy ظهر، نمای خیابان و نمای نزدیک خط‌کشی؛ بولاردها و شیرهای قرمز دیده می‌شوند، خط‌های زرد طول/رنگ متفاوت و چند خط محو دارند. draw call نمای خیابان ۲۱۶→۲۱۹ (+۳ instanced)؛ همچنان زیر سقف Economy.
 - **تست:** `npm run build`، `npm run test:collision` (۸/۸) و `npm run test:smoke` (۶۵/۶۵) موفق.
 
+## مورد ۱۳ — متریال رنگ و شیشه خودروها
+- **تغییر (`src/life.js`):**
+  - رنگ بدنه خودروهای رویه‌ای: `MeshPhysicalMaterial` با clearcoat کامل (۱٫۰)، clearcoatRoughness ۰٫۰۸، roughness ۰٫۲۶، metalness ۰٫۵، reflectivity ۰٫۷ و envMapIntensity ۱٫۵؛ در باران roughness ۰٫۱۴، clearcoatRoughness ۰٫۰۳ و env ۲٫۲.
+  - شیشه خودروها: رنگ تیره‌تر `0x1f3345`، opacity ۰٫۵، roughness ۰٫۰۴، ior ۱٫۵، reflectivity ۰٫۷، clearcoat ۱ با clearcoatRoughness ۰٫۰۳ و env ۱٫۸ (باران ۲٫۴).
+  - خودروهای GLB کنی: بدنه (گره `body`) با حفظ بافت `colormap` به `MeshPhysicalMaterial` براق با clearcoat ۰٫۹ تبدیل شد (roughness ۰٫۳، metalness ۰٫۳۵، env ۱٫۵) و در باران هم به‌روز می‌شود (`kenneyPaintMaterials`). چرخ و زیربدنه roughness ۰٫۶۸ گرفتند.
+- **بازبینی عکس:** نمای نزدیک خودروی GLB در کیفیت متعادل؛ بدنه کمی براق‌تر و کدرتر از پلاستیک مات قبل شد و شیشه/پنجره‌ها کنتراست و بازتاب بیشتری دارند. draw call تغییر نکرد (۶۴۵).
+- **تست:** `npm run build`، `npm run test:collision` (۸/۸) و `npm run test:smoke` (۶۵/۶۵) موفق.
+
 ## مورد ۱۴ — حرکت طبیعی‌تر عابران و انتقال نرم انیمیشن
 - **تغییر (`src/life.js`):**
   - به‌جای سوییچ یک‌باره وزن‌های `walkAction`/`idleAction`، برای هر عابر `walkBlend` نگه داشته می‌شود و در هر فریم با نرخ ۴٫۵ به وزن هدف (راه‌رفتن ۱، ایستادن/تعامل ۰) نزدیک می‌شود؛ تغییر حالت ایست↔راه با cross-fade انجام می‌شود.
