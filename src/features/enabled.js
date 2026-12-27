@@ -4,5 +4,6 @@ export const ENABLED = [
   'minimap',
   'odometer',
   'achievements',
-  'lost-items'
+  'lost-items',
+  'step-goal'
 ];
