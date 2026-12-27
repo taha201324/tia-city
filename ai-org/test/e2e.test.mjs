@@ -51,7 +51,7 @@ test('agents load in real OpenCode and permissions hold', { skip: !process.env.O
     const before = seen.length;
     const read = await runOpenCode({ model: 'testdouble/m', agent: 'independent-reviewer', prompt: 'review', cwd: dir, env, timeoutMs: 200000 });
     assert.ok(read.ok, read.error);
-    for (const c of seen.slice(before)) for (const t of ['write', 'edit', 'bash', 'webfetch', 'task']) assert.ok(!c.tools.includes(t), `reviewer got tool ${t}`);
+    for (const c of seen.slice(before)) assert.deepEqual(c.tools, [], 'reviewer got tools');
     assert.ok(seen.slice(0, before).every((c) => !c.tools.includes('bash')), 'engineer got bash');
   } finally { server.close(); }
 });

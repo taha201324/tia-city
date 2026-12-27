@@ -65,6 +65,7 @@ jobs:
           name: ai-change
           path: |
             .ai-run/change.patch
+            .ai-run/context.patch
             .ai-run/plan.json
           include-hidden-files: true
           if-no-files-found: error

@@ -70,3 +70,18 @@ test('protected paths and parsing', () => {
   assert.equal(extractJson('text ```json\n{"a":1}\n``` end').a, 1);
   assert.equal(classify('Error 429 Too Many Requests'), 'rate_limit');
 });
+
+test('a wrong format gets one repair try, then the next model', async () => {
+  const seen = [];
+  const m = createManager({ env: { ZHIPU_API_KEY: 'k' }, sleep: async () => {},
+    run: async ({ model, prompt }) => { seen.push([model, prompt.includes('JSON ONLY')]); return { ok: true, text: seen.length === 3 ? 'good' : 'bad' }; } });
+  const r = await m.ask('independent-reviewer', 'p', { repair: 'JSON ONLY', parse: (t) => { if (t !== 'good') throw new Error('x'); return t; } });
+  assert.equal(r.value, 'good');
+  assert.equal(seen[0][0], seen[1][0]);
+  assert.deepEqual(seen.map((s) => s[1]), [false, true, false]);
+  assert.notEqual(seen[2][0], seen[1][0]);
+});
+
+test('JSON is found among prose and other braces', () => {
+  assert.deepEqual(extractJson('use {x} here\n```json\n{"verdict":"approve","findings":["a {b}"]}\n```\nend }'), { verdict: 'approve', findings: ['a {b}'] });
+});

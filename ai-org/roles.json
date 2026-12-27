@@ -202,28 +202,13 @@
     "focus": "Secrets, injection (innerHTML, eval), remote code or asset loading, unsafe storage.",
     "edit": false,
     "paths": [],
-    "models": [
-      "opencode/mimo-v2.6-flash-free",
-      "opencode/deepseek-v4.1-flash-free",
-      "zai/glm-4.7-flash",
-      "groq/openai/gpt-oss-120b",
-      "google/gemini-3.8-flash",
-      "openrouter/cohere/north-mini-code:free"
-    ]
+    "models": ["cloudflare-workers-ai/@cf/zai-org/glm-4.7-flash", "zai/glm-4.7-flash", "opencode/mimo-v2.6-flash-free", "opencode/deepseek-v4.1-flash-free", "groq/openai/gpt-oss-120b", "google/gemini-3.8-flash", "openrouter/cohere/north-mini-code:free", "google/gemini-3.5-flash-lite"]
   },
   "independent-reviewer": {
     "title": "Independent Code Reviewer",
     "focus": "Correctness and regressions. You did not write this change.",
     "edit": false,
     "paths": [],
-    "models": [
-      "opencode/hy4-flash-free",
-      "opencode/mimo-v2.6-flash-free",
-      "opencode/deepseek-v4.1-flash-free",
-      "zai/glm-4.7-flash",
-      "groq/openai/gpt-oss-120b",
-      "openrouter/cohere/north-mini-code:free",
-      "google/gemini-3.8-flash"
-    ]
+    "models": ["zai/glm-4.7-flash", "cloudflare-workers-ai/@cf/zai-org/glm-4.7-flash", "opencode/hy4-flash-free", "opencode/mimo-v2.6-flash-free", "opencode/deepseek-v4.1-flash-free", "groq/openai/gpt-oss-120b", "openrouter/cohere/north-mini-code:free", "google/gemini-3.8-flash", "google/gemini-3.5-flash-lite"]
   }
 }

@@ -88,12 +88,14 @@ export function createManager({ run = runOpenCode, env = process.env, cfg = conf
   const lastCall = {};
   const log = [];
   let calls = 0;
-  async function ask(role, prompt, { parse = (t) => t, exclude = [], before = () => {} } = {}) {
+  async function ask(role, prompt, { parse = (t) => t, exclude = [], before = () => {}, timeoutMs, repair = '' } = {}) {
     const override = env[`TIA_MODEL_${role.toUpperCase().replaceAll('-', '_')}`];
     const chain = [...new Set([override, ...roles[role].models].filter(Boolean))];
     // Prefer a model other than the excluded ones, but use them rather than fail.
     chain.sort((a, b) => exclude.includes(a) - exclude.includes(b));
-    for (const model of chain) {
+    let repaired = null;
+    for (let i = 0; i < chain.length; i++) {
+      const model = chain[i];
       const [provider] = splitModel(model);
       const why = blockedReason(model, env, cfg) || (cooled.has(provider) && 'provider cooling down') || (cooled.has(model) && 'model timed out earlier');
       if (why) { log.push({ role, model, skipped: why }); continue; }
@@ -103,16 +105,23 @@ export function createManager({ run = runOpenCode, env = process.env, cfg = conf
       lastCall[provider] = Date.now();
       calls++;
       before();
-      const res = await run({ model, agent: role, prompt, env });
+      const res = await run({ model, agent: role, prompt: repaired === model ? `${prompt}\n\n${repair}` : prompt, env, timeoutMs });
       if (res.ok) {
         try {
           const value = parse(res.text);
           log.push({ role, model, ok: true });
           return { value, model };
-        } catch (e) { log.push({ role, model, error: `bad answer: ${e.message}` }); continue; }
+        } catch (e) {
+          log.push({ role, model, error: `bad answer: ${e.message}` });
+          // one more try for a model that answered in the wrong format
+          if (repair && repaired !== model) { repaired = model; i--; }
+          continue;
+        }
       }
       log.push({ role, model, error: res.kind, detail: res.error });
-      if (res.kind === 'rate_limit' || res.kind === 'auth') cooled.add(provider);
+      // a per-model quota leaves the provider's other models usable
+      if (res.kind === 'rate_limit' && /PerModel/i.test(res.error)) cooled.add(model);
+      else if (res.kind === 'rate_limit' || res.kind === 'auth') cooled.add(provider);
       // one slow model says nothing about the provider's other models
       if (/timeout/i.test(res.error)) cooled.add(model);
     }
@@ -121,10 +130,18 @@ export function createManager({ run = runOpenCode, env = process.env, cfg = conf
   return { ask, log };
 }
 
+/** The last complete JSON object in an answer that may also contain prose or code fences. */
 export function extractJson(text) {
-  const a = text.indexOf('{'), b = text.lastIndexOf('}');
-  if (a < 0 || b <= a) throw new Error('no JSON object');
-  return JSON.parse(text.slice(a, b + 1));
+  let end = text.lastIndexOf('}');
+  while (end >= 0) {
+    // smallest start that parses = the outermost object ending here
+    for (let a = text.indexOf('{'); a >= 0 && a < end; a = text.indexOf('{', a + 1)) {
+      try { return JSON.parse(text.slice(a, end + 1)); } catch {}
+    }
+    end = text.lastIndexOf('}', end - 1);
+    if (end === 0) break;
+  }
+  throw new Error('no JSON object');
 }
 
 export const pathAllowed = (file, allowed) =>

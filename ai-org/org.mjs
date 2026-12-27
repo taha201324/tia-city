@@ -91,6 +91,8 @@ async function implement() {
     const bad = files.filter((f) => !pathAllowed(f, roles[role].paths));
     if (bad.length) throw new Error(`${role} touched protected files: ${bad.join(', ')}`);
     save('change.patch', git('diff', '--cached', '--binary', '--no-renames'));
+    // reviewers have no tools, so they get the surrounding lines with the diff
+    save('context.patch', git('diff', '--cached', '--no-renames', '-U30'));
     save('plan.json', JSON.stringify({ task, ...plan, author: model, design, members }, null, 2));
   } finally {
     summary(`## Implement\n${callTable(m.log)}`);
@@ -107,12 +109,19 @@ async function review() {
   const plan = JSON.parse(readFileSync(`${OUT}/plan.json`, 'utf8'));
   const patch = readFileSync(`${OUT}/change.patch`, 'utf8');
   if (patch.length > 60000) throw new Error('patch too large to review reliably; split the task');
+  let shown = patch;
+  try {
+    const wide = readFileSync(`${OUT}/context.patch`, 'utf8');
+    if (wide.length <= 60000) shown = wide;
+  } catch {}
   const m = createManager();
-  const ask = `Review this change. Answer with JSON only: {"verdict":"approve"|"changes","findings":["..."]}\nTASK:\n${plan.task}\nTEST RESULT: ${process.env.TIA_TESTS || 'unknown'}\nDIFF:\n${patch}`;
+  const ask = `Review this change. Answer with JSON only: {"verdict":"approve"|"changes","findings":["..."]}\nTASK:\n${plan.task}\nTEST RESULT: ${process.env.TIA_TESTS || 'unknown'}\nDIFF:\n${shown}`;
+  const opts = { parse: parseReview, exclude: [plan.author], timeoutMs: 300000,
+    repair: 'Your whole answer must be one JSON object like {"verdict":"approve","findings":[]} and nothing else.' };
   const result = { reviews: {}, approved: false };
   try {
-    const first = await m.ask('independent-reviewer', ask, { parse: parseReview, exclude: [plan.author] });
-    const second = await m.ask('security-reviewer', ask, { parse: parseReview, exclude: [plan.author] });
+    const first = await m.ask('independent-reviewer', ask, opts);
+    const second = await m.ask('security-reviewer', ask, opts);
     for (const [name, r] of [['independent-reviewer', first], ['security-reviewer', second]]) result.reviews[name] = { model: r.model, ...r.value };
     result.selfReview = [first.model, second.model].includes(plan.author);
     let verdict = first.value.verdict;
