@@ -1,0 +1,125 @@
+#!/usr/bin/env node
+// Technical Director pipeline. Stages: status | implement | review
+import { execFileSync } from 'node:child_process';
+import { appendFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { blockedReason, config, createManager, extractJson, pathAllowed, roles, runOpenCode } from './lib.mjs';
+
+const OUT = process.env.TIA_OUT || '.ai-run';
+const git = (...a) => execFileSync('git', a, { encoding: 'utf8', maxBuffer: 20e6 });
+const summary = (md) => { console.log(md); if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, md + '\n'); };
+const save = (name, data) => { mkdirSync(OUT, { recursive: true }); writeFileSync(`${OUT}/${name}`, data); };
+const callTable = (log) => ['| role | model | result |', '|---|---|---|',
+  ...log.map((l) => `| ${l.role} | ${l.model} | ${l.ok ? 'ok' : l.skipped ? 'skipped: ' + l.skipped : l.error} |`)].join('\n');
+
+async function status(live) {
+  const rows = ['| provider | tier | state |', '|---|---|---|'];
+  let working = 0;
+  for (const [id, p] of Object.entries(config.providers)) {
+    const ref = `${id}/${p.models[0]}`;
+    let state = blockedReason(ref) || 'configured (not tested)';
+    if (live && state.startsWith('configured')) {
+      const r = await runOpenCode({ model: ref, agent: 'technical-director', prompt: 'Reply with the single word OK.', timeoutMs: 120000 });
+      state = r.ok ? 'CONNECTED' : `FAILED (${r.kind}): ${r.error.slice(0, 200).replace(/[\n|]/g, ' ')}`;
+      if (r.ok) working++;
+    }
+    rows.push(`| ${p.label} | ${p.tier} | ${state} |`);
+  }
+  for (const [id, why] of Object.entries(config.unsupported)) rows.push(`| ${id} | - | ${why} |`);
+  summary(`## AI provider status\n${rows.join('\n')}`);
+  if (live && !working) process.exitCode = 1;
+}
+
+const engineers = Object.keys(roles).filter((r) => roles[r].edit);
+
+function parsePlan(text) {
+  const p = extractJson(text);
+  if (!engineers.includes(p.engineer)) throw new Error('unknown engineer');
+  if (!Array.isArray(p.steps) || !p.steps.length) throw new Error('no steps');
+  return p;
+}
+
+// Anything in .git that can make git execute code. Checked before git runs again after a model.
+function gitControlState() {
+  const read = (f) => { try { return readFileSync(f, 'utf8'); } catch { return ''; } };
+  const list = (d) => { try { return readdirSync(d).sort().map((n) => n + read(`${d}/${n}`)).join(); } catch { return ''; } };
+  return [read('.git/config'), list('.git/hooks'), list('.git/info')].join('\0');
+}
+
+function changedFiles() {
+  git('add', '-A', '--', '.', `:(exclude)${OUT}`);
+  // --no-renames: a move out of a protected path must show the deleted source too
+  return git('diff', '--cached', '--no-renames', '--name-only', '-z').split('\0').filter(Boolean);
+}
+
+async function implement() {
+  const task = (process.env.TIA_TASK || '').trim();
+  if (!task) throw new Error('TIA_TASK is empty');
+  if (git('status', '--porcelain', '--', '.', `:(exclude)${OUT}`).trim()) throw new Error('working tree is not clean');
+  const trusted = gitControlState();
+  const assertGitUntouched = () => {
+    if (gitControlState() !== trusted) { console.error('SECURITY: a model changed .git control files; aborting'); process.exit(1); }
+  };
+  // every attempt starts from a clean tree, so a failed model leaves nothing behind
+  const reset = () => { assertGitUntouched(); git('reset', '--hard', '-q'); git('clean', '-fdq', '-e', OUT); };
+  const m = createManager();
+  try {
+    const { value: plan } = await m.ask('technical-director',
+      `Plan this task. Answer with JSON only: {"engineer":"one of ${engineers.join('|')}","complex":true|false,"steps":["..."],"risks":["..."]}\n\nTASK:\n${task}`,
+      { parse: parsePlan });
+    let design = '';
+    if (plan.complex) design = (await m.ask('lead-architect', `Give a design of at most 200 words.\nTASK:\n${task}\nSTEPS:\n${plan.steps.join('\n')}`)).value;
+    const role = plan.engineer;
+    const { model } = await m.ask(role, `Implement this task by editing files.\nTASK:\n${task}\nSTEPS:\n${plan.steps.join('\n')}\n${design}\nWhen done, summarise what you changed.`,
+      { before: reset, parse: (t) => { assertGitUntouched(); if (!changedFiles().length) throw new Error('no file changed'); return t; } });
+    assertGitUntouched();
+    const files = changedFiles();
+    const bad = files.filter((f) => !pathAllowed(f, roles[role].paths));
+    if (bad.length) throw new Error(`${role} touched protected files: ${bad.join(', ')}`);
+    save('change.patch', git('diff', '--cached', '--binary', '--no-renames'));
+    save('plan.json', JSON.stringify({ task, ...plan, author: model }, null, 2));
+  } finally {
+    summary(`## Implement\n${callTable(m.log)}`);
+  }
+}
+
+function parseReview(text) {
+  const r = extractJson(text);
+  if (!['approve', 'changes'].includes(r.verdict) || !Array.isArray(r.findings)) throw new Error('bad review format');
+  return r;
+}
+
+async function review() {
+  const plan = JSON.parse(readFileSync(`${OUT}/plan.json`, 'utf8'));
+  const patch = readFileSync(`${OUT}/change.patch`, 'utf8');
+  if (patch.length > 60000) throw new Error('patch too large to review reliably; split the task');
+  const m = createManager();
+  const ask = `Review this change. Answer with JSON only: {"verdict":"approve"|"changes","findings":["..."]}\nTASK:\n${plan.task}\nTEST RESULT: ${process.env.TIA_TESTS || 'unknown'}\nDIFF:\n${patch}`;
+  const result = { reviews: {}, approved: false };
+  try {
+    const first = await m.ask('independent-reviewer', ask, { parse: parseReview, exclude: [plan.author] });
+    const second = await m.ask('security-reviewer', ask, { parse: parseReview, exclude: [plan.author] });
+    for (const [name, r] of [['independent-reviewer', first], ['security-reviewer', second]]) result.reviews[name] = { model: r.model, ...r.value };
+    result.selfReview = [first.model, second.model].includes(plan.author);
+    let verdict = first.value.verdict;
+    if (first.value.verdict !== second.value.verdict) {
+      const d = await m.ask('technical-director', `The reviewers disagree. Check the code and decide. JSON only, same format.\n${JSON.stringify(result.reviews)}\nDIFF:\n${patch}`, { parse: parseReview });
+      result.reviews.arbitration = { model: d.model, ...d.value };
+      verdict = d.value.verdict;
+    }
+    result.approved = verdict === 'approve' && process.env.TIA_TESTS === 'success';
+  } finally {
+    const body = [`## AI organisation report`, `**Task:** ${plan.task}`, `**Engineer:** ${plan.engineer} (${plan.author})`,
+      `**Tests:** ${process.env.TIA_TESTS || 'unknown'}`, `**AI verdict:** ${result.approved ? 'approve' : 'needs work'} (advisory; a human merges)`,
+      result.selfReview ? '**Warning:** only the author model was available for one review.' : '',
+      ...Object.entries(result.reviews).map(([n, r]) => `### ${n} (${r.model}): ${r.verdict}\n${r.findings.map((f) => '- ' + String(f)).join('\n') || '- no findings'}`),
+      `### Model calls\n${callTable(m.log)}`].filter(Boolean).join('\n\n').replace(/@/g, '@\u200b'); // no accidental mentions
+    save('report.md', body);
+    save('verdict.json', JSON.stringify({ approved: result.approved }));
+    summary(body);
+  }
+}
+
+const [cmd, flag] = process.argv.slice(2);
+const stages = { status: () => status(flag === '--live'), implement, review };
+if (!stages[cmd]) { console.error('usage: org.mjs status [--live] | implement | review'); process.exit(2); }
+stages[cmd]().catch((e) => { console.error(e.message); process.exit(1); });

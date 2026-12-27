@@ -1,0 +1,158 @@
+name: AI Organisation - run task
+
+on:
+  workflow_dispatch:
+    inputs:
+      task:
+        description: "Task for the Technical Director (Persian or English)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ai-org
+  cancel-in-progress: false
+
+env:
+  OPENCODE_VERSION: "1.19.6"
+  TIA_DISABLED_PROVIDERS: ${{ vars.TIA_DISABLED_PROVIDERS }}
+
+jobs:
+  implement:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    outputs:
+      sha: ${{ steps.patch.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main, persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install -g "opencode-ai@$OPENCODE_VERSION"
+      - name: Plan and implement
+        env:
+          TIA_TASK: ${{ inputs.task }}
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GOOGLE_GENERATIVE_AI_API_KEY: ${{ secrets.GOOGLE_GENERATIVE_AI_API_KEY }}
+          ZHIPU_API_KEY: ${{ secrets.ZHIPU_API_KEY }}
+          CLOUDFLARE_API_KEY: ${{ secrets.CLOUDFLARE_API_KEY }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node ai-org/org.mjs implement
+      - id: patch
+        run: echo "sha=$(sha256sum .ai-run/change.patch | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ai-change
+          path: |
+            .ai-run/change.patch
+            .ai-run/plan.json
+          include-hidden-files: true
+          if-no-files-found: error
+
+  # Runs model-written code: no secrets, read-only token.
+  test:
+    needs: implement
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main, persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v4
+        with: { name: ai-change, path: .ai-run }
+      - run: git apply --index .ai-run/change.patch
+      - name: Syntax, types, build, collision, smoke
+        run: |
+          set -e
+          for f in src/*.js tests/*.mjs; do node --check "$f"; done
+          npm ci
+          npm install --no-save typescript@5
+          npx tsc -p tsconfig.json
+          npm run build
+          npm run test:collision
+          npx playwright install --with-deps chromium
+          python3 -m http.server 8000 > /tmp/http.log 2>&1 &
+          sleep 3
+          npm run test:smoke
+
+  review:
+    needs: [implement, test]
+    if: ${{ !cancelled() && needs.implement.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main, persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v4
+        with: { name: ai-change, path: .ai-run }
+      - run: git apply .ai-run/change.patch
+      - run: npm install -g "opencode-ai@$OPENCODE_VERSION"
+      - name: Independent and security review
+        env:
+          TIA_TESTS: ${{ needs.test.result }}
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GOOGLE_GENERATIVE_AI_API_KEY: ${{ secrets.GOOGLE_GENERATIVE_AI_API_KEY }}
+          ZHIPU_API_KEY: ${{ secrets.ZHIPU_API_KEY }}
+          CLOUDFLARE_API_KEY: ${{ secrets.CLOUDFLARE_API_KEY }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node ai-org/org.mjs review
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ai-report
+          path: |
+            .ai-run/report.md
+            .ai-run/verdict.json
+          include-hidden-files: true
+          if-no-files-found: ignore
+
+  # Opens a pull request. No model keys here, no force push, never merges.
+  publish:
+    needs: [implement, test, review]
+    if: ${{ !cancelled() && needs.implement.result == 'success' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main }
+      - uses: actions/download-artifact@v4
+        with: { name: ai-change, path: "${{ runner.temp }}/change" }
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with: { name: ai-report, path: "${{ runner.temp }}/report" }
+      - name: Push branch and open pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ needs.implement.outputs.sha }}
+          TESTS: ${{ needs.test.result }}
+        run: |
+          set -euo pipefail
+          patch="$RUNNER_TEMP/change/change.patch"
+          echo "$SHA  $patch" | sha256sum -c -
+          branch="ai/task-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git apply --index "$patch"
+          git commit -m "ai-org: change from run ${GITHUB_RUN_ID}"
+          git push origin "$branch"
+          body="$RUNNER_TEMP/report/report.md"
+          [ -f "$body" ] || { mkdir -p "$RUNNER_TEMP/report"; echo "No AI review was produced. Tests: $TESTS" > "$body"; }
+          draft=--draft
+          if [ "$TESTS" = success ] && grep -q '"approved":true' "$RUNNER_TEMP/report/verdict.json" 2>/dev/null; then draft=; fi
+          gh pr create $draft --base main --head "$branch" --title "ai-org: task run ${GITHUB_RUN_ID}" --body-file "$body" \
+            || echo "::warning::Could not open the PR. Allow Actions to create pull requests (Settings > Actions > General), or open it from branch $branch."
+          # PRs made with GITHUB_TOKEN do not trigger pull_request workflows, so start the repo CI explicitly.
+          gh workflow run ci.yml --ref "$branch"
