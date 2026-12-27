@@ -23,11 +23,9 @@
       "modelSuffix": ":free",
       "minIntervalMs": 3500,
       "models": [
-        "thinkingmachines/inkling-2-small:free",
-        "recursive/flint-v1.0:free",
         "nvidia/nemotron-3.5-super-vl:free",
-        "google/gemma-4-31b-it:free",
-        "nvidia/nemotron-3.5-lightning:free"
+        "nvidia/nemotron-3.5-lightning:free",
+        "google/gemma-4-31b-it:free"
       ],
       "note": "20 req/min, 50 req/day without purchased credits."
     },
@@ -110,14 +108,14 @@
     "mistral": {
       "label": "Mistral (free plan)",
       "tier": "free",
-      "enabled": true,
+      "enabled": false,
       "keyEnv": "MISTRAL_API_KEY",
       "minIntervalMs": 1500,
       "models": [
         "mistral-large-latest",
         "mistral-small-latest"
       ],
-      "note": "Free plan content may be used for training."
+      "note": "402/403 on 2026-12-27: the account has no API plan for these models. Enable after a free plan is active."
     },
     "cohere": {
       "label": "Cohere (trial key)",
