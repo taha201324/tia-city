@@ -856,6 +856,7 @@ export class CityLife {
         kind: 'idle', state: 'Idle', x: spot.x, z: spot.z, baseX: spot.x, baseZ: spot.z, yaw: spot.yaw,
         phase: index * 1.7, speed: 0, index, mixer: null, model: null, holder: null,
         interactionUntil: 0, walkAction: null, idleAction: null,
+        walkBlend: 0, gaitScale: 1,
         velocityX: 0, velocityZ: 0, avoidTimer: 0, turnTimer: 0, turnFrom: 0, turnTo: 0
       });
       index++;
@@ -879,6 +880,7 @@ export class CityLife {
         phase: index * 1.3, speed: 1.0 + ((index * 13) % 7) * 0.06, index,
         mixer: null, model: null, holder: null, interactionUntil: 0,
         walkAction: null, idleAction: null, turning: 0, turnFrom: 0, turnTo: 0,
+        walkBlend: 1, gaitScale: 1,
         velocityX: 0, velocityZ: 0, avoidTimer: 0, turnTimer: 0
       });
       index++;
@@ -985,9 +987,10 @@ export class CityLife {
         slot.walkAction.time = phase * built.walkClip.duration;
         slot.idleAction.time = ((phase * 7.13) % 1) * built.idleClip.duration;
         slot.idleAction.timeScale = 0.85 + ((slot.index * 29) % 7) / 20;
-        slot.walkAction.setEffectiveWeight(slot.kind === 'walk' ? 1 : 0);
-        if (slot.kind === 'idle') slot.idleAction.setEffectiveWeight(1);
-        else slot.idleAction.setEffectiveWeight(0);
+        slot.walkBlend = slot.kind === 'walk' ? 1 : 0;
+        slot.gaitScale = 1;
+        slot.walkAction.setEffectiveWeight(slot.walkBlend);
+        slot.idleAction.setEffectiveWeight(1 - slot.walkBlend);
         this.scene.add(slot.holder);
       }
       this.realPeopleLoaded = this.people.length > 0 && this.people.every(person => person.model);
@@ -1488,26 +1491,27 @@ export class CityLife {
         person.holder.rotation.y = interaction
           ? Math.atan2(playerPosition.x - person.baseX, playerPosition.z - person.baseZ)
           : person.yaw;
-        person.walkAction.setEffectiveWeight(0);
-        person.idleAction.setEffectiveWeight(1);
+        // Blend the idle pose back in smoothly instead of snapping weights.
+        person.walkBlend = (person.walkBlend ?? 0) + (0 - (person.walkBlend ?? 0)) * Math.min(1, delta * 4.5);
+        person.walkAction.setEffectiveWeight(person.walkBlend);
+        person.idleAction.setEffectiveWeight(1 - person.walkBlend);
         this.tickMixer(person, delta, distance);
         continue;
       }
 
+      let gaitTarget = 1;
       if (interaction) {
         person.state = 'Waiting';
-        person.walkAction.setEffectiveWeight(0);
-        person.idleAction.setEffectiveWeight(1);
+        gaitTarget = 0.2;
       } else {
-        person.walkAction.setEffectiveWeight(1);
-        person.idleAction.setEffectiveWeight(0);
-
         if (person.turning > 0) {
           person.state = 'RecalculatingPath';
           person.turning = Math.max(0, person.turning - delta);
           const progress = 1 - person.turning / 0.7;
-          person.yaw = person.turnFrom + (person.turnTo - person.turnFrom) * progress;
-          person.walkAction.timeScale = 0.35;
+          // Ease-in-out turn so the walker does not pivot at constant angular speed.
+          const eased = progress * progress * (3 - 2 * progress);
+          person.yaw = person.turnFrom + (person.turnTo - person.turnFrom) * eased;
+          gaitTarget = 0.4;
           if (person.turning <= 0) {
             person.pos = person.dir > 0 ? person.from : person.to;
             if (person.axis === 'z') { person.x = person.coord; person.z = person.pos; }
@@ -1553,7 +1557,7 @@ export class CityLife {
           if (vehicleAhead) {
             person.state = 'AvoidingVehicle';
             person.avoidTimer += delta;
-            person.walkAction.timeScale = 0.15;
+            gaitTarget = 0.15;
             if (person.avoidTimer > 2.0) {
               person.dir *= -1;
               person.turning = 0.7;
@@ -1568,7 +1572,7 @@ export class CityLife {
           } else if (blocked) {
             person.state = 'AvoidingObstacle';
             person.avoidTimer += delta;
-            person.walkAction.timeScale = 0.2;
+            gaitTarget = 0.2;
             if (person.avoidTimer > 0.45) {
               person.dir *= -1;
               person.turning = 0.7;
@@ -1599,7 +1603,7 @@ export class CityLife {
             const dx = person.axis === 'z' ? 0 : person.dir;
             const dz = person.axis === 'z' ? person.dir : 0;
             person.yaw = Math.atan2(dx, dz);
-            person.walkAction.timeScale = Math.max(0.75, Math.min(1.35, person.speed / 1.0));
+            gaitTarget = Math.max(0.75, Math.min(1.35, person.speed / 1.0));
             if (person.axis === 'z') {
               person.x = person.coord;
               person.z = person.pos;
@@ -1617,6 +1621,13 @@ export class CityLife {
       person.holder.rotation.y = interaction
         ? Math.atan2(playerPosition.x - person.x, playerPosition.z - person.z)
         : person.yaw;
+      // Smoothly cross-fade walk/idle poses and ease the gait speed changes.
+      const blendTarget = interaction ? 0 : 1;
+      person.walkBlend = (person.walkBlend ?? 1) + (blendTarget - (person.walkBlend ?? 1)) * Math.min(1, delta * 4.5);
+      person.gaitScale = (person.gaitScale ?? 1) + (gaitTarget - (person.gaitScale ?? 1)) * Math.min(1, delta * 3.5);
+      person.walkAction.setEffectiveWeight(person.walkBlend);
+      person.idleAction.setEffectiveWeight(1 - person.walkBlend);
+      person.walkAction.timeScale = person.gaitScale;
       this.tickMixer(person, delta, distance);
     }
   }
