@@ -39,7 +39,7 @@ GitHub Models هم از ۳۰ ژوئیه ۲۰۲۶ بازنشسته شده است.
 ## Freebuff
 
 Freebuff API عمومی ندارد، پس شما آن را اجرا می‌کنید: قوانین در `FREEBUFF.md` و صف کارها در `docs/freebuff/TASKS.md` است.
-Pull Requestهای شاخه‌های `freebuff/…` بعد از تمام شدن CI خودکار با `AI Organisation - review pull request` بازبینی می‌شوند (اجرای دستی هم دارد).
+Freebuff مستقیم روی `main` کار می‌کند: هر کار یک commit جدا، فقط بعد از موفقیت تست‌ها، بدون force push.
 
 ## تنظیمات
 
