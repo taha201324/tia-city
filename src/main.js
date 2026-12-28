@@ -33,6 +33,35 @@ try {
   }
 } catch {}
 function saveKeymap() { try { localStorage.setItem(KEYMAP_KEY, JSON.stringify(keymap)); } catch {} }
+let listeningKey = null;
+const KEYMAP_ACTIONS = [['interact', 'تعامل'], ['vehicle', 'ورود / خروج خودرو'], ['map', 'نقشه'], ['horn', 'بوق'], ['radio', 'رادیو']];
+function keyLabel(code) {
+  if (!code) return '—';
+  return code.replace(/^Key/, '').replace(/^Digit/, '').replace(/^Arrow/, '◄').replace(/Left$/, '').replace(/Right$/, '');
+}
+function updateKeymapUi() {
+  const list = document.querySelector('#keymapList');
+  if (!list) return;
+  for (const button of list.querySelectorAll('button[data-key-action]')) {
+    const action = button.dataset.keyAction;
+    button.textContent = listeningKey === action ? 'کلید جدید را بزن...' : keyLabel(keymap[action]);
+    button.classList.toggle('active', listeningKey === action);
+  }
+}
+function initKeymapUi() {
+  const list = document.querySelector('#keymapList');
+  if (!list) return;
+  list.innerHTML = KEYMAP_ACTIONS.map(([action, label]) =>
+    '<div class="setting-row"><label>' + label + '</label><button type="button" data-key-action="' + action + '" style="min-width:64px"></button></div>'
+  ).join('');
+  list.querySelectorAll('button[data-key-action]').forEach(button => {
+    button.addEventListener('click', () => {
+      listeningKey = listeningKey === button.dataset.keyAction ? null : button.dataset.keyAction;
+      updateKeymapUi();
+    });
+  });
+  updateKeymapUi();
+}
 const TIME_PRESETS = [
   { hours: 7.5, label: 'صبح' },
   { hours: 12.5, label: 'ظهر' },
@@ -240,12 +269,28 @@ const player = new FirstPersonPlayer(camera, city.colliders);
 const life = new CityLife(scene, city.colliders);
 const gfx = createGfx({ scene, camera, city });
 const features = createFeatures({ scene, player, city, life, toast: (message) => showToast(message) });
+let missionsCompleteShown = false;
+function maybeAnnounceMissionsComplete() {
+  if (missionsCompleteShown) return;
+  const done = Number(features.game.save.get('mission', 0)) || 0;
+  if (done < 8) return;
+  missionsCompleteShown = true;
+  showToast('همه ماموریت‌ها تمام شد 🏆');
+  const banner = document.createElement('div');
+  banner.id = 'missionsCompleteBanner';
+  banner.textContent = 'همه ماموریت‌ها تمام شد 🏆';
+  banner.style.cssText = 'position:fixed;top:96px;left:24px;width:240px;padding:12px 14px;border-radius:14px;background:#101923cc;color:#fff;font-size:12px;border:1px solid #ffffff1f;pointer-events:none;z-index:5;';
+  (document.querySelector('#hud') || document.body).appendChild(banner);
+}
+features.game.on('mission:done', maybeAnnounceMissionsComplete);
+features.ready.then(maybeAnnounceMissionsComplete);
 const pedestrianAssetsReady = life.peopleReady;
 let cityInteriorMode = false;
 const shopInteriors = [
-  { id: 'shop-a', doorOut: { x: 20, z: 14 }, inside: { x: 22, z: 16 }, doorIn: { x: 22, z: 14 }, bounds: { minX: 20, maxX: 24, minZ: 14, maxZ: 18 } },
-  { id: 'shop-b', doorOut: { x: -20, z: -14 }, inside: { x: -22, z: -16 }, doorIn: { x: -22, z: -14 }, bounds: { minX: -24, maxX: -20, minZ: -18, maxZ: -14 } }
+  { id: 'shop-a', doorOut: { x: -35, z: -37 }, inside: { x: -35, z: -35 }, doorIn: { x: -35, z: -37 }, bounds: { minX: -37, maxX: -33, minZ: -37, maxZ: -33 } },
+  { id: 'shop-b', doorOut: { x: 35, z: -37 }, inside: { x: 35, z: -35 }, doorIn: { x: 35, z: -37 }, bounds: { minX: 33, maxX: 37, minZ: -37, maxZ: -33 } }
 ];
+const cityExtras = [];
 for (const shop of shopInteriors) {
   const { minX, maxX, minZ, maxZ } = shop.bounds;
   const h = 3;
@@ -255,6 +300,19 @@ for (const shop of shopInteriors) {
     { minX, maxX, minZ: minZ - 0.2, maxZ: minZ + 0.2, type: 'building' },
     { minX, maxX, minZ: maxZ - 0.2, maxZ: maxZ + 0.2, type: 'building' }
   );
+  const wallColor = 0x9b8d7c;
+  const addBox = (sx, sy, sz, x, y, z, color, cast = true) => cityExtras.push({ sx, sy, sz, x, y, z, color, cast });
+  addBox(maxX - minX, 0.06, maxZ - minZ, (minX + maxX) / 2, 0.05, (minZ + maxZ) / 2, 0x6f6156, false);
+  addBox(0.2, h, maxZ - minZ, minX, h / 2, (minZ + maxZ) / 2, wallColor);
+  addBox(0.2, h, maxZ - minZ, maxX, h / 2, (minZ + maxZ) / 2, wallColor);
+  addBox(maxX - minX, h, 0.2, (minX + maxX) / 2, h / 2, maxZ, wallColor);
+  const doorHalf = 0.75;
+  const doorX = (minX + maxX) / 2;
+  const leftLen = Math.max(0.1, doorX - doorHalf - minX);
+  const rightLen = Math.max(0.1, maxX - (doorX + doorHalf));
+  addBox(leftLen, h, 0.2, minX + leftLen / 2, h / 2, minZ, wallColor);
+  addBox(rightLen, h, 0.2, maxX - rightLen / 2, h / 2, minZ, wallColor);
+  addBox(1.4, 0.9, 0.6, maxX - 1.1, 0.48, maxZ - 1.0, 0x5b4636);
 }
 player.setStaticColliders(city.colliders);
 
@@ -1074,9 +1132,33 @@ function scenarioFogFar(preset, weather) {
   return base;
 }
 
+function applySnowGround(snow, wet = false) {
+  const groundMaterials = [['road', 0.62], ['sidewalk', 0.78], ['grass', 0.7], ['blockPaving', 0.55]];
+  for (const [key, amount] of groundMaterials) {
+    const material = city.materials?.[key];
+    if (!material) continue;
+    if (material.userData.snowBaseColor === undefined) {
+      material.userData.snowBaseColor = material.color.getHex();
+      material.userData.snowBaseRoughness = material.roughness;
+    }
+    if (snow) {
+      material.color.setHex(material.userData.snowBaseColor).lerp(new THREE.Color(0xeaf1f7), amount);
+      material.roughness = 0.94;
+    } else {
+      material.color.setHex(material.userData.snowBaseColor);
+      if (!wet) material.roughness = material.userData.snowBaseRoughness;
+    }
+  }
+}
+
+function isOnGrass(position) {
+  return Math.abs(position.x - 35) < 21 && Math.abs(position.z - 35) < 21;
+}
+
 function applyEnvironment() {
   applyTimeLighting();
   city.setWet(state.weather === 'rain');
+  applySnowGround(state.weather === 'snow', state.weather === 'rain');
   setVehiclesWet(state.weather === 'rain');
   if (rainPoints) rainPoints.visible = state.weather === 'rain';
   if (snowPoints) snowPoints.visible = state.weather === 'snow';
@@ -1564,6 +1646,18 @@ document.addEventListener('pointerlockerror', () => {
 });
 
 document.addEventListener('keydown', event => {
+  if (listeningKey) {
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.code !== 'Escape') {
+      keymap[listeningKey] = event.code;
+      saveKeymap();
+      showToast('کلید ذخیره شد');
+    }
+    listeningKey = null;
+    updateKeymapUi();
+    return;
+  }
   if (event.code === 'Escape') {
     event.preventDefault();
     if (state.mapOpen) { toggleMap(); return; }
@@ -1637,6 +1731,7 @@ updateSoundButton();
 applySettingsToWorld();
 applyQuality();
 updateControlPanel();
+initKeymapUi();
 syncSettingsUi();
 switchSettingsTab('graphics');
 
@@ -1700,6 +1795,11 @@ window.TIA_CITY_TEST = {
   get realPeopleError() { return life.realPeopleError; },
   get towerUiOpen() { return tower.ui.isOpen; },
   get dialogOpen() { return state.dialogOpen; },
+  get shopInterior() { return state.shopInterior; },
+  get keymap() { return keymap; },
+  get snowVisible() { return Boolean(snowPoints && snowPoints.visible); },
+  get mapOpen() { return state.mapOpen; },
+  get gamepadKeys() { return [...gpKeys]; },
   get inTower() { return tower.inside; },
   get towerFloor() { return tower.activeFloor; },
   get realPeopleSource() { return life.realPeopleSource; },
@@ -1922,7 +2022,7 @@ function animate() {
   if (controlActive && !player.isDriving && player.onGround && player.speed > 0.7) {
     stepTimer -= delta;
     if (stepTimer <= 0) {
-      const footSurface = state.shopInterior ? 'indoor' : 'asphalt';
+      const footSurface = state.shopInterior || tower.inside ? 'indoor' : isOnGrass(player.position) ? 'grass' : 'asphalt';
       audio.footstep(player.isRunning, footSurface);
       stepTimer = player.isRunning ? 0.31 : 0.47;
     }
@@ -1975,20 +2075,38 @@ function animate() {
 
 buildEnvMaps();
 
-// Decorative stream with a small bridge (no traffic route is blocked).
-const streamMaterial = new THREE.MeshStandardMaterial({ color: 0x2f6f8f, roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.75 });
-const stream = new THREE.Mesh(new THREE.PlaneGeometry(4, 34), streamMaterial);
-stream.rotation.x = -Math.PI / 2;
-stream.position.set(100, 0.04, 100);
-scene.add(stream);
-const bridge = new THREE.Mesh(new THREE.BoxGeometry(7, 0.25, 5), new THREE.MeshStandardMaterial({ color: 0x7a5a3a, roughness: 0.8 }));
-bridge.position.set(100, 0.2, 100);
-bridge.castShadow = true;
-scene.add(bridge);
+// Shop interiors, decorative stream and bridge share one instanced mesh (one draw call).
+cityExtras.push(
+  { sx: 4, sy: 0.02, sz: 34, x: 100, y: 0.04, z: 100, color: 0x2f6f8f, cast: false },
+  { sx: 7, sy: 0.25, sz: 5, x: 100, y: 0.2, z: 100, color: 0x7a5a3a, cast: true }
+);
+{
+  const geometry = new THREE.BoxGeometry(1, 1, 1);
+  const material = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 });
+  const extras = new THREE.InstancedMesh(geometry, material, cityExtras.length);
+  extras.name = 'cityExtras';
+  extras.userData = { stream: true, bridge: true, streamY: 0.04, bridgeY: 0.2, shops: shopInteriors.map(shop => shop.id) };
+  const dummy = new THREE.Object3D();
+  const color = new THREE.Color();
+  cityExtras.forEach((item, index) => {
+    dummy.position.set(item.x, item.y, item.z);
+    dummy.scale.set(item.sx, item.sy, item.sz);
+    dummy.rotation.set(0, 0, 0);
+    dummy.updateMatrix();
+    extras.setMatrixAt(index, dummy.matrix);
+    extras.setColorAt(index, color.setHex(item.color));
+  });
+  extras.instanceMatrix.needsUpdate = true;
+  if (extras.instanceColor) extras.instanceColor.needsUpdate = true;
+  extras.castShadow = true;
+  extras.receiveShadow = true;
+  scene.add(extras);
+}
 
 // ---- Touch controls (mobile) ----
 if ('ontouchstart' in window) {
   const touchLayer = document.createElement('div');
+  touchLayer.id = 'touchControls';
   touchLayer.style.cssText = 'position:fixed;left:0;right:0;bottom:0;height:42%;z-index:35;pointer-events:none;';
   const joyOuter = document.createElement('div');
   joyOuter.style.cssText = 'position:absolute;left:24px;bottom:24px;width:120px;height:120px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);pointer-events:auto;touch-action:none;';

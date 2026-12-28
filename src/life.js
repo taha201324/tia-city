@@ -1193,7 +1193,8 @@ export class CityLife {
 
   driveVehicle(vehicle, delta, keys, player) {
     if (!vehicle || !vehicle.driven) return;
-    const forward = Number(keys.has('KeyW') || keys.has('ArrowUp')) - Number(keys.has('KeyS') || keys.has('ArrowDown'));
+    const hasFuel = (vehicle.fuel ?? 100) > 0.01;
+    const forward = hasFuel ? Number(keys.has('KeyW') || keys.has('ArrowUp')) - Number(keys.has('KeyS') || keys.has('ArrowDown')) : 0;
     const steer = Number(keys.has('KeyD') || keys.has('ArrowRight')) - Number(keys.has('KeyA') || keys.has('ArrowLeft'));
     const braking = keys.has('Space');
     const speed = vehicle.driveSpeed;
