@@ -39,9 +39,9 @@ const TIME_PRESETS = [
   { hours: 18.5, label: 'غروب' },
   { hours: 22.5, label: 'شب' }
 ];
-const WEATHER_MODES = ['clear', 'cloudy', 'rain', 'fog'];
-const WEATHER_LABELS = { clear: 'آفتابی', cloudy: 'ابری', rain: 'بارانی', fog: 'مه‌آلود' };
-const WEATHER_ICONS = { clear: '☀', cloudy: '⛅', rain: '☂', fog: '≋' };
+const WEATHER_MODES = ['clear', 'cloudy', 'rain', 'fog', 'snow'];
+const WEATHER_LABELS = { clear: 'آفتابی', cloudy: 'ابری', rain: 'بارانی', fog: 'مه‌آلود', snow: 'برفی' };
+const WEATHER_ICONS = { clear: '☀', cloudy: '⛅', rain: '☂', fog: '≋', snow: '❄' };
 const QUALITY_PRESETS = [
   { label: 'اقتصادی', pixelRatio: 0.75, shadows: false, shadowSize: 512, shadowArea: 45, far: 320, fogScale: 0.74, post: false, traffic: 0.26, peds: 0.15, rain: 900, anisotropy: 2 },
   { label: 'متعادل', pixelRatio: 1.0, shadows: true, shadowSize: 2048, shadowArea: 36, far: 520, fogScale: 0.74, post: false, traffic: 0.93, peds: 1.0, rain: 1600, anisotropy: 4 },
@@ -287,6 +287,24 @@ let rainPoints = null;
   rainPoints.frustumCulled = false;
   rainPoints.visible = false;
   scene.add(rainPoints);
+}
+
+let snowPoints = null;
+{
+  const positions = new Float32Array(1800 * 3);
+  for (let i = 0; i < 1800; i++) {
+    positions[i * 3] = (Math.random() - 0.5) * 76;
+    positions[i * 3 + 1] = Math.random() * 38;
+    positions[i * 3 + 2] = (Math.random() - 0.5) * 76;
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  const material = new THREE.PointsMaterial({ color: 0xffffff, size: 0.18, transparent: true, opacity: 0.85, depthWrite: false, fog: true });
+  snowPoints = new THREE.Points(geometry, material);
+  snowPoints.name = 'snow';
+  snowPoints.frustumCulled = false;
+  snowPoints.visible = false;
+  scene.add(snowPoints);
 }
 
 // ---------- State ----------
@@ -1033,6 +1051,7 @@ function applyEnvironment() {
   city.setWet(state.weather === 'rain');
   setVehiclesWet(state.weather === 'rain');
   if (rainPoints) rainPoints.visible = state.weather === 'rain';
+  if (snowPoints) snowPoints.visible = state.weather === 'snow';
   updateWeatherUi();
 }
 
@@ -1766,6 +1785,25 @@ function animate() {
     sun.intensity += atmosphereFx.lightning.bolt * 1.2;
   }
   if (simulate) updateRain(delta);
+  if (simulate && snowPoints && snowPoints.visible) {
+    const attribute = snowPoints.geometry.attributes.position;
+    const count = Math.min(attribute.count, 1800);
+    for (let i = 0; i < count; i++) {
+      let y = attribute.getY(i) - delta * 8;
+      let x = attribute.getX(i) + delta * 1.2;
+      if (y < 0) {
+        y = 34 + Math.random() * 5;
+        x = (Math.random() - 0.5) * 76;
+        attribute.setZ(i, (Math.random() - 0.5) * 76);
+      }
+      if (x > 38) x -= 76;
+      attribute.setX(i, x);
+      attribute.setY(i, y);
+    }
+    attribute.needsUpdate = true;
+    snowPoints.position.x = player.position.x;
+    snowPoints.position.z = player.position.z;
+  }
 
   // Sun / moon directional light follows the player.
   const target = player.isDriving ? player.inVehicle.group.position : player.position;
