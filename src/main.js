@@ -401,6 +401,8 @@ dialog.onClose = () => {
   if (state.hasStarted && !state.paused && !state.settingsOpen && !state.towerOpen) requestPointerLock();
 };
 const keys = new Set();
+const gpKeys = new Set();
+const gpPrev = { interact: false, vehicle: false, map: false };
 let composer = null;
 let smaaPass = null;
 let ssaoPass = null;
@@ -1718,11 +1720,32 @@ function animate() {
   }
 
   const controlActive = state.locked && !state.paused && !state.settingsOpen && !tower.ui.isOpen && !tower.isElevatorMoving;
+  gpKeys.clear();
+  const pads = (typeof navigator.getGamepads === 'function') ? navigator.getGamepads() : [];
+  const pad = pads && pads[0];
+  if (pad) {
+    const ax0 = pad.axes[0] || 0;
+    const ax1 = pad.axes[1] || 0;
+    if (ax1 < -0.35) gpKeys.add('KeyW');
+    if (ax1 > 0.35) gpKeys.add('KeyS');
+    if (ax0 < -0.35) gpKeys.add('KeyA');
+    if (ax0 > 0.35) gpKeys.add('KeyD');
+    if (pad.buttons[0]?.pressed) gpKeys.add('Space');
+    if (pad.buttons[1]?.pressed && !gpPrev.interact) { if (state.hasStarted && !state.paused && !state.settingsOpen && !state.dialogOpen) interact(); }
+    if (pad.buttons[2]?.pressed && !gpPrev.vehicle) { if (state.hasStarted && !state.paused && !state.settingsOpen && !state.dialogOpen) toggleVehicle(); }
+    if (pad.buttons[9]?.pressed && !gpPrev.map) { if (state.hasStarted && !state.paused && !state.settingsOpen && !state.dialogOpen) toggleMap(); }
+    gpPrev.interact = Boolean(pad.buttons[1]?.pressed);
+    gpPrev.vehicle = Boolean(pad.buttons[2]?.pressed);
+    gpPrev.map = Boolean(pad.buttons[9]?.pressed);
+  } else {
+    gpPrev.interact = gpPrev.vehicle = gpPrev.map = false;
+  }
+  const controlKeys = new Set([...keys, ...gpKeys]);
   if (simulate && player.inVehicle) {
-    life.driveVehicle(player.inVehicle, delta, controlActive ? keys : new Set(), player);
+    life.driveVehicle(player.inVehicle, delta, controlActive ? controlKeys : new Set(), player);
   }
   if (simulate) {
-    player.update(delta, keys, controlActive);
+    player.update(delta, controlKeys, controlActive);
     tower.update(delta, player, state.night, elapsed);
     // Hide city building batches while inside TIA LAB so no neighboring facade can
     // appear through an interior doorway or a transparent rendering seam.
