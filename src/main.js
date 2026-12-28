@@ -1244,7 +1244,7 @@ function showTutorial() {
   if (localStorage.getItem(TUTORIAL_KEY)) return;
   const overlay = document.createElement('div');
   // a small card, not a full-screen cover: the game and the pause menu stay usable underneath
-  overlay.style.cssText = 'position:fixed;top:62px;left:50%;transform:translateX(-50%);z-index:4;pointer-events:auto;cursor:pointer;';
+  overlay.style.cssText = 'position:fixed;top:96px;left:50%;transform:translateX(-50%);z-index:4;pointer-events:auto;cursor:pointer;';
   overlay.className = 'tutorial-card';
   const card = document.createElement('div');
   card.style.cssText = 'background:#1b2230;color:#fff;padding:10px 18px;border-radius:12px;max-width:360px;text-align:center;font-family:inherit;';

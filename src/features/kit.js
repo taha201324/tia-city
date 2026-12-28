@@ -1,0 +1,38 @@
+// Small helpers shared by features.
+export const fa = (n) => Math.round(n).toLocaleString('fa-IR');
+export const where = (player) => (player.isDriving ? player.inVehicle.group.position : player.position);
+export const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+
+// A centred panel that a key opens; text only, never innerHTML.
+export function panel(game) {
+  const box = document.createElement('div');
+  box.dir = 'rtl';
+  box.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:300px;max-height:70vh;overflow:hidden;padding:16px 20px;border-radius:16px;background:#101923ee;color:#fff;font-size:13px;line-height:2;border:1px solid #ffffff2f;white-space:pre-line';
+  box.hidden = true;
+  game.hud.appendChild(box);
+  return box;
+}
+
+// Counts something towards a goal once, saves it and announces the badge.
+export function badge(game, key, goal, title) {
+  let value = game.save.get(key, 0);
+  let saved = value;
+  return (amount) => {
+    if (value >= goal) return;
+    value = Math.min(goal, value + amount);
+    if (value >= goal) game.toast('🏅 نشان تازه: ' + title);
+    if (value >= goal || value - saved >= goal / 50) game.save.set(key, (saved = value));
+  };
+}
+
+// How far the player walked on foot since the last call; teleports are ignored.
+export function walker(player) {
+  let x = null, z = null;
+  return () => {
+    if (player.isDriving) { x = null; return 0; }
+    const moved = x === null ? 0 : Math.hypot(player.position.x - x, player.position.z - z);
+    x = player.position.x;
+    z = player.position.z;
+    return moved < 3 ? moved : 0;
+  };
+}

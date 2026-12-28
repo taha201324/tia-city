@@ -15,7 +15,7 @@ export function create({ THREE, group, city, camera, random }) {
 Then add the file name (without `.js`) to `ENABLED` in `enabled.js`.
 
 ## Rules
-- Import nothing except what `create` receives. No new assets, no network, no external code.
+- Import nothing except what `create` receives and the helpers in `./kit.js`. No new assets, no network, no external code.
 - At most 6 drawable objects and 40,000 triangles per module. Use InstancedMesh or Points.
 - Use `random()`, not `Math.random()`. Allocate nothing inside `update`.
 - Visual only: no colliders, no input, no HTML.

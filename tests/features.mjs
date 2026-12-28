@@ -38,6 +38,23 @@ try {
     const stuck = [...ITEMS, START, FINISH].filter((p) => player.collides(p.x, p.z, 0.3)).map((p) => `${p.x},${p.z}`);
     player.setDynamicColliders(dynamic);
     const problems = stuck.length ? ['points inside obstacles: ' + stuck.join('; ')] : [];
+    const { KIOSKS } = await import('/src/features/quiz-data.js');
+    const { CLUES } = await import('/src/features/treasure-logic.js');
+    const { LANDMARKS } = await import('/src/features/places.js');
+    player.setDynamicColliders([]);
+    const blockedSpots = [...KIOSKS, ...CLUES, ...LANDMARKS, { x: -61.3, z: 12 }].filter((p) => player.collides(p.x, p.z, 0.3)).map((p) => `${p.x},${p.z}`);
+    player.setDynamicColliders(dynamic);
+    if (blockedSpots.length) problems.push('places inside obstacles: ' + blockedSpots.join('; '));
+    // every key twice, with a few frames of movement and weather changes in between
+    for (let round = 0; round < 2; round++) {
+      for (const code of ['KeyZ', 'KeyX', 'KeyV', 'Digit5', 'KeyU', 'Digit7', 'Digit8', 'Digit9', 'KeyC', 'KeyT', 'Digit1', 'Minus', 'Equal', 'Digit4', 'Digit0']) {
+        dispatchEvent(new KeyboardEvent('keydown', { code }));
+        player.position.x += 2.5;
+        features.update(0.6, { playing: true, night: round === 1, weather: round ? 'rain' : 'clear', hour: round ? 6.2 : 5.9, indoors: false });
+      }
+    }
+    features.game.emit('mission:done', { id: 'test' });
+    features.update(0.2, { playing: true, night: false, weather: 'clear', hour: 12, indoors: false });
     const step = () => features.update(0.1, { playing: true, night: false, weather: 0, hour: 12, indoors: false });
     const press = (code) => dispatchEvent(new KeyboardEvent('keydown', { code }));
     player.position.set(ITEMS[0].x, 0, ITEMS[0].z); step();

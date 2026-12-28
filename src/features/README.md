@@ -20,7 +20,7 @@ Add the file name to `ENABLED` in `enabled.js`.
 - `game.shared.objects` is an object `{ name: Object3D }`: add yours with spread, never replace it. The loader controls
   the visibility of those objects, so hide your own children, not the registered object.
 - Persian text, right to left. No `innerHTML` with data from storage or input.
-- Keys already used: W A S D, E, F, H, P, J, M, N, B, G, I, K, L, O, Q, R, Y, 0, Space, Shift, Ctrl, Esc.
+- Keys already used: W A S D, E, F, H, P, J, M, N, B, C, G, I, K, L, O, Q, R, T, U, V, X, Y, Z, 0-5, 7-9, -, =, Space, Shift, Ctrl, Esc.
 - Do not change the player, traffic or other features' state; listen to events (`mission:done`).
 - Keep rules that can be tested in a pure file with a test in `tests/<name>.test.mjs`.
 - On foot `player.position` (x, z, metres) and `player.yaw`; in a car `player.inVehicle.group.position`.
