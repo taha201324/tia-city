@@ -43,5 +43,6 @@ export const ENABLED = [
   'session-timer',
   'step-goal',
   'stamina',
-  'walk-race'
+  'walk-race',
+  'unit-converter-speed'
 ];
