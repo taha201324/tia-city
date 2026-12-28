@@ -44,5 +44,6 @@ export const ENABLED = [
   'step-goal',
   'stamina',
   'walk-race',
-  'unit-converter-speed'
+  'unit-converter-speed',
+  'crouch-explorer'
 ];
