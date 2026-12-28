@@ -534,15 +534,16 @@ class AudioSystem {
     osc.stop(now + 0.09);
   }
 
-  footstep(running) {
+  footstep(running, surface = 'asphalt') {
     if (!this.soundOn || !this.context || !this.noiseBuffer) return;
     const now = this.context.currentTime;
     const source = this.context.createBufferSource();
     source.buffer = this.noiseBuffer;
     source.playbackRate.value = 0.8 + Math.random() * 0.5;
+    const surfaceFreq = surface === 'grass' ? 260 : surface === 'indoor' ? 420 : running ? 520 : 380;
     const filter = this.context.createBiquadFilter();
     filter.type = 'lowpass';
-    filter.frequency.value = running ? 520 : 380;
+    filter.frequency.value = running ? surfaceFreq + 80 : surfaceFreq;
     const gain = this.context.createGain();
     const peak = running ? 0.085 : 0.055;
     gain.gain.setValueAtTime(0.0001, now);
@@ -1919,7 +1920,8 @@ function animate() {
   if (controlActive && !player.isDriving && player.onGround && player.speed > 0.7) {
     stepTimer -= delta;
     if (stepTimer <= 0) {
-      audio.footstep(player.isRunning);
+      const footSurface = state.shopInterior ? 'indoor' : 'asphalt';
+      audio.footstep(player.isRunning, footSurface);
       stepTimer = player.isRunning ? 0.31 : 0.47;
     }
   } else {
