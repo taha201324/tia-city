@@ -42,5 +42,6 @@ export const ENABLED = [
   'rooftops',
   'street-planters',
   'water-towers-pipes',
-  'fire-hydrant-signs'
+  'fire-hydrant-signs',
+  'laundry-lines'
 ];
