@@ -1242,6 +1242,11 @@ function toggleVehicle() {
 
 function interact() {
   if (player.isDriving) {
+    if (life.isNearRepairShop(player.inVehicle.group.position)) {
+      life.repairVehicle(player.inVehicle);
+      showToast('خودرو تعمیر شد');
+      return;
+    }
     showToast('برای تعامل پیاده شو');
     return;
   }

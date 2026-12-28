@@ -505,7 +505,9 @@ function createVehicle(scene, { type = 'sedan', color, x = 0, z = 0, heading = 0
     parked,
     active: true,
     castShadow: true,
-    headlightFlashUntil: 0
+    headlightFlashUntil: 0,
+    health: 100,
+    maxHealth: 100
   };
   vehicle.group.position.set(x, 0, z);
   vehicle.group.rotation.y = heading;
@@ -1115,6 +1117,17 @@ export class CityLife {
     return nearest ? { vehicle: nearest, distance: nearestDistance } : null;
   }
 
+  isNearRepairShop(position, maxDistance = 6) {
+    const shop = { x: -32, z: 32 };
+    return Math.hypot(shop.x - position.x, shop.z - position.z) <= maxDistance;
+  }
+
+  repairVehicle(vehicle) {
+    if (!vehicle) return false;
+    vehicle.health = vehicle.maxHealth || 100;
+    return true;
+  }
+
   getNearestPerson(position, maxDistance = 3.8) {
     let nearest = null;
     let nearestDistance = maxDistance;
@@ -1279,6 +1292,7 @@ export class CityLife {
     } else {
       vehicle.driveSpeed *= 0.15;
       if (Math.abs(vehicle.driveSpeed) < 0.05) vehicle.driveSpeed = 0;
+      vehicle.health = Math.max(0, (vehicle.health ?? 100) - Math.min(8, Math.abs(speed) * 0.35 + 1.5));
     }
 
     vehicle.wheelSpin -= vehicle.driveSpeed * delta / vehicle.wheelRadius;
