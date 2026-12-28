@@ -1211,6 +1211,41 @@ function enterFallbackControl() {
   refreshKeyIndicators();
 }
 
+const TUTORIAL_KEY = 'tia-city-tutorial-done-v1';
+function showTutorial() {
+  if (localStorage.getItem(TUTORIAL_KEY)) return;
+  const overlay = document.createElement('div');
+  overlay.style.cssText = 'position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55);';
+  const card = document.createElement('div');
+  card.style.cssText = 'background:#1b2230;color:#fff;padding:24px;border-radius:12px;max-width:360px;text-align:center;font-family:inherit;';
+  const steps = ['مرحله ۱: با WASD حرکت کن.', 'مرحله ۲: نزدیک چیزی برو و E را بزن.', 'مرحله ۳: نزدیک خودرو برو و F را بزن.'];
+  let index = 0;
+  const text = document.createElement('div');
+  text.style.cssText = 'font-size:18px;margin-bottom:16px;';
+  text.textContent = steps[0];
+  const hint = document.createElement('div');
+  hint.style.cssText = 'font-size:12px;opacity:.7;';
+  hint.textContent = 'Space / کلیک برای ادامه';
+  card.appendChild(text);
+  card.appendChild(hint);
+  overlay.appendChild(card);
+  document.body.appendChild(overlay);
+  const advance = () => {
+    index++;
+    if (index >= steps.length) {
+      overlay.remove();
+      try { localStorage.setItem(TUTORIAL_KEY, '1'); } catch {}
+      document.removeEventListener('keydown', onKey);
+      overlay.removeEventListener('click', advance);
+      return;
+    }
+    text.textContent = steps[index];
+  };
+  const onKey = (e) => { if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); advance(); } };
+  document.addEventListener('keydown', onKey);
+  overlay.addEventListener('click', advance);
+}
+
 function startGame() {
   if (state.hasStarted) return;
   state.hasStarted = true;
@@ -1222,6 +1257,7 @@ function startGame() {
   updateClockUi();
   enterFallbackControl();
   requestPointerLock();
+  showTutorial();
 }
 
 function openPause() {
