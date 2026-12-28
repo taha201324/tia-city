@@ -46,5 +46,6 @@ export const ENABLED = [
   'walk-race',
   'unit-converter-speed',
   'crouch-explorer',
-  'jaywalk-counter'
+  'jaywalk-counter',
+  'pace-meter'
 ];
