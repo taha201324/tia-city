@@ -230,6 +230,20 @@ const gfx = createGfx({ scene, camera, city });
 const features = createFeatures({ scene, player, city, life, toast: (message) => showToast(message) });
 const pedestrianAssetsReady = life.peopleReady;
 let cityInteriorMode = false;
+const shopInteriors = [
+  { id: 'shop-a', doorOut: { x: 20, z: 14 }, inside: { x: 22, z: 16 }, doorIn: { x: 22, z: 14 }, bounds: { minX: 20, maxX: 24, minZ: 14, maxZ: 18 } },
+  { id: 'shop-b', doorOut: { x: -20, z: -14 }, inside: { x: -22, z: -16 }, doorIn: { x: -22, z: -14 }, bounds: { minX: -24, maxX: -20, minZ: -18, maxZ: -14 } }
+];
+for (const shop of shopInteriors) {
+  const { minX, maxX, minZ, maxZ } = shop.bounds;
+  const h = 3;
+  city.colliders.push(
+    { minX: minX - 0.2, maxX: minX + 0.2, minZ, maxZ, type: 'building' },
+    { minX: maxX - 0.2, maxX: maxX + 0.2, minZ, maxZ, type: 'building' },
+    { minX, maxX, minZ: minZ - 0.2, maxZ: minZ + 0.2, type: 'building' },
+    { minX, maxX, minZ: maxZ - 0.2, maxZ: maxZ + 0.2, type: 'building' }
+  );
+}
 player.setStaticColliders(city.colliders);
 
 // Rain particle system around the player.
@@ -299,6 +313,7 @@ const state = {
   night: false,
   towerOpen: false,
   dialogOpen: false,
+  shopInterior: null,
   qualityIndex: settings.quality,
   showHud: false
 };
@@ -1254,6 +1269,23 @@ function interact() {
     }
     showToast('برای تعامل پیاده شو');
     return;
+  }
+  for (const shop of shopInteriors) {
+    if (state.shopInterior === null) {
+      if (Math.hypot(player.position.x - shop.doorOut.x, player.position.z - shop.doorOut.z) <= 1.6) {
+        player.position.set(shop.inside.x, 0, shop.inside.z);
+        state.shopInterior = shop.id;
+        showToast('وارد مغازه شدی');
+        return;
+      }
+    } else if (state.shopInterior === shop.id) {
+      if (Math.hypot(player.position.x - shop.doorIn.x, player.position.z - shop.doorIn.z) <= 1.6) {
+        player.position.set(shop.doorOut.x, 0, shop.doorOut.z);
+        state.shopInterior = null;
+        showToast('از مغازه خارج شدی');
+        return;
+      }
+    }
   }
   const giverResult = missionGivers.interact(player.position);
   if (giverResult) {
