@@ -341,6 +341,8 @@ class AudioSystem {
     this.volume = settings.volume;
     this.trafficGainTarget = 0;
     this.engine = null;
+    this.radio = null;
+    this.radioOn = false;
   }
 
   ensure() {
@@ -501,6 +503,60 @@ class AudioSystem {
       try { engine.osc.stop(); engine.overtone.stop(); } catch {}
       try { engine.osc.disconnect(); engine.overtone.disconnect(); engine.gain.disconnect(); engine.filter.disconnect(); } catch {}
     }, 200);
+  }
+
+  horn() {
+    if (!this.soundOn || !this.ensure()) return;
+    const now = this.context.currentTime;
+    const osc = this.context.createOscillator();
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(420, now);
+    osc.frequency.exponentialRampToValueAtTime(320, now + 0.18);
+    const gain = this.context.createGain();
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.12, now + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
+    osc.connect(gain);
+    gain.connect(this.master);
+    osc.start(now);
+    osc.stop(now + 0.25);
+  }
+
+  toggleRadio() {
+    if (!this.soundOn || !this.ensure()) return this.radioOn;
+    if (this.radio) {
+      const now = this.context.currentTime;
+      this.radio.gain.gain.setTargetAtTime(0, now, 0.08);
+      const radio = this.radio;
+      this.radio = null;
+      this.radioOn = false;
+      setTimeout(() => { try { radio.osc.stop(); radio.osc.disconnect(); radio.gain.disconnect(); } catch {} }, 200);
+      return false;
+    }
+    const osc = this.context.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.value = 220;
+    const lfo = this.context.createOscillator();
+    lfo.type = 'sine';
+    lfo.frequency.value = 0.25;
+    const lfoGain = this.context.createGain();
+    lfoGain.gain.value = 40;
+    lfo.connect(lfoGain);
+    lfoGain.connect(osc.frequency);
+    const filter = this.context.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = 900;
+    filter.Q.value = 1.2;
+    const gain = this.context.createGain();
+    gain.gain.value = 0.05;
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.master);
+    osc.start();
+    lfo.start();
+    this.radio = { osc, lfo, filter, gain };
+    this.radioOn = true;
+    return true;
   }
 
   update(delta, context) {
@@ -1327,6 +1383,8 @@ document.addEventListener('keydown', event => {
   if (!event.repeat) {
     if (event.code === 'KeyE') interact();
     if (event.code === 'KeyF') toggleVehicle();
+    if (event.code === 'KeyQ') { if (player.isDriving) audio.horn(); }
+    if (event.code === 'KeyR') { const on = audio.toggleRadio(); showToast(on ? 'رادیو روشن شد' : 'رادیو خاموش شد'); }
     if (event.code === 'KeyP') photoLook = (photoLook + 1) % 4;
     if (event.code === 'KeyH') document.querySelector('#hud')?.classList.toggle('hidden');
   }
