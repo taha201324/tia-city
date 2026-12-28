@@ -1869,5 +1869,76 @@ function animate() {
 }
 
 buildEnvMaps();
+
+// ---- Touch controls (mobile) ----
+if ('ontouchstart' in window) {
+  const touchLayer = document.createElement('div');
+  touchLayer.style.cssText = 'position:fixed;left:0;right:0;bottom:0;height:42%;z-index:35;pointer-events:none;';
+  const joyOuter = document.createElement('div');
+  joyOuter.style.cssText = 'position:absolute;left:24px;bottom:24px;width:120px;height:120px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);pointer-events:auto;touch-action:none;';
+  const joyKnob = document.createElement('div');
+  joyKnob.style.cssText = 'position:absolute;left:45px;top:45px;width:30px;height:30px;border-radius:50%;background:rgba(139,108,255,.85);';
+  joyOuter.appendChild(joyKnob);
+  touchLayer.appendChild(joyOuter);
+  const makeBtn = (label, code, right, bottom) => {
+    const b = document.createElement('button');
+    b.textContent = label;
+    b.style.cssText = `position:absolute;right:${right}px;bottom:${bottom}px;width:62px;height:62px;border-radius:50%;border:2px solid rgba(255,255,255,.4);background:rgba(255,255,255,.12);color:#fff;font-size:11px;pointer-events:auto;touch-action:none;`;
+    const start = (e) => { e.preventDefault(); keys.add(code); };
+    const end = (e) => { e.preventDefault(); keys.delete(code); };
+    b.addEventListener('touchstart', start, { passive: false });
+    b.addEventListener('touchend', end, { passive: false });
+    b.addEventListener('touchcancel', end, { passive: false });
+    touchLayer.appendChild(b);
+    return b;
+  };
+  makeBtn('پرش', 'Space', 24, 96);
+  makeBtn('تعامل', keymap.interact, 96, 24);
+  makeBtn('خودرو', keymap.vehicle, 168, 24);
+  makeBtn('نقشه', keymap.map, 240, 24);
+  document.body.appendChild(touchLayer);
+
+  let joyTouch = null;
+  let joyCenter = { x: 0, y: 0 };
+  joyOuter.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    const t = e.changedTouches[0];
+    joyTouch = t.identifier;
+    const r = joyOuter.getBoundingClientRect();
+    joyCenter = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  }, { passive: false });
+  const updateJoy = (touch) => {
+    if (!touch) return;
+    const dx = touch.clientX - joyCenter.x;
+    const dy = touch.clientY - joyCenter.y;
+    const dist = Math.hypot(dx, dy);
+    const max = 46;
+    const kx = dist > max ? dx / dist * max : dx;
+    const ky = dist > max ? dy / dist * max : dy;
+    joyKnob.style.transform = `translate(${kx}px, ${ky}px)`;
+    const dead = 12;
+    keys.delete('KeyW'); keys.delete('KeyS'); keys.delete('KeyA'); keys.delete('KeyD');
+    if (dy < -dead) keys.add('KeyW');
+    if (dy > dead) keys.add('KeyS');
+    if (dx < -dead) keys.add('KeyA');
+    if (dx > dead) keys.add('KeyD');
+  };
+  joyOuter.addEventListener('touchmove', (e) => {
+    e.preventDefault();
+    for (const t of e.changedTouches) if (t.identifier === joyTouch) updateJoy(t);
+  }, { passive: false });
+  const endJoy = (e) => {
+    e.preventDefault();
+    for (const t of e.changedTouches) {
+      if (t.identifier === joyTouch) {
+        joyTouch = null;
+        joyKnob.style.transform = 'translate(0,0)';
+        keys.delete('KeyW'); keys.delete('KeyS'); keys.delete('KeyA'); keys.delete('KeyD');
+      }
+    }
+  };
+  joyOuter.addEventListener('touchend', endJoy, { passive: false });
+  joyOuter.addEventListener('touchcancel', endJoy, { passive: false });
+}
 applyEnvironment();
 animate();
