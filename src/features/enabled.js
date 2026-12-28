@@ -5,5 +5,6 @@ export const ENABLED = [
   'odometer',
   'achievements',
   'lost-items',
-  'step-goal'
+  'step-goal',
+  'stamina'
 ];
