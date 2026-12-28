@@ -21,6 +21,18 @@ import { createGfx } from './gfx/index.js';
 import { createFeatures } from './features/index.js';
 
 const SETTINGS_KEY = 'tia-city-settings-v1';
+const KEYMAP_KEY = 'tia-city-keys-v1';
+const DEFAULT_KEYMAP = { interact: 'KeyE', vehicle: 'KeyF', map: 'KeyM', horn: 'KeyQ', radio: 'KeyR' };
+const keymap = { ...DEFAULT_KEYMAP };
+try {
+  const savedKeymap = JSON.parse(localStorage.getItem(KEYMAP_KEY) || 'null');
+  if (savedKeymap && typeof savedKeymap === 'object') {
+    for (const key of Object.keys(DEFAULT_KEYMAP)) {
+      if (typeof savedKeymap[key] === 'string') keymap[key] = savedKeymap[key];
+    }
+  }
+} catch {}
+function saveKeymap() { try { localStorage.setItem(KEYMAP_KEY, JSON.stringify(keymap)); } catch {} }
 const TIME_PRESETS = [
   { hours: 7.5, label: 'صبح' },
   { hours: 12.5, label: 'ظهر' },
@@ -1478,11 +1490,11 @@ document.addEventListener('keydown', event => {
   keys.add(event.code);
   if (event.code === 'ControlLeft' || event.code === 'ControlRight') player.setCrouching(true);
   if (!event.repeat) {
-    if (event.code === 'KeyE') interact();
-    if (event.code === 'KeyF') toggleVehicle();
-    if (event.code === 'KeyM') { if (state.hasStarted && !state.paused && !state.settingsOpen && !state.dialogOpen) toggleMap(); }
-    if (event.code === 'KeyQ') { if (player.isDriving) audio.horn(); }
-    if (event.code === 'KeyR') { const on = audio.toggleRadio(); showToast(on ? 'رادیو روشن شد' : 'رادیو خاموش شد'); }
+    if (event.code === keymap.interact) interact();
+    if (event.code === keymap.vehicle) toggleVehicle();
+    if (event.code === keymap.map) { if (state.hasStarted && !state.paused && !state.settingsOpen && !state.dialogOpen) toggleMap(); }
+    if (event.code === keymap.horn) { if (player.isDriving) audio.horn(); }
+    if (event.code === keymap.radio) { const on = audio.toggleRadio(); showToast(on ? 'رادیو روشن شد' : 'رادیو خاموش شد'); }
     if (event.code === 'KeyP') photoLook = (photoLook + 1) % 4;
     if (event.code === 'KeyH') document.querySelector('#hud')?.classList.toggle('hidden');
   }
