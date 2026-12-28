@@ -47,5 +47,6 @@ export const ENABLED = [
   'unit-converter-speed',
   'crouch-explorer',
   'jaywalk-counter',
-  'pace-meter'
+  'pace-meter',
+  'memory-game'
 ];
