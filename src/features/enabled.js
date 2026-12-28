@@ -10,5 +10,6 @@ export const ENABLED = [
   'photo-frame',
   'session-timer',
   'step-goal',
-  'stamina'
+  'stamina',
+  'walk-race'
 ];
