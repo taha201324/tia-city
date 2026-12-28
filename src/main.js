@@ -314,12 +314,66 @@ const state = {
   towerOpen: false,
   dialogOpen: false,
   shopInterior: null,
+  mapOpen: false,
   qualityIndex: settings.quality,
   showHud: false
 };
 let elapsed = 0;
 let lastFrame = performance.now();
 const dialog = new Dialog();
+
+const mapScreen = document.createElement('div');
+mapScreen.id = 'mapScreen';
+mapScreen.style.cssText = 'position:fixed;inset:0;z-index:40;background:rgba(8,12,20,.88);display:none;align-items:center;justify-content:center;';
+const mapCanvas = document.createElement('canvas');
+mapCanvas.width = Math.min(520, innerWidth - 40);
+mapCanvas.height = mapCanvas.width;
+mapCanvas.style.cssText = 'border:1px solid #8b6cff;border-radius:8px;background:#0b1220;';
+mapScreen.appendChild(mapCanvas);
+document.body.appendChild(mapScreen);
+
+function toggleMap() {
+  state.mapOpen = !state.mapOpen;
+  mapScreen.style.display = state.mapOpen ? 'flex' : 'none';
+  if (state.mapOpen) drawMap();
+}
+
+function drawMap() {
+  const ctx = mapCanvas.getContext('2d');
+  const w = mapCanvas.width, h = mapCanvas.height;
+  ctx.fillStyle = '#0b1220';
+  ctx.fillRect(0, 0, w, h);
+  const scale = w / 420;
+  const toX = (x) => (x + 210) * scale;
+  const toY = (z) => (z + 210) * scale;
+  ctx.strokeStyle = '#3a4252';
+  ctx.lineWidth = 12 * scale;
+  for (const line of [-140, -70, 0, 70, 140]) {
+    ctx.beginPath();
+    ctx.moveTo(toX(line), 0);
+    ctx.lineTo(toX(line), h);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(0, toY(line));
+    ctx.lineTo(w, toY(line));
+    ctx.stroke();
+  }
+  const pos = player.isDriving ? player.inVehicle.group.position : player.position;
+  ctx.fillStyle = '#37ff86';
+  ctx.beginPath();
+  ctx.arc(toX(pos.x), toY(pos.z), 6, 0, Math.PI * 2);
+  ctx.fill();
+  const target = (window.TIA_CITY_TEST?.features?.game?.shared?.target) || (features?.game?.shared?.target);
+  if (target && Number.isFinite(target.x)) {
+    ctx.fillStyle = '#ff3b3b';
+    ctx.beginPath();
+    ctx.arc(toX(target.x), toY(target.z), 7, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = '#e6e6e6';
+  ctx.font = '12px sans-serif';
+  ctx.fillText('نقشه شهر', 8, 16);
+}
 dialog.onOpen = () => {
   state.dialogOpen = true;
   keys.clear();
@@ -1413,6 +1467,7 @@ document.addEventListener('pointerlockerror', () => {
 document.addEventListener('keydown', event => {
   if (event.code === 'Escape') {
     event.preventDefault();
+    if (state.mapOpen) { toggleMap(); return; }
     if (state.settingsOpen) closeSettings();
     else if (state.paused) resumeGame();
     else if (state.hasStarted) openPause();
@@ -1425,6 +1480,7 @@ document.addEventListener('keydown', event => {
   if (!event.repeat) {
     if (event.code === 'KeyE') interact();
     if (event.code === 'KeyF') toggleVehicle();
+    if (event.code === 'KeyM') { if (state.hasStarted && !state.paused && !state.settingsOpen && !state.dialogOpen) toggleMap(); }
     if (event.code === 'KeyQ') { if (player.isDriving) audio.horn(); }
     if (event.code === 'KeyR') { const on = audio.toggleRadio(); showToast(on ? 'رادیو روشن شد' : 'رادیو خاموش شد'); }
     if (event.code === 'KeyP') photoLook = (photoLook + 1) % 4;
@@ -1767,6 +1823,7 @@ function animate() {
 
   updateGfx(delta);
   features.update(delta, { playing: state.locked && !state.paused && !state.settingsOpen && !tower.ui.isOpen, night: state.night, weather: state.weather, hour: state.timeHours, indoors: tower.inside });
+  if (state.mapOpen) drawMap();
   if (!window.__TIA_CAPTURE_MODE) {
     updateTreeLod(false);
     life.cullPedestrians(camera);
