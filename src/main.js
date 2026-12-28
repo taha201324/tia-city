@@ -1870,6 +1870,17 @@ function animate() {
 
 buildEnvMaps();
 
+// Decorative stream with a small bridge (no traffic route is blocked).
+const streamMaterial = new THREE.MeshStandardMaterial({ color: 0x2f6f8f, roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.75 });
+const stream = new THREE.Mesh(new THREE.PlaneGeometry(4, 34), streamMaterial);
+stream.rotation.x = -Math.PI / 2;
+stream.position.set(100, 0.04, 100);
+scene.add(stream);
+const bridge = new THREE.Mesh(new THREE.BoxGeometry(7, 0.25, 5), new THREE.MeshStandardMaterial({ color: 0x7a5a3a, roughness: 0.8 }));
+bridge.position.set(100, 0.2, 100);
+bridge.castShadow = true;
+scene.add(bridge);
+
 // ---- Touch controls (mobile) ----
 if ('ontouchstart' in window) {
   const touchLayer = document.createElement('div');
