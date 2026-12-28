@@ -259,6 +259,9 @@ function buildCarVisual({ type, color }) {
     for (const side of [-1, 1]) {
       headParts.push(cleanBox(boxPart(0.08, 0.08, 0.08, side * 0.16, 0.82, 0.4, lightColor), null));
     }
+    // every merged part list needs at least one box: windscreen and tail light
+    glassParts.push(cleanBox(boxPart(0.3, 0.22, 0.03, 0, 1.0, 0.55, null, -0.4), null));
+    tailParts.push(cleanBox(boxPart(0.14, 0.09, 0.05, 0, 0.78, -0.62, lightColor), null));
   } else {
     const isHatch = type === 'hatch';
     const isVan = type === 'van';
@@ -376,7 +379,8 @@ function buildCarVisual({ type, color }) {
   const wheelPositions = [];
   const halfTrack = width / 2 - wheelWidth / 2 + 0.02;
   for (let i = 0; i < wheelZ.length; i++) {
-    for (const side of [-1, 1]) {
+    // a motorcycle has one wheel per axle, in the middle
+    for (const side of type === 'motorcycle' ? [0] : [-1, 1]) {
       wheelPositions.push({ x: side * halfTrack, y: wheelRadius, z: wheelZ[i], steer: i === 0 && type !== 'bus' });
     }
   }
@@ -395,7 +399,7 @@ function buildCarVisual({ type, color }) {
     tailMaterial,
     halfWidth: width / 2,
     halfLength: length / 2,
-    wheelBase: 2.64
+    wheelBase: type === 'motorcycle' ? 1.44 : 2.64
   };
 }
 
@@ -784,8 +788,8 @@ export class CityLife {
 
   buildMotorcycles() {
     const spots = [
-      { x: 8.7, z: 24, heading: 0, color: 0x2a2d31 },
-      { x: -8.7, z: -24, heading: Math.PI, color: 0xb43a34 }
+      { x: 8.7, z: 44, heading: 0, color: 0x2a2d31 },
+      { x: -8.7, z: -44, heading: Math.PI, color: 0xb43a34 }
     ];
     for (const spot of spots) {
       const vehicle = createVehicle(this.scene, {

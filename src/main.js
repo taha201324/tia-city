@@ -1243,21 +1243,23 @@ const TUTORIAL_KEY = 'tia-city-tutorial-done-v1';
 function showTutorial() {
   if (localStorage.getItem(TUTORIAL_KEY)) return;
   const overlay = document.createElement('div');
-  overlay.style.cssText = 'position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55);';
+  // a small card, not a full-screen cover: the game and the pause menu stay usable underneath
+  overlay.style.cssText = 'position:fixed;top:62px;left:50%;transform:translateX(-50%);z-index:4;pointer-events:auto;cursor:pointer;';
+  overlay.className = 'tutorial-card';
   const card = document.createElement('div');
-  card.style.cssText = 'background:#1b2230;color:#fff;padding:24px;border-radius:12px;max-width:360px;text-align:center;font-family:inherit;';
+  card.style.cssText = 'background:#1b2230;color:#fff;padding:10px 18px;border-radius:12px;max-width:360px;text-align:center;font-family:inherit;';
   const steps = ['مرحله ۱: با WASD حرکت کن.', 'مرحله ۲: نزدیک چیزی برو و E را بزن.', 'مرحله ۳: نزدیک خودرو برو و F را بزن.'];
   let index = 0;
   const text = document.createElement('div');
-  text.style.cssText = 'font-size:18px;margin-bottom:16px;';
+  text.style.cssText = 'font-size:14px;margin-bottom:4px;';
   text.textContent = steps[0];
   const hint = document.createElement('div');
   hint.style.cssText = 'font-size:12px;opacity:.7;';
-  hint.textContent = 'Space / کلیک برای ادامه';
+  hint.textContent = 'Enter یا کلیک برای ادامه';
   card.appendChild(text);
   card.appendChild(hint);
   overlay.appendChild(card);
-  document.body.appendChild(overlay);
+  (document.querySelector('#hud') || document.body).appendChild(overlay);
   const advance = () => {
     index++;
     if (index >= steps.length) {
@@ -1269,7 +1271,7 @@ function showTutorial() {
     }
     text.textContent = steps[index];
   };
-  const onKey = (e) => { if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); advance(); } };
+  const onKey = (e) => { if (e.code === 'Enter') advance(); };
   document.addEventListener('keydown', onKey);
   overlay.addEventListener('click', advance);
 }
