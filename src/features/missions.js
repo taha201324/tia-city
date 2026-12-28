@@ -72,6 +72,8 @@ export function create(game) {
       const target = nextPoint(mission, run, p);
       shared.target = target;
       beacon.position.set(target.x, 7, target.z);
+      // fade the light column when standing close so it does not wash out the screen
+      beacon.material.opacity = Math.min(0.3, Math.max(0.04, (Math.hypot(target.x - p.x, target.z - p.z) - 3) / 60));
       shown -= delta;
       if (shown <= 0) {
         shown = 0.2;

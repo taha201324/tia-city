@@ -14,14 +14,8 @@ export function create(game) {
   let prevZ = 0;
   let havePrev = false;
 
-  const panel = document.createElement('div');
-  panel.dir = 'rtl';
-  panel.style.cssText =
-    'position:fixed;top:125px;right:24px;width:120px;height:60px;' +
-    'background:rgba(0,0,0,0.7);color:#fff;font-size:16px;text-align:right;' +
-    'padding:7px 8px;border-radius:8px;pointer-events:none;user-select:none';
+  const panel = game.chip();
   panel.hidden = true;
-  hud.appendChild(panel);
 
   const walkLine = document.createElement('div');
   const driveLine = document.createElement('div');

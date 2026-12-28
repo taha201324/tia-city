@@ -15,8 +15,12 @@ Add the file name to `ENABLED` in `enabled.js`.
 
 ## Rules
 - Import only pure files from this folder. No new assets, no network, no external code.
-- Put HTML inside `game.hud`, Persian text, right to left. No `innerHTML` with data from storage or input.
-- Keys already used: W A S D, E, F, H, P, J, N, Space, Shift, Ctrl, Esc.
+- Small readouts: use `const box = game.chip()`; it goes into one shared column. Never give it `position`, and hide it
+  when it has nothing to say. Only full panels go in `game.hud` directly; panels stay hidden until a key opens them.
+- `game.shared.objects` is an object `{ name: Object3D }`: add yours with spread, never replace it. The loader controls
+  the visibility of those objects, so hide your own children, not the registered object.
+- Persian text, right to left. No `innerHTML` with data from storage or input.
+- Keys already used: W A S D, E, F, H, P, J, N, B, G, I, K, L, O, Y, 0, Space, Shift, Ctrl, Esc.
 - Do not change the player, traffic or other features' state; listen to events (`mission:done`).
 - Keep rules that can be tested in a pure file with a test in `tests/<name>.test.mjs`.
 - On foot `player.position` (x, z, metres) and `player.yaw`; in a car `player.inVehicle.group.position`.

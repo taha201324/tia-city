@@ -28,6 +28,39 @@ try {
   await page.evaluate(() => { const g = window.TIA_CITY_TEST; g.locked = true; g.player.position.set(8.7, 0, 24); });
   await page.waitForFunction(() => JSON.parse(localStorage.getItem('tia-city-save-v1') || '{}').mission === 1, null, { timeout: 60000, polling: 500 });
   await page.waitForTimeout(3000);
+  const extra = await page.evaluate(async () => {
+    const { ITEMS } = await import('/src/features/lost-items.js');
+    const { START, FINISH } = await import('/src/features/walk-race.js');
+    const g = window.TIA_CITY_TEST;
+    const { player, features } = g;
+    const dynamic = player.dynamicColliders;
+    player.setDynamicColliders([]);
+    const stuck = [...ITEMS, START, FINISH].filter((p) => player.collides(p.x, p.z, 0.3)).map((p) => `${p.x},${p.z}`);
+    player.setDynamicColliders(dynamic);
+    const problems = stuck.length ? ['points inside obstacles: ' + stuck.join('; ')] : [];
+    const step = () => features.update(0.1, { playing: true, night: false, weather: 0, hour: 12, indoors: false });
+    const press = (code) => dispatchEvent(new KeyboardEvent('keydown', { code }));
+    player.position.set(ITEMS[0].x, 0, ITEMS[0].z); step();
+    const save = () => JSON.parse(localStorage.getItem('tia-city-save-v1') || '{}');
+    if (!String(save()['lost-items']).includes('item_0')) problems.push('gem not collected');
+    player.position.set(START.x, 0, START.z); step(); press('KeyG'); step(); step();
+    if (save().walkRaceBest !== undefined) problems.push('race ended at its own start');
+    player.position.set(FINISH.x, 0, FINISH.z); step();
+    if (!(save().walkRaceBest > 0)) problems.push('race did not finish');
+    for (const code of ['KeyO', 'KeyK', 'KeyI', 'KeyB', 'KeyL']) press(code);
+    step();
+    if (!features.game.shared.objects.beacon) problems.push('mission beacon was removed from shared objects');
+    const boxes = [...features.game.dock.querySelectorAll('.feature-chip')].filter((e) => e.offsetParent !== null || e.getClientRects().length);
+    for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+      const a = boxes[i].getBoundingClientRect(), b = boxes[j].getBoundingClientRect();
+      if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) problems.push(`readouts overlap: ${boxes[i].textContent} / ${boxes[j].textContent}`);
+    }
+    const stray = [...features.game.hud.children].filter((e) => !e.hidden && e.id !== 'features-dock' && getComputedStyle(e).position === 'fixed' && e.getBoundingClientRect().right > innerWidth - 40 && e.getBoundingClientRect().top < 400 && e.getBoundingClientRect().width < innerWidth / 2);
+    if (stray.length) problems.push('readouts outside the dock: ' + stray.map((e) => e.textContent).join(' | '));
+    for (const code of ['KeyO', 'KeyK', 'KeyI', 'KeyB', 'KeyL']) press(code);
+    return problems;
+  });
+  problems.push(...extra);
   mkdirSync('test-output', { recursive: true });
   await page.screenshot({ path: 'test-output/features.png', timeout: 120000 }).catch(() => {});
   const report = await page.evaluate(() => ({ errors: window.TIA_CITY_TEST.features.errors, loaded: window.TIA_CITY_TEST.features.modules.map((m) => m.name) }));

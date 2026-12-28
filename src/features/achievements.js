@@ -68,10 +68,8 @@ export function create(game) {
   // Toast region: top-right, clear of mission box, minimap and control panel.
   const toastRegion = document.createElement('div');
   toastRegion.dir = 'rtl';
-  toastRegion.style.cssText =
-    'position:fixed;top:80px;right:20px;display:flex;flex-direction:column;' +
-    'align-items:flex-end;gap:8px;max-width:240px;pointer-events:none;direction:rtl';
-  hud.appendChild(toastRegion);
+  toastRegion.style.cssText = 'display:flex;flex-direction:column;align-items:flex-end;gap:6px';
+  game.dock.prepend(toastRegion);
 
   // Achievements list: left side below mission box, above bottom-left minimap.
   const panel = document.createElement('div');

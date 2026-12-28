@@ -1,42 +1,23 @@
+// Total play time, saved, with a gentle break reminder every half hour.
 export function create(game) {
-  const { hud, save, emit } = game;
-  const div = document.createElement('div');
-  div.id = 'session-timer';
-  div.dir = 'rtl';
-  div.style.cssText =
-    'position:fixed;top:10px;left:calc(var(--mission-box-width)+10px);' +
-    'padding:4px 8px;background:#0008;color:#fff;font:14px/1 sans-serif;' +
-    'border-radius:4px;pointer-events:none';
-  hud.appendChild(div);
-
-  let totalMs = save.get('session-time', 0);
-  const updateDisplay = () => {
-    const sec = Math.floor(totalMs / 1000) % 60;
-    const min = Math.floor(totalMs / 60000) % 60;
-    const hr  = Math.floor(totalMs / 3600000);
-    div.textContent = `${hr.toString().padStart(2,'0')}:${min
-      .toString()
-      .padStart(2,'0')}:${sec.toString().padStart(2,'0')}`;
-  };
-  updateDisplay();
-
-  const interval = setInterval(() => {
-    totalMs += 200;
-    save.set('session-time', totalMs);
-    updateDisplay();
-
-    if (totalMs % 1800000 === 0) {
-      emit('break-reminder', {});
-      div.style.transition = 'background 0.5s';
-      div.style.background = '#ff0a';
-      setTimeout(() => (div.style.background = '#0008'), 500);
-    }
-  }, 200);
-
+  const box = game.chip();
+  let seconds = game.save.get('session-seconds', 0);
+  let shown = -1;
+  let sinceBreak = 0;
   return {
-    destroy() {
-      clearInterval(interval);
-      div.remove();
+    update(delta) {
+      seconds += delta;
+      sinceBreak += delta;
+      if (sinceBreak >= 1800) {
+        sinceBreak = 0;
+        game.toast('نیم ساعت گذشت. کمی استراحت کن 🙂');
+      }
+      const whole = Math.floor(seconds);
+      if (whole === shown) return;
+      shown = whole;
+      const pad = (n) => String(n).padStart(2, '0');
+      box.textContent = `⏱ ${pad(Math.floor(whole / 3600))}:${pad(Math.floor(whole / 60) % 60)}:${pad(whole % 60)}`;
+      if (whole % 5 === 0) game.save.set('session-seconds', whole);
     }
   };
 }
