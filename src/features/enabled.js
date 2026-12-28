@@ -45,5 +45,6 @@ export const ENABLED = [
   'stamina',
   'walk-race',
   'unit-converter-speed',
-  'crouch-explorer'
+  'crouch-explorer',
+  'jaywalk-counter'
 ];
