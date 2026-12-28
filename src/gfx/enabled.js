@@ -12,5 +12,6 @@ export const ENABLED = [
   'dust-motes',
   'rain-ripples',
   'flags',
-  'balloons'
+  'balloons',
+  'park-fountain'
 ];
