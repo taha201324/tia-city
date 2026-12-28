@@ -7,5 +7,6 @@ export const ENABLED = [
   'lost-items',
   'step-goal',
   'stamina',
-  'session-timer'
+  'session-timer',
+  'fps-meter'
 ];
