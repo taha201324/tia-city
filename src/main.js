@@ -443,6 +443,7 @@ class AudioSystem {
     this.trafficGainTarget = 0;
     this.engine = null;
     this.radio = null;
+    this.music = null;
     this.radioOn = false;
   }
 
@@ -460,6 +461,7 @@ class AudioSystem {
         const data = this.noiseBuffer.getChannelData(0);
         for (let i = 0; i < length; i++) data[i] = Math.random() * 2 - 1;
         this.buildAmbience();
+        this.buildMusic();
         this.started = true;
       } catch (error) {
         console.warn('Audio could not be started:', error);
@@ -503,6 +505,7 @@ class AudioSystem {
     saveSettings();
     if (on) this.ensure();
     if (this.master) this.master.gain.setTargetAtTime(on ? this.volume : 0, this.context.currentTime, 0.08);
+    if (this.music) this.music.gain.gain.setTargetAtTime(on ? this.volume * 0.03 : 0, this.context.currentTime, 0.08);
     updateSoundButton();
   }
 
@@ -511,6 +514,7 @@ class AudioSystem {
     settings.volume = this.volume;
     saveSettings();
     if (this.master) this.master.gain.setTargetAtTime(this.soundOn ? this.volume : 0, this.context.currentTime, 0.05);
+    if (this.music) this.music.gain.gain.setTargetAtTime(this.soundOn ? this.volume * 0.03 : 0, this.context.currentTime, 0.05);
   }
 
   uiClick() {
@@ -658,6 +662,29 @@ class AudioSystem {
     this.radio = { osc, lfo, filter, gain };
     this.radioOn = true;
     return true;
+  }
+
+  buildMusic() {
+    if (!this.context) return;
+    const gain = this.context.createGain();
+    gain.gain.value = this.soundOn ? this.volume * 0.03 : 0;
+    const osc1 = this.context.createOscillator();
+    osc1.type = 'sine';
+    osc1.frequency.value = 196;
+    const osc2 = this.context.createOscillator();
+    osc2.type = 'triangle';
+    osc2.frequency.value = 294;
+    const osc3 = this.context.createOscillator();
+    osc3.type = 'sine';
+    osc3.frequency.value = 392;
+    osc1.connect(gain);
+    osc2.connect(gain);
+    osc3.connect(gain);
+    gain.connect(this.master);
+    osc1.start();
+    osc2.start();
+    osc3.start();
+    this.music = { osc1, osc2, osc3, gain };
   }
 
   update(delta, context) {
