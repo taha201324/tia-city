@@ -63,9 +63,11 @@ export function createFeatures({ scene, player, city, life, toast, names = ENABL
   });
 
   const ready = (async () => {
-    for (const name of names) {
+    const files = names.map((name) => import('./' + name + '.js'));
+    files.forEach((file) => file.catch(() => {}));
+    for (const [index, name] of names.entries()) {
       try {
-        const module = await import('./' + name + '.js');
+        const module = await files[index];
         modules.push({ name, instance: module.create(game) || {} });
       } catch (error) {
         fail(name, error);

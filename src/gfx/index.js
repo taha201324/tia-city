@@ -29,11 +29,14 @@ export function createGfx({ scene, camera, city, names = ENABLED }) {
   };
 
   async function load() {
+    // fetch all files together (one by one, each would wait for a frame), then build in order
+    const files = names.map((name) => import('./' + name + '.js'));
+    files.forEach((file) => file.catch(() => {}));
     for (const [index, name] of names.entries()) {
       const group = new THREE.Group();
       group.name = 'gfx-' + name;
       try {
-        const module = await import('./' + name + '.js');
+        const module = await files[index];
         const instance = module.create({ THREE, group, city, camera, random: seeded(1000 + index) }) || {};
         root.add(group);
         modules.push({ name, group, instance });
