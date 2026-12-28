@@ -16,6 +16,7 @@ import { FirstPersonPlayer } from './player.js';
 import { CityLife, setVehiclesWet } from './life.js';
 import { TIALabTower } from './tower.js';
 import { MissionGivers } from './mission-givers.js';
+import { Dialog } from './dialog.js';
 import { createGfx } from './gfx/index.js';
 import { createFeatures } from './features/index.js';
 
@@ -297,11 +298,27 @@ const state = {
   weather: 'clear',
   night: false,
   towerOpen: false,
+  dialogOpen: false,
   qualityIndex: settings.quality,
   showHud: false
 };
 let elapsed = 0;
 let lastFrame = performance.now();
+const dialog = new Dialog();
+dialog.onOpen = () => {
+  state.dialogOpen = true;
+  keys.clear();
+  if (document.pointerLockElement) document.exitPointerLock();
+  state.locked = state.fallbackMode;
+  updateBottomHint();
+  refreshKeyIndicators();
+};
+dialog.onClose = () => {
+  state.dialogOpen = false;
+  updateBottomHint();
+  refreshKeyIndicators();
+  if (state.hasStarted && !state.paused && !state.settingsOpen && !state.towerOpen) requestPointerLock();
+};
 const keys = new Set();
 let composer = null;
 let smaaPass = null;
@@ -1173,7 +1190,15 @@ function interact() {
   }
   const giverResult = missionGivers.interact(player.position);
   if (giverResult) {
-    showToast(giverResult.message);
+    const line = String(giverResult.message || '').replace(giverResult.name + ': ', '');
+    dialog.open({
+      title: giverResult.name,
+      message: line,
+      options: [
+        { label: 'پاسخ مثبت', onSelect: () => showToast(giverResult.name + ': خوشحالم که کمک می‌کنی!') },
+        { label: 'پاسخ منفی', onSelect: () => showToast(giverResult.name + ': باشد، بعداً می‌بینمت.') }
+      ]
+    });
     return;
   }
   if (tower.inside || tower.isNearEntrance(player.position)) {
@@ -1273,7 +1298,7 @@ document.addEventListener('pointerlockchange', () => {
     setStartScreenVisible(false);
     setHudVisible(true);
     document.querySelector('#pauseScreen')?.classList.add('hidden');
-  } else if (state.hasStarted && !state.fallbackMode && !state.settingsOpen && !tower.ui.isOpen) {
+  } else if (state.hasStarted && !state.fallbackMode && !state.settingsOpen && !tower.ui.isOpen && !state.dialogOpen) {
     state.locked = false;
     keys.clear();
     player.setCrouching(false);
@@ -1294,7 +1319,7 @@ document.addEventListener('keydown', event => {
     else if (state.hasStarted) openPause();
     return;
   }
-  if (state.settingsOpen || state.paused || !state.hasStarted) return;
+  if (state.settingsOpen || state.paused || !state.hasStarted || state.dialogOpen) return;
   if (event.code === 'Space' || event.code.startsWith('Arrow')) event.preventDefault();
   keys.add(event.code);
   if (event.code === 'ControlLeft' || event.code === 'ControlRight') player.setCrouching(true);
@@ -1393,6 +1418,7 @@ window.TIA_CITY_TEST = {
   life,
   tower,
   missionGivers,
+  dialog,
   keys,
   audio,
   get locked() { return state.locked; },
@@ -1416,6 +1442,7 @@ window.TIA_CITY_TEST = {
   get realPeopleLoaded() { return life.realPeopleLoaded; },
   get realPeopleError() { return life.realPeopleError; },
   get towerUiOpen() { return tower.ui.isOpen; },
+  get dialogOpen() { return state.dialogOpen; },
   get inTower() { return tower.inside; },
   get towerFloor() { return tower.activeFloor; },
   get realPeopleSource() { return life.realPeopleSource; },
@@ -1439,7 +1466,8 @@ window.TIA_CITY_TEST = {
       qualityIndex: state.qualityIndex,
       inTower: tower.inside,
       towerFloor: tower.activeFloor,
-      towerUiOpen: tower.ui.isOpen
+      towerUiOpen: tower.ui.isOpen,
+      dialogOpen: state.dialogOpen
     };
   },
   setWeather,

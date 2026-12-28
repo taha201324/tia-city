@@ -206,3 +206,12 @@ button:focus-visible{outline:2px solid #c0b1ff;outline-offset:3px}
   .loader{animation:none!important;border-color:#a78bfa}
   .controls button:hover,#startButton:hover,#resumeButton:hover,.tower-elevator-grid button:hover,.tower-elevator-grid button.active,.key-row kbd.active{transform:none}
 }
+
+.dialog-screen{position:absolute;inset:0;z-index:46;display:grid;place-items:center;padding:24px;background:#05030f88;backdrop-filter:blur(8px)}
+.dialog-screen.hidden{display:none!important}
+.dialog-card{width:min(420px,calc(100% - 24px));padding:24px 22px;border:1px solid #ffffff2b;border-radius:20px;background:linear-gradient(145deg,#1b2a3aef,#111d2bed);box-shadow:0 28px 100px #0009;text-align:center}
+.dialog-card .eyebrow{margin:0 0 10px;color:#c9b8ff;font-size:12px;letter-spacing:.08em}
+.dialog-message{margin:0 0 18px;color:#f5f7fb;font-size:15px;line-height:1.8}
+.dialog-options{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.dialog-options button{min-width:120px;padding:10px 14px;border:1px solid #a78bfa55;border-radius:12px;background:#8b6cff24;color:#e4dbff;font:inherit;font-size:13px;font-weight:700;cursor:pointer;transition:.18s}
+.dialog-options button:hover,.dialog-options button:focus{background:#8b6cff;color:#fff;outline:none}
