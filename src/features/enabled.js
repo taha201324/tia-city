@@ -8,5 +8,6 @@ export const ENABLED = [
   'step-goal',
   'stamina',
   'session-timer',
-  'fps-meter'
+  'fps-meter',
+  'photo-frame'
 ];
