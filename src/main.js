@@ -1247,6 +1247,11 @@ function interact() {
       showToast('خودرو تعمیر شد');
       return;
     }
+    if (life.isNearGasStation(player.inVehicle.group.position)) {
+      life.refuelVehicle(player.inVehicle);
+      showToast('باک پر شد');
+      return;
+    }
     showToast('برای تعامل پیاده شو');
     return;
   }

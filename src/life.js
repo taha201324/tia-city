@@ -507,7 +507,9 @@ function createVehicle(scene, { type = 'sedan', color, x = 0, z = 0, heading = 0
     castShadow: true,
     headlightFlashUntil: 0,
     health: 100,
-    maxHealth: 100
+    maxHealth: 100,
+    fuel: 100,
+    maxFuel: 100
   };
   vehicle.group.position.set(x, 0, z);
   vehicle.group.rotation.y = heading;
@@ -1122,6 +1124,17 @@ export class CityLife {
     return Math.hypot(shop.x - position.x, shop.z - position.z) <= maxDistance;
   }
 
+  isNearGasStation(position, maxDistance = 6) {
+    const station = { x: 32, z: -32 };
+    return Math.hypot(station.x - position.x, station.z - position.z) <= maxDistance;
+  }
+
+  refuelVehicle(vehicle) {
+    if (!vehicle) return false;
+    vehicle.fuel = vehicle.maxFuel || 100;
+    return true;
+  }
+
   repairVehicle(vehicle) {
     if (!vehicle) return false;
     vehicle.health = vehicle.maxHealth || 100;
@@ -1202,6 +1215,7 @@ export class CityLife {
       vehicle.driveSpeed -= Math.sign(speed) * Math.min(Math.abs(speed), drag * delta);
     }
     vehicle.driveSpeed = THREE.MathUtils.clamp(vehicle.driveSpeed, isMotorcycle ? -9 : -7.5, isMotorcycle ? 42 : 29);
+    vehicle.fuel = Math.max(0, (vehicle.fuel ?? 100) - Math.abs(vehicle.driveSpeed) * delta * 0.012);
 
     const maxSteer = (isMotorcycle ? 0.72 : 0.58) / (1 + Math.abs(vehicle.driveSpeed) * (isMotorcycle ? 0.1 : 0.16));
         const targetSteer = steer * maxSteer;
