@@ -3,6 +3,7 @@ export const ENABLED = [
   'airplanes',
   'balloons',
   'bus-stop-lights',
+  'butterflies',
   'dust-motes',
   'flags',
   'lamp-glow',
