@@ -150,4 +150,6 @@ export function extractJson(text) {
 }
 
 export const pathAllowed = (file, allowed) =>
-  !file.split('/').includes('..') && allowed.some((a) => (a.endsWith('/') ? file.startsWith(a) : file === a));
+  !file.split('/').includes('..') &&
+  // existing test scripts stay protected: agents may only add or edit *.test.mjs
+  (!file.startsWith('tests/') || /^tests\/[a-z0-9-]+\.test\.mjs$/.test(file)) && allowed.some((a) => (a.endsWith('/') ? file.startsWith(a) : file === a));

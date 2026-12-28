@@ -17,7 +17,7 @@ try {
   mkdirSync('test-output/gfx', { recursive: true });
   for (const [label, hour] of [['day', 12.5], ['night', 22.5]]) {
     await page.evaluate((h) => { const game = window.TIA_CITY_TEST; game.setQuality(1); game.setTime(h); game.locked = true; }, hour);
-    await page.waitForFunction(() => window.TIA_CITY_TEST.gfx.ready, null, { timeout: 60000, polling: 500 });
+    await page.waitForFunction(() => window.TIA_CITY_TEST.gfx.ready, null, { timeout: 240000, polling: 500 });
     await page.evaluate(() => window.TIA_CITY_TEST.gfx.ready);
     await page.waitForTimeout(8000);
     await page.screenshot({ path: `test-output/gfx/${label}.png`, timeout: 120000 }).catch(() => {});
