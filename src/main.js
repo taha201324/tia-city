@@ -976,7 +976,8 @@ function updateControlPanel() {
   if (!panel) return;
   if (player.isDriving) {
     panel.dataset.mode = 'vehicle';
-    panel.innerHTML = '<div class="key-panel-title">رانندگی</div>'
+    const vehicleTitle = player.inVehicle?.isMotorcycle ? 'موتورسیکلت' : 'رانندگی';
+    panel.innerHTML = '<div class="key-panel-title">' + vehicleTitle + '</div>'
       + '<div class="key-row"><kbd data-code="KeyW">W</kbd><kbd data-code="KeyS">S</kbd><span>گاز / ترمز و دنده عقب</span></div>'
       + '<div class="key-row"><kbd data-code="KeyA">A</kbd><kbd data-code="KeyD">D</kbd><span>فرمان</span></div>'
       + '<div class="key-row"><kbd data-code="Space">SPACE</kbd><span>ترمز</span></div>'
@@ -1416,6 +1417,7 @@ window.TIA_CITY_TEST = {
   city,
   player,
   life,
+  motorcycles: life.motorcycles,
   tower,
   missionGivers,
   dialog,

@@ -177,3 +177,9 @@
 
 - **تغییر:** فایل جدید `src/dialog.js` (کلاس `Dialog`) با پنجرهٔ گفت‌وگو، دو انتخاب پاسخ، پشتیبانی کامل صفحه‌کلید (Arrow/Enter/Space/1/2/Escape) و لمس. در `index.html` و `style.css` نشانگر `.dialog-screen` اضافه شد. در `src/main.js`: نمونه‌سازی `dialog`، ادغام در `interact()` برای عابران ماموریت‌دهنده، مدیریت pointer lock، و افشای `window.TIA_CITY_TEST.dialog`. `scripts/build.mjs` به‌روز شد.
 - **تست:** `node --check src/dialog.js`/`src/main.js`، `npm run build` (۲۱ ماژول)، `npm run test:collision` (8+20). تست‌های مرورگری (smoke/visual) در این VM به‌خاطر نبود کتابخانه‌های سیستمی Chromium اجرا نشدند؛ build و unit تست‌های برخورد پاس بودند.
+
+## مورد ۲۳ — موتورسیکلت قابل رانندگی با فیزیک و دوربین خودش
+- **تغییر (`src/life.js`):** دو موتورسیکلت پارک‌شده (Kenney GLB) به شهر اضافه شد (`buildMotorcycles`)، در `this.motorcycles` و `this.vehicles` ثبت می‌شوند و `isMotorcycle` دارند. `getNearestMotorcycle` اضافه شد. در `driveVehicle` فیزیک موتورسیکلت جداگانه شد: شتاب بیشتر، سرعت بیشتر (تا ۴۲ m/s)، ترمز/درگ متناسب، فرمان تندتر (۰.۷۲ rad) و wheelbase ۱.۳. Kenney loader مدل موتورسیکلت را روی این وسایل اعمال می‌کند.
+- **تغییر (`src/player.js`):** دوربین کابین برای موتورسیکلت ارتفاع صندلی ۱.۰۵ متر (جدا از خودرو) دارد.
+- **تغییر (`src/main.js`):** عنوان پنل کنترل در حالت موتورسیکلت «موتورسیکلت» است و `window.TIA_CITY_TEST.motorcycles` افشا شد.
+- **تست:** `node --check` روی `src/life.js`, `src/player.js`, `src/main.js`، `npm run build` (۱۹ فایل، ۲۱ ماژول، ۶۹۸,۵۶۰ بایت GLB) و `npm run test:collision` (۸/۸ + ۲۰/۲۰) موفق. تست‌های مرورگری (smoke/visual) به‌خاطر نبود کتابخانه‌های سیستمی Chromium در این VM اجرا نشدند.

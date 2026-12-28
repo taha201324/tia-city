@@ -174,7 +174,7 @@ export class FirstPersonPlayer {
       this.position.set(vehicle.group.position.x, 0, vehicle.group.position.z);
       // Subtle lateral weight transfer and roof sway at speed make the cockpit feel alive.
       const sway = Math.sin(this.driveTime * 3.7) * speedFactor * 0.006;
-      this.camera.position.set(worldX + sway * cos, (vehicle.isBus ? 1.95 : 1.34) + rumble, worldZ - sway * sin);
+      this.camera.position.set(worldX + sway * cos, (vehicle.isBus ? 1.95 : vehicle.isMotorcycle ? 1.05 : 1.34) + rumble, worldZ - sway * sin);
       this.driveTime += delta;
       if (locked) this.driveLookYaw = THREE.MathUtils.damp(this.driveLookYaw, 0, 1.8, delta);
       this.yaw = heading + Math.PI + this.driveLookYaw;

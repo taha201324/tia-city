@@ -247,6 +247,18 @@ function buildCarVisual({ type, color }) {
       headParts.push(cleanBox(boxPart(0.42, 0.18, 0.06, side * 0.82, 0.92, length / 2 + 0.14, null), null));
       tailParts.push(cleanBox(boxPart(0.4, 0.2, 0.06, side * 0.84, 1.0, -length / 2 - 0.14, null), null));
     }
+  } else if (type === 'motorcycle') {
+    width = 0.78;
+    length = 2.05;
+    wheelRadius = 0.3;
+    wheelWidth = 0.16;
+    wheelZ = [0.72, -0.72];
+    paintParts.push(cleanBox(boxPart(0.22, 0.16, 1.15, 0, 0.72, 0, paintColor), null));
+    trimParts.push(cleanBox(boxPart(0.42, 0.06, 0.2, 0, 0.84, 0.42, trimColor), null));
+    trimParts.push(cleanBox(boxPart(0.1, 0.38, 0.1, 0, 0.52, 0, trimColor), null));
+    for (const side of [-1, 1]) {
+      headParts.push(cleanBox(boxPart(0.08, 0.08, 0.08, side * 0.16, 0.82, 0.4, lightColor), null));
+    }
   } else {
     const isHatch = type === 'hatch';
     const isVan = type === 'van';
@@ -643,6 +655,7 @@ export class CityLife {
     this.colliders = Array.isArray(colliders) ? colliders : [];
     this.vehicles = [];
     this.trafficVehicles = [];
+    this.motorcycles = [];
     this.people = [];
     this.realPeopleLoaded = false;
     this.mixerUpdates = 0;
@@ -660,6 +673,7 @@ export class CityLife {
 
     this.buildTraffic();
     this.buildParkedCars();
+    this.buildMotorcycles();
     this.buildSignals();
     this.staticGrid = buildSpatialGrid(this.colliders, 12);
     this.buildPedestrianSlots();
@@ -762,6 +776,29 @@ export class CityLife {
       if (index >= 6) vehicle.parkedExtra = true;
       this.vehicles.push(vehicle);
     });
+  }
+
+  buildMotorcycles() {
+    const spots = [
+      { x: 8.7, z: 24, heading: 0, color: 0x2a2d31 },
+      { x: -8.7, z: -24, heading: Math.PI, color: 0xb43a34 }
+    ];
+    for (const spot of spots) {
+      const vehicle = createVehicle(this.scene, {
+        type: 'motorcycle',
+        color: spot.color,
+        x: spot.x,
+        z: spot.z,
+        heading: spot.heading,
+        axis: 'z',
+        dir: spot.heading === 0 ? 1 : -1,
+        parked: true
+      });
+      vehicle.speed = 0;
+      vehicle.isMotorcycle = true;
+      this.vehicles.push(vehicle);
+      this.motorcycles.push(vehicle);
+    }
   }
 
   buildSignals() {
@@ -927,6 +964,18 @@ export class CityLife {
         applyGlbVehicle(vehicle, pick.gltf, pick.asset.length);
         used++;
       });
+      // Swap parked motorcycles for the CC0 Kenney motorcycle model.
+      const bikeDonors = this.vehicles.filter(v => v.isMotorcycle && !v.glbWheels);
+      let bikes = 0;
+      const bikeAsset = loaded.find(item => item.asset.name === 'motorcycle');
+      if (bikeAsset) {
+        for (const vehicle of bikeDonors) {
+          applyGlbVehicle(vehicle, bikeAsset.gltf, bikeAsset.asset.length);
+          vehicle.isMotorcycle = true;
+          bikes++;
+        }
+      }
+      this.kenneyMotorcycleCount = bikes;
       this.kenneyVehicleCount = used;
       return used;
     } catch (error) {
@@ -1052,6 +1101,20 @@ export class CityLife {
     return nearest ? { vehicle: nearest, distance: nearestDistance } : null;
   }
 
+  getNearestMotorcycle(position, maxDistance = 5.5) {
+    let nearest = null;
+    let nearestDistance = maxDistance;
+    for (const vehicle of this.motorcycles) {
+      if (vehicle.driven || !vehicle.active) continue;
+      const distance = Math.hypot(vehicle.group.position.x - position.x, vehicle.group.position.z - position.z);
+      if (distance < nearestDistance) {
+        nearest = vehicle;
+        nearestDistance = distance;
+      }
+    }
+    return nearest ? { vehicle: nearest, distance: nearestDistance } : null;
+  }
+
   getNearestPerson(position, maxDistance = 3.8) {
     let nearest = null;
     let nearestDistance = maxDistance;
@@ -1104,31 +1167,33 @@ export class CityLife {
     const steer = Number(keys.has('KeyD') || keys.has('ArrowRight')) - Number(keys.has('KeyA') || keys.has('ArrowLeft'));
     const braking = keys.has('Space');
     const speed = vehicle.driveSpeed;
+    const isMotorcycle = Boolean(vehicle.isMotorcycle);
 
     if (braking) {
       // Hand/foot brake: progressive deceleration from ~9 m/s² at walking pace to ~18 m/s² at top speed.
-      const brakeForce = 9 + Math.abs(speed) * 0.3;
+      const brakeForce = (isMotorcycle ? 11 : 9) + Math.abs(speed) * (isMotorcycle ? 0.4 : 0.3);
       vehicle.driveSpeed -= Math.sign(speed) * Math.min(Math.abs(speed), brakeForce * delta);
     } else if (forward > 0) {
-      // Engine torque fades with speed; reversing first brakes the backward roll out.
-      const boost = speed < 0 ? 14 : 7.4 * (1 - Math.min(speed / 31, 0.9));
+      const boost = speed < 0
+        ? (isMotorcycle ? 17 : 14)
+        : (isMotorcycle ? 9.5 : 7.4) * (1 - Math.min(Math.abs(speed) / (isMotorcycle ? 45 : 31), isMotorcycle ? 0.85 : 0.9));
       vehicle.driveSpeed += boost * delta;
     } else if (forward < 0) {
       if (speed > 0.4) {
-        // S while rolling forward is a service brake that gets stronger with speed.
-        vehicle.driveSpeed = Math.max(0, vehicle.driveSpeed - (7 + speed * 0.35) * delta);
+        vehicle.driveSpeed = Math.max(0, vehicle.driveSpeed - ((isMotorcycle ? 8 : 7) + speed * (isMotorcycle ? 0.4 : 0.35)) * delta);
       } else {
-        vehicle.driveSpeed -= 4.4 * delta;
+        vehicle.driveSpeed -= (isMotorcycle ? 5.5 : 4.4) * delta;
       }
     } else {
-      // Coasting: rolling resistance plus aerodynamic drag (gentler at low speed, more at high speed).
-      const drag = Math.abs(speed) > 0.05 ? 0.4 + Math.abs(speed) * 0.045 : 0;
+      const drag = Math.abs(speed) > 0.05 ? (isMotorcycle ? 0.3 : 0.4) + Math.abs(speed) * (isMotorcycle ? 0.06 : 0.045) : 0;
       vehicle.driveSpeed -= Math.sign(speed) * Math.min(Math.abs(speed), drag * delta);
     }
-    vehicle.driveSpeed = THREE.MathUtils.clamp(vehicle.driveSpeed, -7.5, 29);
+    vehicle.driveSpeed = THREE.MathUtils.clamp(vehicle.driveSpeed, isMotorcycle ? -9 : -7.5, isMotorcycle ? 42 : 29);
 
-    const maxSteer = 0.58 / (1 + Math.abs(vehicle.driveSpeed) * 0.16);
-    const targetSteer = steer * maxSteer;
+    const maxSteer = (isMotorcycle ? 0.72 : 0.58) / (1 + Math.abs(vehicle.driveSpeed) * (isMotorcycle ? 0.1 : 0.16));
+        const targetSteer = steer * maxSteer;
+    if (isMotorcycle && (!vehicle.wheelBase || vehicle.wheelBase < 1.2)) vehicle.wheelBase = 1.3;
+
     vehicle.steerAngle = THREE.MathUtils.damp(vehicle.steerAngle, targetSteer, 8, delta);
     if (vehicle.steeringWheel) {
       vehicle.steeringWheel.rotation.z = THREE.MathUtils.clamp(vehicle.steerAngle * 1.35, -0.82, 0.82);
