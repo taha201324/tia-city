@@ -750,7 +750,7 @@ export function buildCity(scene) {
   applyPuddlePatch(materials.sidewalk, wetUniform, { scale: 0.1, lo: 0.53, hi: 0.58, seed: 2, grain: 0.7 });
   applyPuddlePatch(materials.blockPaving, wetUniform, { scale: 0.085, lo: 0.55, hi: 0.6, seed: 3 });
 
-  const facadeColors = [0xa38b73, 0x8f989c, 0xb5aa95, 0x7f8990, 0xa88c72, 0x777470, 0xafa897, 0x8d7e6f];
+     const facadeColors = [0xa38b73, 0x8f989c, 0xb5aa95, 0x7f8990, 0xa88c72, 0x777470, 0xafa897, 0x8d7e6f, 0x9aa3a8, 0xc2b7a3, 0x6f7c86, 0xb8a08a];
   const trimColor = new THREE.Color(0xd9d5ca);
   const metalColor = new THREE.Color(0x39444c);
 
