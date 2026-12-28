@@ -1,13 +1,14 @@
 // One feature name per line. Each name is a file src/features/<name>.js.
 export const ENABLED = [
-  'missions',
-  'minimap',
-  'odometer',
   'achievements',
-  'lost-items',
-  'step-goal',
-  'stamina',
-  'session-timer',
+  'custom-waypoint',
   'fps-meter',
-  'photo-frame'
+  'lost-items',
+  'minimap',
+  'missions',
+  'odometer',
+  'photo-frame',
+  'session-timer',
+  'step-goal',
+  'stamina'
 ];
