@@ -20,6 +20,7 @@ export const ENABLED = [
   'treasure-map',
   'quiz-kiosk',
   'city-facts',
+  'clock-alarms',
   'weather-station',
   'road-safety',
   'stats-page',
