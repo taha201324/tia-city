@@ -853,7 +853,7 @@ async function run() {
     assert(data.activeQuality === '0', 'Active quality button is not marked.');
     assert(data.audioPanelVisible && data.soundOff && data.soundOn && data.volumeChanged && data.sliderCount >= 1, 'Audio settings did not work.');
     assert(data.controlsPanelVisible && Math.abs(data.sensitivity - 1.6) < 0.001 && data.sensitivityLabel && data.controlRows >= 1, 'Sensitivity setting did not apply.');
-    assert(data.environmentPanelVisible && data.timePresets >= 4 && data.weatherButtons.length === 4 && data.night && data.nightClock === '22:30' && data.rainy && data.wet && data.autoTime && data.restored, 'Environment settings did not work.');
+    assert(data.environmentPanelVisible && data.timePresets >= 4 && data.weatherButtons.join(',') === 'clear,cloudy,rain,fog,snow' && data.night && data.nightClock === '22:30' && data.rainy && data.wet && data.autoTime && data.restored, 'Environment settings did not work.');
     assert(data.guideVisible && data.guideRows >= 7 && data.graphicsBack, 'Guide tab is missing content.');
     return `5 tabs; 4 quality presets with real shadow/post effects; audio, sensitivity, time, weather and guide controls all responded.`;
   });
