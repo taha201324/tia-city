@@ -47,7 +47,7 @@ export function create({ THREE, group, city }) {
     'color:#dbe7f3;background:#0b1524c0;border:1px solid #ffffff22;border-radius:10px;' +
     'pointer-events:none;user-select:none;white-space:nowrap;z-index:14';
   status.textContent = 'چراغ‌های چهارراه: خاموش';
-  hud.appendChild(status);
+  // no on-screen label: graphics modules are visual only
 
   let previousNight = false;
   let lastHtml = 0;

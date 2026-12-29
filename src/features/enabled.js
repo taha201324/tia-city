@@ -1,5 +1,15 @@
 // One feature name per line. Each name is a file src/features/<name>.js.
 export const ENABLED = [
+  'hub',
+  'district-names',
+  'photo-counter',
+  'driving-score',
+  'idle-tips',
+  'traffic-counter',
+  'weekly-goal',
+  'astronomy-kiosk',
+  'pause-summary',
+  'reduced-effects',
   'night-walker',
   'rain-walker',
   'early-bird',
@@ -48,6 +58,5 @@ export const ENABLED = [
   'unit-converter-speed',
   'crouch-explorer',
   'jaywalk-counter',
-  'pace-meter',
   'memory-game'
 ];

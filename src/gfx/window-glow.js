@@ -161,7 +161,7 @@ export function create({ THREE, group, city, camera, random }) {
       'color:#ffe8c4;background:#0b1524c0;border:1px solid #ffffff22;border-radius:10px;' +
       'pointer-events:none;user-select:none;white-space:nowrap;z-index:14';
     status.textContent = TEXT_OFF;
-    hud.appendChild(status);
+    // no on-screen label: graphics modules are visual only
   }
 
   let clock = 0;

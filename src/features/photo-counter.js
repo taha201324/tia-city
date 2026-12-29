@@ -1,0 +1,29 @@
+// Six scenic spots: stand still on one for three seconds to record it.
+import { distance, fa } from './kit.js';
+
+export const SPOTS = [{ x: 8.7, z: 105 }, { x: -61.3, z: 35 }, { x: 78.7, z: -105 }, { x: 35, z: -61.3 }, { x: -105, z: 61.3 }, { x: 105, z: 78.7 }];
+
+export function create(game) {
+  const { player, save, toast } = game;
+  const seen = new Set(save.get('scenic', []));
+  const box = game.chip();
+  box.hidden = true;
+  let still = 0, lx = 0, lz = 0;
+  return {
+    update(delta) {
+      const p = player.position;
+      const spot = player.isDriving ? -1 : SPOTS.findIndex((s, i) => !seen.has(i) && distance(p, s) < 3);
+      still = spot >= 0 && Math.hypot(p.x - lx, p.z - lz) < 0.05 ? still + delta : 0;
+      lx = p.x;
+      lz = p.z;
+      box.hidden = spot < 0;
+      if (spot < 0) return;
+      const text = `📸 بایست… ${fa(Math.max(0, 3 - still))}`;
+      if (box.textContent !== text) box.textContent = text;
+      if (still < 3) return;
+      seen.add(spot);
+      save.set('scenic', [...seen]);
+      toast(`📸 منظره ثبت شد ${fa(seen.size)}/${fa(SPOTS.length)}`);
+    }
+  };
+}

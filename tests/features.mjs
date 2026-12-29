@@ -54,6 +54,20 @@ try {
       }
     }
     features.game.emit('mission:done', { id: 'test' });
+    // the hub: every job point and station must be open, and one job must be playable to the end
+    const { JOBS, STATIONS } = await import('/src/features/job-data.js');
+    const { SPOTS } = await import('/src/features/photo-counter.js');
+    player.setDynamicColliders([]);
+    const closed = [...JOBS.flatMap((j) => j.points), ...STATIONS, ...SPOTS, { x: 8.7, z: -105 }, { x: -8.7, z: -35 }]
+      .filter((p) => player.collides(p.x, p.z, 0.3)).map((p) => `${p.x},${p.z}`);
+    player.setDynamicColliders(dynamic);
+    if (closed.length) problems.push('job points inside obstacles: ' + [...new Set(closed)].join('; '));
+    const tick = () => features.update(0.1, { playing: true, night: false, weather: 'clear', hour: 12, indoors: false });
+    const tap = (code) => dispatchEvent(new KeyboardEvent('keydown', { code }));
+    const before = features.game.shared.wallet.balance;
+    tap('Backslash'); tap('Period');
+    for (const p of JOBS[0].points) { player.position.set(p.x, 0, p.z); tick(); }
+    if (features.game.shared.wallet.balance !== before + JOBS[0].cash) problems.push('delivery job did not pay');
     features.update(0.2, { playing: true, night: false, weather: 'clear', hour: 12, indoors: false });
     const step = () => features.update(0.1, { playing: true, night: false, weather: 0, hour: 12, indoors: false });
     const press = (code) => dispatchEvent(new KeyboardEvent('keydown', { code }));

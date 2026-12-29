@@ -1,4 +1,6 @@
 // Flower planters with small coloured blossoms along city sidewalks.
+import { reserved } from './kit.js';
+
 export function create({ THREE, group, city, random }) {
   const ROAD_LINES = [-140, -70, 0, 70, 140];
   const ROAD_HALF = 7;
@@ -63,6 +65,7 @@ export function create({ THREE, group, city, random }) {
     const x = alongAxisX ? cx : cx + lateral;
     const z = alongAxisX ? cz + lateral : cz;
     if (!clearOfRoad(x, z, radius)) return;
+    if (reserved(x, z)) return;
     if (!clearOfLab(x, z, radius)) return;
     if (!clearOfColliders(x, z, radius)) return;
     for (let i = 0; i < candidates.length; i++) {

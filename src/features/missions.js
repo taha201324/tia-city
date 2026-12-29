@@ -19,6 +19,16 @@ export function create(game) {
   let cash = save.get('cash', 0);
   let xp = save.get('xp', 0);
   let run = MISSIONS[index] ? startMission(MISSIONS[index]) : null;
+  // the single wallet: other features earn and spend through it
+  shared.wallet = {
+    get balance() { return cash; },
+    add(amount) {
+      if (cash + amount < 0) return false;
+      save.set('cash', (cash += amount));
+      shown = 0;
+      return true;
+    }
+  };
   let open = true;
   let shown = 0;
   game.onKey('KeyJ', () => { open = !open; box.hidden = !open; });

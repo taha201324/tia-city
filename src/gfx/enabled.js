@@ -1,5 +1,11 @@
 // One module name per line. Each name is a file src/gfx/<name>.js.
 export const ENABLED = [
+  'shooting-stars',
+  'puddle-sparkle',
+  'meteor-moon-halo',
+  'water-reflection-lamps',
+  'city-outskirts',
+  'playground',
   'park-kites',
   'street-vendors',
   'rooftop-gardens',

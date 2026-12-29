@@ -12,11 +12,8 @@ export function create(game) {
       const xp = game.save.get('xp', 0);
       if (xp === shown) return;
       shown = xp;
-      // the same curve as the mission levels
-      let level = 1;
-      while (xp >= 100 * level * (level + 1) / 2) level++;
-      const low = 100 * (level - 1) * level / 2, high = 100 * level * (level + 1) / 2;
-      bar.style.width = ((xp - low) / (high - low)) * 100 + '%';
+      // the same curve as the mission levels: one level every 300 points
+      bar.style.width = ((xp % 300) / 300) * 100 + '%';
     }
   };
 }

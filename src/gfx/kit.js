@@ -26,6 +26,12 @@ const inLab = (x, z) => x > 80 && x < 130 && z > 80 && z < 130;
 const free = (city, x, z, clearance) => !city.colliders.some((c) =>
   x > c.minX - clearance && x < c.maxX + clearance && z > c.minZ - clearance && z < c.maxZ + clearance);
 
+// Places the player must reach (start, missions, jobs, pickups): no props on top of them.
+const KEEP_CLEAR = [[8.7, 24], [8.7, -30], [-8.7, -55], [-24, -8.7], [-8.7, 62], [61.3, 24], [24, 61.3], [-61.3, 30], [-30, -61.3],
+  [105, 78.7], [8.7, 100], [-8.7, 118], [-105, -8.7], [105, -78.7], [-78.7, -105], [8.7, -12], [-8.7, 12], [61.3, -12], [8.7, -105],
+  [-8.7, -35], [61.3, 80], [-8.7, -80], [8.7, 35], [-61.3, -35], [78.7, 35], [105, 61.3], [-61.3, 12], [8.7, 12]];
+export const reserved = (x, z) => KEEP_CLEAR.some(([cx, cz]) => Math.hypot(x - cx, z - cz) < 4);
+
 // Free spots on sidewalks, away from crossroads: { x, z, yaw } with yaw facing the road.
 export function sidewalk(city, random, count, clearance = 0.9) {
   const spots = [];
@@ -37,7 +43,7 @@ export function sidewalk(city, random, count, clearance = 0.9) {
     const across = line + side * (8.2 + random() * 1.4);
     const vertical = random() < 0.5;
     const x = vertical ? across : along, z = vertical ? along : across;
-    if (inLab(x, z) || !free(city, x, z, clearance) || spots.some((s) => Math.hypot(s.x - x, s.z - z) < 4)) continue;
+    if (inLab(x, z) || reserved(x, z) || !free(city, x, z, clearance) || spots.some((s) => Math.hypot(s.x - x, s.z - z) < 4)) continue;
     spots.push({ x, z, yaw: vertical ? -side * Math.PI / 2 : side > 0 ? Math.PI : 0 });
   }
   return spots;

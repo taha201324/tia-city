@@ -1,0 +1,42 @@
+// Stand on the blue square to count passing cars for thirty seconds.
+import { distance, fa, where } from './kit.js';
+
+export const SPOT = { x: 8.7, z: -105 };
+
+export function create(game) {
+  const { THREE, scene, player, shared, life, toast, save } = game;
+  const group = new THREE.Group();
+  const pad = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.6), new THREE.MeshBasicMaterial({ color: 0x4aa8ff }));
+  pad.rotation.x = -Math.PI / 2;
+  pad.position.set(SPOT.x, 0.23, SPOT.z);
+  group.add(pad);
+  scene.add(group);
+  shared.objects = { ...shared.objects, counter: group };
+  const box = game.chip();
+  box.hidden = true;
+  const seen = new Set();
+  let time = 0, done = false;
+  return {
+    update(delta) {
+      const on = !player.isDriving && distance(player.position, SPOT) < 1.5;
+      if (!on) {
+        box.hidden = true;
+        time = 0;
+        done = false;
+        seen.clear();
+        return;
+      }
+      if (done) return;
+      time += delta;
+      for (const v of life.vehicles) if (!v.driven && distance(where(player), v.group.position) < 14) seen.add(v);
+      box.hidden = false;
+      const text = `🚙 ${fa(seen.size)} خودرو · ${fa(Math.ceil(30 - time))} ثانیه`;
+      if (box.textContent !== text) box.textContent = text;
+      if (time < 30) return;
+      done = true;
+      const record = seen.size > save.get('traffic-best', 0);
+      if (record) save.set('traffic-best', seen.size);
+      toast(`شمارش تمام شد: ${fa(seen.size)} خودرو${record ? ' — رکورد تازه!' : ''}`);
+    }
+  };
+}
