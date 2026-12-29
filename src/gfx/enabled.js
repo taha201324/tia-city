@@ -10,6 +10,7 @@ export const ENABLED = [
   'butterflies',
   'road-reflectors',
   'clock-tower',
+  'crosswalk-glow',
   'evening-lanterns',
   'street-cats',
   'park-ducks',
