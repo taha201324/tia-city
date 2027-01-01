@@ -12,6 +12,7 @@ import { createTracker, awayFromCrossroad, normalizeJaywalkCount } from '../src/
 import { isPassingTrafficVehicle, normalizeTrafficBest } from '../src/features/traffic-counter.js';
 import { isStationaryFrame, normalizeScenicSpots } from '../src/features/photo-counter.js';
 import { shouldFlushDistance } from '../src/features/odometer.js';
+import { shouldPersistSteps } from '../src/features/step-goal.js';
 import { badge, trackedMovementDistance, trackedModeDistance, savedNumber } from '../src/features/kit.js';
 import { KEYS } from '../src/features/help-sheet.js';
 import { createMemorySequence, matchesMemoryEntry, MEMORY_SEQUENCE_LENGTH } from '../src/features/memory-game-logic.js';
@@ -394,4 +395,12 @@ test('odometer batches synchronous save writes without dropping the final dirty 
   assert.equal(shouldFlushDistance(true, 1), true);
   assert.equal(shouldFlushDistance(true, 2.5), true);
   assert.equal(shouldFlushDistance(true, NaN), false);
+});
+
+test('step totals are batched before writing to local storage', () => {
+  assert.equal(shouldPersistSteps(false, 3), false);
+  assert.equal(shouldPersistSteps(true, 0.99), false);
+  assert.equal(shouldPersistSteps(true, 1), true);
+  assert.equal(shouldPersistSteps(true, 4), true);
+  assert.equal(shouldPersistSteps(true, NaN), false);
 });
