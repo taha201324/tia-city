@@ -22,8 +22,26 @@ assert.equal(circleIntersectsOBB(1.2, 0, 0.3, 0, 0, 1, 2, 0), true, 'circle shou
 assert.equal(circleIntersectsOBB(1.5, 0, 0.3, 0, 0, 1, 2, 0), false, 'circle should clear the vehicle side');
 assert.equal(circleIntersectsOBB(0, 1.2, 0.3, 0, 0, 1, 2, Math.PI / 2), true, 'rotated OBB should preserve world-space bounds');
 
+const largeBox = { minX: -10, maxX: 10, minZ: -10, maxZ: 10 };
+const largeGrid = buildSpatialGrid([largeBox], 12);
+for (const [label, start] of [
+  ['left face', { x: -8, z: 0 }],
+  ['right face', { x: 8, z: 0 }],
+  ['near face', { x: 0, z: -8 }],
+  ['far face', { x: 0, z: 8 }]
+]) {
+  const position = { ...start };
+  resolveCircleAgainstBoxes(position, 0.5, largeGrid);
+  assert.equal(circleIntersectsAABB(position.x, position.z, 0.5, largeBox), false,
+    'circle embedded near the ' + label + ' must be fully expelled');
+}
+const deepInside = { x: 0, z: 0 };
+resolveCircleAgainstBoxes(deepInside, 0.5, largeGrid);
+assert.equal(circleIntersectsAABB(deepInside.x, deepInside.z, 0.5, largeBox), false,
+  'circle at the centre of a large box must escape in one resolution pass');
+
 const coincident = { x: 0, z: 0 };
 resolveCircleAgainstCircles(coincident, 0.5, [{ x: 0, z: 0, radius: 0.5 }]);
 assert.ok(Math.hypot(coincident.x, coincident.z) >= 1, 'coincident dynamic circles must be separated');
 
-console.log('Collision unit tests: 8/8 passed');
+console.log('Collision unit tests: 13/13 passed');

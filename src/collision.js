@@ -69,17 +69,21 @@ export function resolveCircleAgainstBoxes(position, radius, gridObject) {
       if (!circleIntersectsAABB(position.x, position.z, radius, box)) continue;
       const nearestX = Math.max(box.minX, Math.min(position.x, box.maxX));
       const nearestZ = Math.max(box.minZ, Math.min(position.z, box.maxZ));
-      let dx = position.x - nearestX;
-      let dz = position.z - nearestZ;
+      const dx = position.x - nearestX;
+      const dz = position.z - nearestZ;
       const distance = Math.hypot(dx, dz);
       if (distance < 0.0001) {
-        const pushX = Math.min(position.x - box.minX, box.maxX - position.x);
-        const pushZ = Math.min(position.z - box.minZ, box.maxZ - position.z);
-        if (pushX < pushZ) {
-          position.x += position.x < (box.minX + box.maxX) * 0.5 ? -(radius + 0.02) : (radius + 0.02);
-        } else {
-          position.z += position.z < (box.minZ + box.maxZ) * 0.5 ? -(radius + 0.02) : (radius + 0.02);
-        }
+        // The circle centre is inside the box. Move beyond the nearest face, not
+        // merely one radius from the centre, otherwise large boxes can trap it.
+        const faces = [
+          { distance: position.x - box.minX, axis: 'x', value: box.minX - radius - 0.02 },
+          { distance: box.maxX - position.x, axis: 'x', value: box.maxX + radius + 0.02 },
+          { distance: position.z - box.minZ, axis: 'z', value: box.minZ - radius - 0.02 },
+          { distance: box.maxZ - position.z, axis: 'z', value: box.maxZ + radius + 0.02 }
+        ];
+        faces.sort((a, b) => a.distance - b.distance);
+        const face = faces[0];
+        position[face.axis] = face.value;
         moved = true;
         continue;
       }
