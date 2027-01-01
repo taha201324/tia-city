@@ -15,6 +15,7 @@ import { badge, trackedMovementDistance, trackedModeDistance, savedNumber } from
 import { KEYS } from '../src/features/help-sheet.js';
 import { createMemorySequence, matchesMemoryEntry, MEMORY_SEQUENCE_LENGTH } from '../src/features/memory-game-logic.js';
 import { normalizeTipIndex } from '../src/features/idle-tips.js';
+import { ITEMS, normalizeFoundItems } from '../src/features/lost-items.js';
 import { normalizeContrast } from '../src/features/high-contrast.js';
 import { normalizeHudScale } from '../src/features/hud-scale.js';
 import { normalizeBestTime } from '../src/features/walk-race.js';
@@ -359,4 +360,11 @@ test('traffic records recover from malformed saved best counts', () => {
   assert.equal(normalizeTrafficBest(-2), 0);
   assert.equal(normalizeTrafficBest('broken'), 0);
   assert.equal(normalizeTrafficBest(Infinity), 0);
+});
+
+test('lost-item saves retain only unique collectible IDs within the current map', () => {
+  assert.deepEqual(normalizeFoundItems(['item_0', 'item_2', 'item_2', 'item_99', 'junk']), ['item_0', 'item_2']);
+  assert.deepEqual(normalizeFoundItems('item_1,item_19,item_20,item_1'), ['item_1', 'item_19']);
+  assert.deepEqual(normalizeFoundItems({ 'item_0': true }), []);
+  assert.equal(normalizeFoundItems('item_0,item_1').length <= ITEMS.length, true);
 });

@@ -7,9 +7,26 @@ export const ITEMS = [-61.3, 78.7].flatMap((x) => [-105, -35, 35, 105].map((z) =
   // two spots fall on street furniture: move them a few metres along the sidewalk
   .map((p) => (p.x === 78.7 && p.z === 105 ? { x: p.x, z: 109 } : p.x === 8.7 && p.z === -35 ? { x: p.x, z: -31 } : p));
 
+export function normalizeFoundItems(value, itemCount = ITEMS.length) {
+  const entries = typeof value === 'string' ? value.split(',')
+    : Array.isArray(value) ? value : [];
+  const valid = new Set();
+  for (const entry of entries) {
+    if (typeof entry !== 'string') continue;
+    const match = /^item_(\\d+)$/.exec(entry);
+    if (!match) continue;
+    const index = Number(match[1]);
+    if (Number.isInteger(index) && index >= 0 && index < itemCount) valid.add('item_' + index);
+  }
+  return [...valid].sort((a, b) => Number(a.slice(5)) - Number(b.slice(5)));
+}
+
 export function create(game) {
   const { THREE, scene, player, chip, save, shared, onKey, toast } = game;
-  const found = new Set(String(save.get('lost-items', '')).split(',').filter(Boolean));
+  const stored = save.get('lost-items', '');
+  const normalized = normalizeFoundItems(stored);
+  const found = new Set(normalized);
+  if (typeof stored !== 'string' || stored !== normalized.join(',')) save.set('lost-items', normalized.join(','));
   const geometry = new THREE.OctahedronGeometry(0.3);
   const material = new THREE.MeshBasicMaterial({ color: 0xffd54a });
   const group = new THREE.Group();
