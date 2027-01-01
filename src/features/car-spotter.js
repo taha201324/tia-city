@@ -1,6 +1,10 @@
 // Records the kinds of vehicles seen up close (key Z).
 import { fa, where, distance } from './kit.js';
 
+export function isSpotableVehicle(vehicle) {
+  return Boolean(vehicle?.type && vehicle.active !== false && !vehicle.driven && vehicle.group?.visible);
+}
+
 export function create(game) {
   const found = new Set(game.save.get('cars-seen', []));
   const box = game.chip();
@@ -14,7 +18,7 @@ export function create(game) {
       const p = where(game.player);
       let added = false;
       for (const vehicle of game.life.vehicles) {
-        if (!vehicle.type || distance(p, vehicle.group.position) > 8) continue;
+        if (!isSpotableVehicle(vehicle) || distance(p, vehicle.group.position) > 8) continue;
         const key = vehicle.isBus ? 'bus' : vehicle.isMotorcycle ? 'motorcycle' : vehicle.type;
         if (found.has(key)) continue;
         found.add(key);
