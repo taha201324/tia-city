@@ -1,6 +1,6 @@
 // Unit tests for traffic signals, stop lines and junction clearing.
 // Run: node tests/traffic.mjs
-import { signalStateAt, nextIntersectionAlong, redLightDecision, junctionBlocked, STOP_LINE_CLEARANCE } from '../src/traffic.js';
+import { signalStateAt, nextIntersectionAlong, redLightDecision, junctionBlocked, groupVehiclesByLane, STOP_LINE_CLEARANCE } from '../src/traffic.js';
 
 let passed = 0, total = 0;
 function check(name, condition, detail = '') {
@@ -115,5 +115,23 @@ function stopsForBlockedJunction() {
 }
 const box = stopsForBlockedJunction();
 check('Car yields at the line when a crossing car is in the junction', box.blocked && box.decision && box.decision.stopLine === 61.4 && box.decision.mustStop);
+
+
+// 9. Lane grouping excludes inactive, parked and player-driven vehicles.
+const laneTraffic = [
+  { id: 'active', axis: 'z', lane: 1, dir: 1, active: true },
+  { id: 'inactive', axis: 'z', lane: 1, dir: 1, active: false },
+  { id: 'driven', axis: 'z', lane: 1, dir: 1, active: true, driven: true },
+  { id: 'parked', axis: 'z', lane: 1, dir: 1, active: true, parked: true },
+  { id: 'other-lane', axis: 'z', lane: 2, dir: 1, active: true }
+];
+const groupedLanes = groupVehiclesByLane(laneTraffic);
+const sameLane = groupedLanes.get('z:1:1') || [];
+check('Lane grouping keeps active traffic exactly once',
+  sameLane.length === 1 && sameLane[0].id === 'active');
+check('Lane grouping ignores inactive, parked and player-driven vehicles',
+  !sameLane.some(vehicle => ['inactive', 'driven', 'parked'].includes(vehicle.id)));
+check('Lane grouping keeps separate lanes isolated',
+  (groupedLanes.get('z:2:1') || []).length === 1);
 
 console.log(`Traffic unit tests: ${passed}/${total} passed`);

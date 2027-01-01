@@ -5,6 +5,19 @@ export const INTERSECTION_SPACING = 70;
 export const STOP_LINE_CLEARANCE = 8.6;
 export const JUNCTION_HALF_SPAN = 9.5;
 
+// Build lane occupancy for following-distance checks. Inactive, parked and
+// player-driven vehicles are managed by separate simulation paths.
+export function groupVehiclesByLane(vehicles) {
+  const groups = new Map();
+  for (const vehicle of vehicles) {
+    if (!vehicle || vehicle.active === false || vehicle.driven || vehicle.parked) continue;
+    const key = vehicle.axis + ':' + vehicle.lane + ':' + vehicle.dir;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(vehicle);
+  }
+  return groups;
+}
+
 // 20 second cycle: z green 7.5s, z yellow 1.5s, all-red 1s, x green 7s, x yellow 1.5s, all-red 1.5s.
 // Every direction change is separated by an all-red phase so the junction can clear.
 export function signalStateAt(elapsed, axis) {

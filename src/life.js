@@ -3,7 +3,7 @@ import { buildSpatialGrid, querySpatialGrid, circleIntersectsAABB, resolveCircle
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { decimateByClustering } from './lod.js';
 import { clone as cloneSkinnedModel } from 'three/addons/utils/SkeletonUtils.js';
-import { signalStateAt, redLightDecision, junctionBlocked, nextIntersectionAlong, STOP_LINE_CLEARANCE } from './traffic.js';
+import { signalStateAt, redLightDecision, junctionBlocked, nextIntersectionAlong, groupVehiclesByLane, STOP_LINE_CLEARANCE } from './traffic.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // CC0 vehicles by Kenney (assets/models/kenney, see CREDITS.md). Wheels are separate nodes, so they spin and steer.
@@ -1451,14 +1451,8 @@ export class CityLife {
 
     // Traffic simulation: lanes, red lights, spacing.
     const activeTraffic = this.trafficVehicles.slice(0, Math.max(0, this.activeTraffic));
-    const laneGroups = new Map();
-    for (const vehicle of activeTraffic) {
-      if (vehicle.driven) continue;
-      if (vehicle.parked) continue;
-      const key = vehicle.axis + ':' + vehicle.lane + ':' + vehicle.dir;
-      if (!laneGroups.has(key)) laneGroups.set(key, []);
-      laneGroups.get(key).push(vehicle);
-    }
+    // Ignore inactive and player-driven vehicles so stale traffic cannot brake active cars.
+    const laneGroups = groupVehiclesByLane(activeTraffic);
 
     const bounds = 168;
     for (const vehicle of this.vehicles) {
