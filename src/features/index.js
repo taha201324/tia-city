@@ -2,6 +2,7 @@
 // A feature that fails to load or throws is removed; the game keeps running.
 import * as THREE from 'three';
 import { ENABLED } from './enabled.js';
+import { normalizeSaveData } from './save-data.js';
 
 const SAVE_KEY = 'tia-city-save-v1';
 

@@ -106,3 +106,23 @@ test('saved numeric counters recover safely from malformed local data', () => {
   assert.equal(savedNumber(save, 'numeric', 0), 42.5);
   assert.equal(savedNumber(save, 'missing', 12), 12);
 });
+
+import { normalizeSaveData } from '../src/features/save-data.js';
+
+test('save data rejects primitive and array roots without crashing readers', () => {
+  for (const value of [null, undefined, 0, 5, true, false, 'broken', [], [1, 2]]) {
+    const data = normalizeSaveData(value);
+    assert.equal(Object.getPrototypeOf(data), null);
+    assert.deepEqual(Object.keys(data), []);
+  }
+});
+
+test('save data copies only own object fields into a safe dictionary', () => {
+  const parsed = JSON.parse('{"cash":25,"__proto__":{"polluted":true},"constructor":"safe"}');
+  const data = normalizeSaveData(parsed);
+  assert.equal(data.cash, 25);
+  assert.equal(data.constructor, 'safe');
+  assert.equal(Object.prototype.hasOwnProperty.call(data, '__proto__'), true);
+  assert.equal(Object.getPrototypeOf(data), null);
+  assert.equal({}.polluted, undefined);
+});
