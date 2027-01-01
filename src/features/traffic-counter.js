@@ -3,6 +3,11 @@ import { distance, fa, where } from './kit.js';
 
 export const SPOT = { x: 8.7, z: -105 };
 
+export function isPassingTrafficVehicle(vehicle) {
+  return Boolean(vehicle && vehicle.active !== false && !vehicle.driven && !vehicle.parked
+    && vehicle.speed > 0.2 && vehicle.group?.visible);
+}
+
 export function create(game) {
   const { THREE, scene, player, shared, life, toast, save } = game;
   const group = new THREE.Group();
@@ -28,7 +33,7 @@ export function create(game) {
       }
       if (done) return;
       time += delta;
-      for (const v of life.vehicles) if (!v.driven && distance(where(player), v.group.position) < 14) seen.add(v);
+      for (const v of life.vehicles) if (isPassingTrafficVehicle(v) && distance(where(player), v.group.position) < 14) seen.add(v);
       box.hidden = false;
       const text = `🚙 ${fa(seen.size)} خودرو · ${fa(Math.ceil(30 - time))} ثانیه`;
       if (box.textContent !== text) box.textContent = text;

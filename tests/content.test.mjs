@@ -6,6 +6,7 @@ import { normalizeXp, rankFor } from '../src/features/rank-logic.js';
 import { canMigrateUtcDailyProgress, localDayKey, localDayOrdinal } from '../src/features/daily-challenge.js';
 import { localWeekKey } from '../src/features/weekly-goal.js';
 import { isSpotableVehicle } from '../src/features/car-spotter.js';
+import { isPassingTrafficVehicle } from '../src/features/traffic-counter.js';
 
 test('every quiz question has three different answers and a valid key', () => {
   for (const k of KIOSKS) for (const [q, answers, right] of k.questions) {
@@ -64,4 +65,14 @@ test('car spotting only counts visible, active, unoccupied vehicles', () => {
   assert.equal(isSpotableVehicle({ ...vehicle, group: { visible: false } }), false);
   assert.equal(isSpotableVehicle({ ...vehicle, driven: true }), false);
   assert.equal(isSpotableVehicle({ ...vehicle, type: null }), false);
+});
+
+test('traffic counting ignores parked, hidden, stopped and player-driven vehicles', () => {
+  const vehicle = { active: true, driven: false, parked: false, speed: 4, group: { visible: true } };
+  assert.equal(isPassingTrafficVehicle(vehicle), true);
+  assert.equal(isPassingTrafficVehicle({ ...vehicle, parked: true }), false);
+  assert.equal(isPassingTrafficVehicle({ ...vehicle, driven: true }), false);
+  assert.equal(isPassingTrafficVehicle({ ...vehicle, active: false }), false);
+  assert.equal(isPassingTrafficVehicle({ ...vehicle, speed: 0 }), false);
+  assert.equal(isPassingTrafficVehicle({ ...vehicle, group: { visible: false } }), false);
 });
