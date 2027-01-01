@@ -1,5 +1,5 @@
 // City hub (key \): jobs, shop, property and metro in one menu. [ and ] move, . chooses.
-import { CHAPTERS, FARE, GOODS, JOBS, STATIONS, chapterFor, stars } from './job-data.js';
+import { CHAPTERS, FARE, GOODS, JOBS, STATIONS, chapterFor, stars, normalizeJobCount, normalizeOwnedGoods, normalizeJobStars, normalizeJobBestTime } from './job-data.js';
 import { startMission, stepMission, nextPoint } from './mission-logic.js';
 import { distance, fa, panel, where } from './kit.js';
 
@@ -18,13 +18,19 @@ export function create(game) {
   shared.objects = { ...shared.objects, job: group };
 
   let cursor = 0, active = null, run = null, wait = 0, income = 0, night = false, weather = 'clear';
-  const done = () => save.get('jobs-done', 0);
-  const owned = () => save.get('goods', []);
+  const storedDone = save.get('jobs-done', 0);
+  let completedJobs = normalizeJobCount(storedDone);
+  if (completedJobs !== storedDone) save.set('jobs-done', completedJobs);
+  const storedGoods = save.get('goods', []);
+  let ownedGoods = normalizeOwnedGoods(storedGoods);
+  if (JSON.stringify(ownedGoods) !== JSON.stringify(storedGoods)) save.set('goods', ownedGoods);
+  const done = () => completedJobs;
+  const owned = () => ownedGoods;
 
   const rows = () => [
     ...(active ? [{ label: '✖ لغو کار فعلی', act: () => stop('کار لغو شد') }] : []),
     ...JOBS.map((job) => ({
-      label: `💼 ${job.title} · ${fa(job.cash)} سکه ${'★'.repeat(save.get('job-' + job.id, 0))}`,
+      label: `💼 ${job.title} · ${fa(job.cash)} سکه ${'★'.repeat(normalizeJobStars(save.get('job-' + job.id, 0)))}`,
       act: () => start(job)
     })),
     ...GOODS.map((item) => ({
@@ -71,10 +77,11 @@ export function create(game) {
     save.set('job-' + active.id, Math.max(rating, save.get('job-' + active.id, 0)));
     if (run.time !== null) {
       const taken = active.seconds - run.time;
-      const best = save.get('best-' + active.id, null);
+      const best = normalizeJobBestTime(save.get('best-' + active.id, null));
       if (best === null || taken < best) save.set('best-' + active.id, Math.round(taken * 10) / 10);
     }
-    save.set('jobs-done', done() + 1);
+    completedJobs = normalizeJobCount(done() + 1);
+    save.set('jobs-done', completedJobs);
     const chapter = chapterFor(done());
     stop(`${active.title} تمام شد ${'★'.repeat(rating)} +${fa(active.cash)} سکه`);
     if (chapter > before) toast('📖 ' + CHAPTERS[chapter - 1][0] + ' کامل شد!');
@@ -84,7 +91,10 @@ export function create(game) {
   function buy(item) {
     if (!item.repeat && owned().includes(item.id)) return toast('این را داری');
     if (!shared.wallet?.add(-item.price)) return toast('سکه کافی نیست');
-    if (!item.repeat) save.set('goods', [...owned(), item.id]);
+    if (!item.repeat) {
+      ownedGoods = [...owned(), item.id];
+      save.set('goods', ownedGoods);
+    }
     toast('خریده شد: ' + item.title);
   }
 

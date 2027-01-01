@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { KIOSKS } from '../src/features/quiz-data.js';
+import { normalizeJobBestTime, normalizeJobCount, normalizeJobStars, normalizeOwnedGoods } from '../src/features/job-data.js';
 import { CLUES, normalizeTreasureStep, reached } from '../src/features/treasure-logic.js';
 import { normalizeXp, rankFor } from '../src/features/rank-logic.js';
 import { canMigrateUtcDailyProgress, isNewLocalDay, localDayKey, localDayOrdinal } from '../src/features/daily-challenge.js';
@@ -240,4 +241,17 @@ test('memory kiosk validates each input against the current sequence position', 
   assert.equal(matchesMemoryEntry(sequence, 2, 0), false);
   assert.equal(matchesMemoryEntry(sequence, 4, 1), false);
   assert.equal(matchesMemoryEntry(sequence, -1, 2), false);
+});
+
+test('city hub safely restores job count, property ownership and ratings', () => {
+  assert.equal(normalizeJobCount(-2), 0);
+  assert.equal(normalizeJobCount('8'), 8);
+  assert.equal(normalizeJobCount('broken'), 0);
+  assert.deepEqual(normalizeOwnedGoods(['cafe', 'unknown', 'cafe', 'cap']), ['cafe', 'cap']);
+  assert.deepEqual(normalizeOwnedGoods({ cafe: true }), []);
+  assert.equal(normalizeJobStars(99), 3);
+  assert.equal(normalizeJobStars(-1), 0);
+  assert.equal(normalizeJobStars('bad'), 0);
+  assert.equal(normalizeJobBestTime('25.5'), 25.5);
+  assert.equal(normalizeJobBestTime('bad'), null);
 });

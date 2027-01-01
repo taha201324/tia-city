@@ -45,3 +45,26 @@ export const FARE = 20;
 /** 1 to 3 stars: finishing a timed job quickly earns more. */
 export const stars = (job, secondsLeft) => (job.seconds === null ? 3 : secondsLeft > job.seconds * 0.4 ? 3 : secondsLeft > job.seconds * 0.15 ? 2 : 1);
 export const chapterFor = (done) => CHAPTERS.filter(([, , need]) => done >= need).length;
+
+
+export function normalizeJobCount(value) {
+  const count = Number(value);
+  return Number.isFinite(count) ? Math.max(0, Math.min(Number.MAX_SAFE_INTEGER, Math.floor(count))) : 0;
+}
+
+export function normalizeOwnedGoods(value) {
+  if (!Array.isArray(value)) return [];
+  const valid = new Set(GOODS.map((item) => item.id));
+  return [...new Set(value.filter((id) => typeof id === 'string' && valid.has(id)))];
+}
+
+export function normalizeJobStars(value) {
+  const stars = Number(value);
+  return Number.isFinite(stars) ? Math.max(0, Math.min(3, Math.floor(stars))) : 0;
+}
+
+export function normalizeJobBestTime(value) {
+  if (value === null || value === undefined || value === '') return null;
+  const seconds = Number(value);
+  return Number.isFinite(seconds) && seconds > 0 ? seconds : null;
+}
