@@ -17,7 +17,7 @@ import { normalizeTipIndex } from '../src/features/idle-tips.js';
 import { normalizeContrast } from '../src/features/high-contrast.js';
 import { normalizeHudScale } from '../src/features/hud-scale.js';
 import { normalizeBestTime } from '../src/features/walk-race.js';
-import { advanceStreak } from '../src/features/visit-streak.js';
+import { advanceStreak, create as createVisitStreak } from '../src/features/visit-streak.js';
 import { MAX_STARS, normalizeProgress } from '../src/features/crouch-explorer.js';
 import { normalizeHome } from '../src/features/home-marker.js';
 import { shouldAnnounceSkyFact } from '../src/features/astronomy-kiosk.js';
@@ -316,4 +316,30 @@ test('jaywalking tracker counts complete street crossings but not crosswalks or 
   assert.equal(tracker.step(-10, 30), 0);
   assert.equal(tracker.step(10, 30), 0);
   assert.equal(tracker.step(15, 30), 0);
+});
+
+test('visit streak is credited only after the player starts an active session', () => {
+  const date = new Date(2027, 0, 2, 9);
+  const today = localDayOrdinal(date);
+  const values = { 'streak-day': today - 1, streak: 2 };
+  const toasts = [];
+  const save = {
+    get: (key, fallback) => Object.prototype.hasOwnProperty.call(values, key) ? values[key] : fallback,
+    set: (key, value) => { values[key] = value; }
+  };
+  const tracker = createVisitStreak({ save, toast: (message) => toasts.push(message) }, () => date);
+  assert.equal(values['streak-day'], today - 1);
+  assert.equal(values.streak, 2);
+  assert.equal(toasts.length, 0);
+
+  tracker.update();
+  assert.equal(values['streak-day'], today);
+  assert.equal(values.streak, 3);
+  assert.equal(toasts.length, 1);
+  tracker.update();
+  assert.equal(values.streak, 3);
+
+  date.setDate(date.getDate() + 2);
+  tracker.update();
+  assert.equal(values.streak, 1, 'a missed calendar day resets the consecutive streak');
 });

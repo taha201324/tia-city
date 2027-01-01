@@ -16,8 +16,9 @@ export function advanceStreak(lastDay, streak, today) {
   };
 }
 
-export function create(game) {
-  let today = localDayOrdinal();
+export function create(game, now = () => new Date()) {
+  // A day counts only after the player enters active gameplay, not merely on page load.
+  let today = null;
   let last = game.save.get('streak-day', null);
   let streak = savedNumber(game.save, 'streak', 0);
   let announce = false;
@@ -32,16 +33,16 @@ export function create(game) {
     announce = true;
   };
 
-  syncDay();
   return {
     update() {
-      const currentDay = localDayOrdinal();
-      if (currentDay !== today) {
+      const currentDay = localDayOrdinal(now());
+      if (today === null || currentDay !== today) {
         today = currentDay;
         syncDay();
       }
-      if (!announce || streak < 2) return;
+      if (!announce) return;
       announce = false;
+      if (streak < 2) return;
       game.toast(`🔥 ${fa(streak)} روز پشت سر هم`);
     }
   };
