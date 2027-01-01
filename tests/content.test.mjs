@@ -170,3 +170,13 @@ test('home markers reject malformed saved coordinates', () => {
   assert.equal(normalizeHome({ x: '12', z: -4 }), null);
   assert.equal(normalizeHome({ x: NaN, z: 2 }), null);
 });
+
+test('crouch exploration restores only valid visited spots and bounded stars', () => {
+  assert.deepEqual(normalizeProgress(1, 'park-east,unknown,park-west,park-east'), {
+    stars: 2, visited: ['park-east', 'park-west']
+  });
+  assert.deepEqual(normalizeProgress(999, ['park-north', 'invalid']), {
+    stars: MAX_STARS, visited: ['park-north']
+  });
+  assert.deepEqual(normalizeProgress('broken', null), { stars: 0, visited: [] });
+});

@@ -73,12 +73,28 @@ export const rewardForSpot = claimSpot;
 export const MAX_STARS = SPOTS.length;
 export const KEY = 'F2';
 
+export function normalizeProgress(starValue, visitedValue) {
+  const validIds = new Set(SPOTS.map((spot) => spot.id));
+  const visited = [...new Set(parseVisited(visitedValue).filter((id) => validIds.has(id)))];
+  const parsedStars = Number(starValue);
+  const safeStars = Number.isFinite(parsedStars) ? Math.floor(parsedStars) : 0;
+  return {
+    stars: Math.min(MAX_STARS, Math.max(0, visited.length, safeStars)),
+    visited
+  };
+}
+
 export function create(game) {
   const { player, save, toast, chip } = game;
   const box = chip();
-  let stars = Math.max(0, Math.floor(Number(save.get(SAVE_STARS, 0)) || 0));
-  const visited = new Set(parseVisited(save.get(SAVE_VISITED, '')));
-  if (stars === 0 && visited.size > 0) stars = Math.min(SPOTS.length, visited.size);
+  const rawStars = save.get(SAVE_STARS, 0);
+  const rawVisited = save.get(SAVE_VISITED, '');
+  const progress = normalizeProgress(rawStars, rawVisited);
+  let stars = progress.stars;
+  const visited = new Set(progress.visited);
+  if (stars !== rawStars) save.set(SAVE_STARS, stars);
+  const normalizedVisited = progress.visited.join(',');
+  if (rawVisited !== normalizedVisited) save.set(SAVE_VISITED, normalizedVisited);
   let wasCrouching = false;
 
   const label = () => `⭐ کاوشگر خمیده: ${fa(stars)} از ${fa(SPOTS.length)} ستاره`;
