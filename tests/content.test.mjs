@@ -7,6 +7,7 @@ import { canMigrateUtcDailyProgress, localDayKey, localDayOrdinal } from '../src
 import { localWeekKey } from '../src/features/weekly-goal.js';
 import { isSpotableVehicle } from '../src/features/car-spotter.js';
 import { isPassingTrafficVehicle } from '../src/features/traffic-counter.js';
+import { isStationaryFrame } from '../src/features/photo-counter.js';
 
 test('every quiz question has three different answers and a valid key', () => {
   for (const k of KIOSKS) for (const [q, answers, right] of k.questions) {
@@ -75,4 +76,11 @@ test('traffic counting ignores parked, hidden, stopped and player-driven vehicle
   assert.equal(isPassingTrafficVehicle({ ...vehicle, active: false }), false);
   assert.equal(isPassingTrafficVehicle({ ...vehicle, speed: 0 }), false);
   assert.equal(isPassingTrafficVehicle({ ...vehicle, group: { visible: false } }), false);
+});
+
+test('scenic photo timer measures stillness by speed, not frame displacement', () => {
+  assert.equal(isStationaryFrame(0.005, 0.05), true);
+  assert.equal(isStationaryFrame(0.03, 0.05), false);
+  assert.equal(isStationaryFrame(0.003, 0.016), false);
+  assert.equal(isStationaryFrame(0, 0), false);
 });
