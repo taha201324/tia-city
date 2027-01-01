@@ -8,9 +8,9 @@ const SAVE_KEY = 'tia-city-save-v1';
 
 function createStore() {
   let data = {};
-  try { data = JSON.parse(localStorage.getItem(SAVE_KEY)) || {}; } catch {}
+  try { data = normalizeSaveData(JSON.parse(localStorage.getItem(SAVE_KEY))); } catch {}
   return {
-    get: (key, fallback) => (key in data ? data[key] : fallback),
+    get: (key, fallback) => (Object.prototype.hasOwnProperty.call(data, key) ? data[key] : fallback),
     set(key, value) {
       data[key] = value;
       try { localStorage.setItem(SAVE_KEY, JSON.stringify(data)); } catch {}
