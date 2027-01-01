@@ -3,9 +3,15 @@ import { walker } from './kit.js';
 
 const GOAL = 3000;
 
+// Keep the existing Sunday week boundary, but calculate it from local calendar dates.
+export function localWeekKey(date = new Date()) {
+  const localDay = Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000);
+  return Math.floor((localDay + 4) / 7);
+}
+
 export function create(game) {
   const { save, toast } = game;
-  const week = Math.floor((Date.now() / 86400000 + 4) / 7);
+  const week = localWeekKey();
   let metres = save.get('week', 0) === week ? save.get('week-metres', 0) : 0;
   let saved = metres;
   const box = game.chip();

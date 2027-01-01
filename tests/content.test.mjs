@@ -4,6 +4,7 @@ import { KIOSKS } from '../src/features/quiz-data.js';
 import { CLUES, reached } from '../src/features/treasure-logic.js';
 import { normalizeXp, rankFor } from '../src/features/rank-logic.js';
 import { canMigrateUtcDailyProgress, localDayKey, localDayOrdinal } from '../src/features/daily-challenge.js';
+import { localWeekKey } from '../src/features/weekly-goal.js';
 
 test('every quiz question has three different answers and a valid key', () => {
   for (const k of KIOSKS) for (const [q, answers, right] of k.questions) {
@@ -48,4 +49,9 @@ test('rank and XP normalization handle invalid saved values', () => {
     assert.equal(rankFor(value), rankFor(0));
   }
   assert.equal(normalizeXp('500'), 500);
+});
+
+test('weekly goals change at the local Sunday boundary', () => {
+  assert.equal(localWeekKey(new Date(2027, 0, 2, 23, 59)), localWeekKey(new Date(2027, 0, 3, 0, 0)) - 1);
+  assert.equal(localWeekKey(new Date(2027, 0, 3)), localWeekKey(new Date(2027, 0, 4)));
 });
