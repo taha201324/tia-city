@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MISSIONS, levelFor, startMission, stepMission } from '../src/features/mission-logic.js';
+import { MISSIONS, levelFor, normalizeCash, normalizeMissionIndex, startMission, stepMission } from '../src/features/mission-logic.js';
 
 test('every mission can be completed by visiting its points', () => {
   for (const mission of MISSIONS) {
@@ -29,4 +29,14 @@ test('invalid experience values safely remain at level one', () => {
     assert.equal(levelFor(value), 1, String(value));
   }
   assert.equal(levelFor('600'), 3);
+});
+
+test('saved mission progress and wallet balance are normalized before use', () => {
+  assert.equal(normalizeMissionIndex(-4), 0);
+  assert.equal(normalizeMissionIndex('3'), 3);
+  assert.equal(normalizeMissionIndex(999), MISSIONS.length);
+  assert.equal(normalizeMissionIndex('broken'), 0);
+  assert.equal(normalizeCash('-20'), 0);
+  assert.equal(normalizeCash('125'), 125);
+  assert.equal(normalizeCash(NaN), 0);
 });

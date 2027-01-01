@@ -17,6 +17,18 @@ export const MISSIONS = [
 
 export const levelFor = (xp) => 1 + Math.floor(normalizeXp(xp) / 300);
 
+export function normalizeMissionIndex(value, missionCount = MISSIONS.length) {
+  const index = Number(value);
+  const count = Number(missionCount);
+  if (!Number.isFinite(index) || !Number.isFinite(count)) return 0;
+  return Math.min(Math.max(0, Math.floor(index)), Math.max(0, Math.floor(count)));
+}
+
+export function normalizeCash(value) {
+  const cash = Number(value);
+  return Number.isFinite(cash) && cash > 0 ? cash : 0;
+}
+
 export function startMission(mission) {
   return { id: mission.id, taken: [], time: mission.seconds ?? null };
 }

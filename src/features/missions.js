@@ -1,5 +1,5 @@
 // Mission chain with beacon, HUD tracker, cash, XP, levels and saved progress.
-import { MISSIONS, levelFor, nextPoint, startMission, stepMission } from './mission-logic.js';
+import { MISSIONS, levelFor, nextPoint, normalizeMissionIndex, normalizeCash, startMission, stepMission } from './mission-logic.js';
 import { normalizeXp } from './rank-logic.js';
 
 export function create(game) {
@@ -16,16 +16,17 @@ export function create(game) {
   scene.add(beacon);
   shared.objects = { ...shared.objects, beacon };
 
-  let index = save.get('mission', 0);
-  let cash = save.get('cash', 0);
+  let index = normalizeMissionIndex(save.get('mission', 0));
+  let cash = normalizeCash(save.get('cash', 0));
   let xp = normalizeXp(save.get('xp', 0));
   let run = MISSIONS[index] ? startMission(MISSIONS[index]) : null;
   // the single wallet: other features earn and spend through it
   shared.wallet = {
     get balance() { return cash; },
     add(amount) {
-      if (cash + amount < 0) return false;
-      save.set('cash', (cash += amount));
+      const delta = Number(amount);
+      if (!Number.isFinite(delta) || cash + delta < 0 || !Number.isFinite(cash + delta)) return false;
+      save.set('cash', (cash += delta));
       shown = 0;
       return true;
     }
