@@ -12,6 +12,8 @@ import { isStationaryFrame, normalizeScenicSpots } from '../src/features/photo-c
 import { badge, trackedMovementDistance, savedNumber } from '../src/features/kit.js';
 import { KEYS } from '../src/features/help-sheet.js';
 import { createMemorySequence, matchesMemoryEntry, MEMORY_SEQUENCE_LENGTH } from '../src/features/memory-game-logic.js';
+import { normalizeTipIndex } from '../src/features/idle-tips.js';
+import { normalizeContrast } from '../src/features/high-contrast.js';
 import { normalizeHudScale } from '../src/features/hud-scale.js';
 import { normalizeBestTime } from '../src/features/walk-race.js';
 import { advanceStreak } from '../src/features/visit-streak.js';
@@ -269,4 +271,19 @@ test('vehicle collection saves contain only known visible vehicle categories', (
   assert.equal(vehicleKind({ type: 'unknown', active: true, group: { visible: true } }), null);
   assert.equal(vehicleKind({ type: 'bus', isBus: true, active: true, group: { visible: true } }), 'bus');
   assert.equal(vehicleKind({ type: 'sedan', active: false, group: { visible: true } }), null);
+});
+
+test('onboarding tip progress remains a valid bounded index', () => {
+  assert.equal(normalizeTipIndex(-1, 6), 0);
+  assert.equal(normalizeTipIndex('2', 6), 2);
+  assert.equal(normalizeTipIndex(999, 6), 6);
+  assert.equal(normalizeTipIndex('bad', 6), 0);
+  assert.equal(normalizeTipIndex(2, NaN), 0);
+});
+
+test('high contrast preference accepts only an actual boolean', () => {
+  assert.equal(normalizeContrast(true), true);
+  assert.equal(normalizeContrast(false), false);
+  assert.equal(normalizeContrast('true'), false);
+  assert.equal(normalizeContrast(1), false);
 });

@@ -1,8 +1,9 @@
 // Greets a returning player with their progress.
 import { fa } from './kit.js';
+import { normalizeCash, normalizeMissionIndex } from './mission-logic.js';
 
 export function create(game) {
-  const done = game.save.get('mission', 0), cash = game.save.get('cash', 0);
+  const done = normalizeMissionIndex(game.save.get('mission', 0)), cash = normalizeCash(game.save.get('cash', 0));
   let greeted = !(done || cash);
   return {
     update() {
