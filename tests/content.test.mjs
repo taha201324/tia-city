@@ -11,6 +11,7 @@ import { isSpotableVehicle, normalizeSeenVehicles, vehicleKind } from '../src/fe
 import { createTracker, awayFromCrossroad, normalizeJaywalkCount } from '../src/features/jaywalk-counter.js';
 import { isPassingTrafficVehicle, normalizeTrafficBest } from '../src/features/traffic-counter.js';
 import { isStationaryFrame, normalizeScenicSpots } from '../src/features/photo-counter.js';
+import { shouldFlushDistance } from '../src/features/odometer.js';
 import { badge, trackedMovementDistance, trackedModeDistance, savedNumber } from '../src/features/kit.js';
 import { KEYS } from '../src/features/help-sheet.js';
 import { createMemorySequence, matchesMemoryEntry, MEMORY_SEQUENCE_LENGTH } from '../src/features/memory-game-logic.js';
@@ -385,4 +386,12 @@ test('jaywalking statistics recover from malformed saved counts', () => {
   assert.equal(normalizeJaywalkCount('broken'), 0);
   assert.equal(normalizeJaywalkCount(Infinity), 0);
   assert.equal(normalizeJaywalkCount(3.8), 3);
+});
+
+test('odometer batches synchronous save writes without dropping the final dirty sample', () => {
+  assert.equal(shouldFlushDistance(false, 5), false);
+  assert.equal(shouldFlushDistance(true, 0.99), false);
+  assert.equal(shouldFlushDistance(true, 1), true);
+  assert.equal(shouldFlushDistance(true, 2.5), true);
+  assert.equal(shouldFlushDistance(true, NaN), false);
 });
