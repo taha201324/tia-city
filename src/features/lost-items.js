@@ -13,7 +13,7 @@ export function normalizeFoundItems(value, itemCount = ITEMS.length) {
   const valid = new Set();
   for (const entry of entries) {
     if (typeof entry !== 'string') continue;
-    const match = /^item_(\\d+)$/.exec(entry);
+    const match = /^item_(\d+)$/.exec(entry);
     if (!match) continue;
     const index = Number(match[1]);
     if (Number.isInteger(index) && index >= 0 && index < itemCount) valid.add('item_' + index);
