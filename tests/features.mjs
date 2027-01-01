@@ -78,6 +78,30 @@ try {
     if (save().walkRaceBest !== undefined) problems.push('race ended at its own start');
     player.position.set(FINISH.x, 0, FINISH.z); step();
     if (!(save().walkRaceBest > 0)) problems.push('race did not finish');
+
+    // The memory kiosk must reveal a sequence, accept the matching order, and
+    // keep a newly opened round alive after an earlier round's close timer.
+    const memoryBox = document.querySelector('[data-memory-kiosk]');
+    if (!memoryBox) problems.push('memory kiosk panel is missing');
+    else {
+      press('Numpad0');
+      const sequence = [...memoryBox.querySelectorAll('.slot')].map((slot) => slot.textContent);
+      if (sequence.length !== 4 || sequence.some((value) => !/^[1-4]$/.test(value))) {
+        problems.push('memory kiosk did not show its four-symbol preview: ' + sequence.join(','));
+      }
+      await new Promise((resolve) => setTimeout(resolve, 2300));
+      if ([...memoryBox.querySelectorAll('.slot')].some((slot) => slot.textContent !== '')) {
+        problems.push('memory kiosk did not hide the preview before input');
+      }
+      for (const value of sequence) press('Numpad' + value);
+      if (!memoryBox.textContent.includes('آفرین')) problems.push('memory kiosk rejected a correct sequence');
+      press('Numpad0');
+      press('Numpad0');
+      await new Promise((resolve) => setTimeout(resolve, 1600));
+      if (memoryBox.hidden) problems.push('an old memory timer closed a newly opened round');
+      press('Numpad0');
+    }
+
     for (const code of ['KeyO', 'KeyK', 'KeyI', 'KeyB', 'KeyL']) press(code);
     step();
     if (!features.game.shared.objects.beacon) problems.push('mission beacon was removed from shared objects');

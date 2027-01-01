@@ -4,6 +4,7 @@ import { createMemorySequence, matchesMemoryEntry } from './memory-game-logic.js
 
 export function create(game) {
   const box = panel(game);
+  box.dataset.memoryKiosk = 'true';
   box.style.cssText = 'position:fixed;right:282px;bottom:80px;width:200px;height:150px;background:rgba(0,0,0,0.85);color:#fff;font-size:12px;line-height:1.5;padding:10px;border-radius:8px;pointer-events:none';
   box.dir = 'rtl';
   box.hidden = true;
