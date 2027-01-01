@@ -28,13 +28,16 @@ export function panel(game) {
 
 // Counts something towards a goal once, saves it and announces the badge.
 export function badge(game, key, goal, title) {
-  let value = game.save.get(key, 0);
+  const target = Number(goal);
+  if (!Number.isFinite(target) || target <= 0) return () => {};
+  let value = savedNumber(game.save, key, 0, 0, target);
   let saved = value;
   return (amount) => {
-    if (value >= goal) return;
-    value = Math.min(goal, value + amount);
-    if (value >= goal) game.toast('🏅 نشان تازه: ' + title);
-    if (value >= goal || value - saved >= goal / 50) game.save.set(key, (saved = value));
+    const increment = Number(amount);
+    if (!Number.isFinite(increment) || increment <= 0 || value >= target) return;
+    value = Math.min(target, value + increment);
+    if (value >= target) game.toast('🏅 نشان تازه: ' + title);
+    if (value >= target || value - saved >= target / 50) game.save.set(key, (saved = value));
   };
 }
 

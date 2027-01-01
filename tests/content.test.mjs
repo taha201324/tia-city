@@ -8,7 +8,7 @@ import { isNewLocalWeek, localWeekKey } from '../src/features/weekly-goal.js';
 import { isSpotableVehicle } from '../src/features/car-spotter.js';
 import { isPassingTrafficVehicle } from '../src/features/traffic-counter.js';
 import { isStationaryFrame } from '../src/features/photo-counter.js';
-import { trackedMovementDistance, savedNumber } from '../src/features/kit.js';
+import { badge, trackedMovementDistance, savedNumber } from '../src/features/kit.js';
 
 test('every quiz question has three different answers and a valid key', () => {
   for (const k of KIOSKS) for (const [q, answers, right] of k.questions) {
@@ -125,4 +125,26 @@ test('save data copies only own object fields into a safe dictionary', () => {
   assert.equal(Object.prototype.hasOwnProperty.call(data, '__proto__'), true);
   assert.equal(Object.getPrototypeOf(data), null);
   assert.equal({}.polluted, undefined);
+});
+
+test('badge progress rejects invalid increments and unlocks only once', () => {
+  const values = { 'badge-test': '2' };
+  const toasts = [];
+  const game = {
+    save: {
+      get: (key, fallback) => key in values ? values[key] : fallback,
+      set: (key, value) => { values[key] = value; }
+    },
+    toast: (message) => toasts.push(message)
+  };
+  const add = badge(game, 'badge-test', 4, 'آزمایش');
+  add(NaN);
+  add(-1);
+  assert.equal(values['badge-test'], '2');
+  add(1);
+  assert.equal(values['badge-test'], 3);
+  add(1);
+  add(1);
+  assert.equal(values['badge-test'], 4);
+  assert.equal(toasts.length, 1);
 });
