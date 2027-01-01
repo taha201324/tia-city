@@ -8,6 +8,7 @@ import { localWeekKey } from '../src/features/weekly-goal.js';
 import { isSpotableVehicle } from '../src/features/car-spotter.js';
 import { isPassingTrafficVehicle } from '../src/features/traffic-counter.js';
 import { isStationaryFrame } from '../src/features/photo-counter.js';
+import { trackedMovementDistance } from '../src/features/kit.js';
 
 test('every quiz question has three different answers and a valid key', () => {
   for (const k of KIOSKS) for (const [q, answers, right] of k.questions) {
@@ -83,4 +84,11 @@ test('scenic photo timer measures stillness by speed, not frame displacement', (
   assert.equal(isStationaryFrame(0.03, 0.05), false);
   assert.equal(isStationaryFrame(0.003, 0.016), false);
   assert.equal(isStationaryFrame(0, 0), false);
+});
+
+test('distance tracking ignores fast travel and teleport-sized position jumps', () => {
+  assert.equal(trackedMovementDistance(1, 1, 0.5, 1), 0.5);
+  assert.equal(trackedMovementDistance(100, 100, 0, 0), 0);
+  assert.equal(trackedMovementDistance(3, 0, 0, 0), 0);
+  assert.equal(trackedMovementDistance(NaN, 0, 0, 0), 0);
 });

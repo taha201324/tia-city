@@ -1,6 +1,7 @@
 // Achievements for distance walked, distance driven and missions completed.
 // Values persist through game.save; toasts on unlock; a KeyY-toggled RTL list.
 // No per-frame allocations; HTML is updated at most 5 times per second.
+import { trackedMovementDistance } from './kit.js';
 const UPDATE_INTERVAL = 200; // ms between HTML updates (5 fps max)
 const PERSIST_INTERVAL = 1; // seconds between distance save flushes
 
@@ -206,7 +207,7 @@ export function create(game) {
       if (havePrev && driving === prevDriving) {
         const dx = p.x - prevX;
         const dz = p.z - prevZ;
-        moved = Math.hypot(dx, dz);
+        moved = trackedMovementDistance(p.x, p.z, prevX, prevZ);
       } else if (!havePrev) {
         havePrev = true;
       }

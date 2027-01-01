@@ -3,6 +3,12 @@ export const fa = (n) => Math.round(n).toLocaleString('fa-IR');
 export const where = (player) => (player.isDriving ? player.inVehicle.group.position : player.position);
 export const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
+// Ignore teleports and fast-travel jumps when tracking walking or driving distance.
+export function trackedMovementDistance(x, z, previousX, previousZ, maxDistance = 3) {
+  const moved = Math.hypot(x - previousX, z - previousZ);
+  return Number.isFinite(moved) && moved < maxDistance ? moved : 0;
+}
+
 // A centred panel that a key opens; text only, never innerHTML.
 export function panel(game) {
   const box = document.createElement('div');
@@ -30,7 +36,7 @@ export function walker(player) {
   let x = null, z = null;
   return () => {
     if (player.isDriving) { x = null; return 0; }
-    const moved = x === null ? 0 : Math.hypot(player.position.x - x, player.position.z - z);
+    const moved = x === null ? 0 : trackedMovementDistance(player.position.x, player.position.z, x, z);
     x = player.position.x;
     z = player.position.z;
     return moved < 3 ? moved : 0;

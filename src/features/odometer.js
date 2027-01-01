@@ -1,6 +1,7 @@
 // Odometer: total metres walked and driven, persisted to localStorage,
 // shown in a KeyK-toggled right-to-left panel in the top-right safe zone.
 // No per-frame allocations; HTML updated at most 5 times per second.
+import { trackedMovementDistance } from './kit.js';
 
 const UPDATE_INTERVAL = 200; // ms between HTML updates (5 fps max)
 
@@ -49,7 +50,7 @@ export function create(game) {
       if (havePrev) {
         const dx = p.x - prevX;
         const dz = p.z - prevZ;
-        moved = Math.hypot(dx, dz);
+        moved = trackedMovementDistance(p.x, p.z, prevX, prevZ);
       } else {
         havePrev = true;
       }
