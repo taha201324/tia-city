@@ -48,8 +48,6 @@ export function create(game) {
       const p = player.isDriving ? player.inVehicle.group.position : player.position;
       let moved = 0;
       if (havePrev) {
-        const dx = p.x - prevX;
-        const dz = p.z - prevZ;
         moved = trackedMovementDistance(p.x, p.z, prevX, prevZ);
       } else {
         havePrev = true;

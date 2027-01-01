@@ -91,6 +91,26 @@ export class FirstPersonPlayer {
     return false;
   }
 
+  teleportTo(x, z) {
+    if (this.inVehicle || !Number.isFinite(x) || !Number.isFinite(z) || this.collides(x, z, this.radius)) return false;
+    this.position.set(x, this.baseY, z);
+    this.velocity.set(0, 0, 0);
+    this.jumpHeight = 0;
+    this.verticalVelocity = 0;
+    this.onGround = true;
+    this.jumpHeld = false;
+    this.isCrouching = false;
+    this.eyeHeight = this.standingEyeHeight;
+    this.cameraBob = 0;
+    this.landDip = 0;
+    this.gait = 0;
+    this.speed = 0;
+    this.isRunning = false;
+    this.camera.position.set(x, this.baseY + this.eyeHeight, z);
+    this.applyRotation();
+    return true;
+  }
+
   setBaseY(value) {
     this.baseY = Number.isFinite(value) ? value : 0;
     this.jumpHeight = 0;

@@ -318,7 +318,25 @@ try {
     for (let i = 0; i < 150; i++) player.update(1 / 60, game.keys, true);
     game.keys.clear();
     const wallStopped = player.position.x <= wall.minX - player.radius + 0.06;
-    return { walked, ran, cameraRotated, sensitiveDelta, jumpStarted, landed, wallStopped, sensitivityApplied: sensitiveDelta > 0.15 };
+    player.velocity.set(4, 0, -3);
+    player.verticalVelocity = 4;
+    player.jumpHeight = 1;
+    player.isCrouching = true;
+    const teleported = player.teleportTo(8.7, 35);
+    const teleportState = {
+      teleported,
+      position: [player.position.x, player.position.z],
+      velocity: player.velocity.length(),
+      verticalVelocity: player.verticalVelocity,
+      jumpHeight: player.jumpHeight,
+      crouching: player.isCrouching,
+      cameraSynced: Math.abs(player.camera.position.x - player.position.x) < 0.001
+        && Math.abs(player.camera.position.z - player.position.z) < 0.001
+    };
+    const beforeBlockedTeleport = player.position.clone();
+    const blockedTeleport = player.teleportTo((wall.minX + wall.maxX) / 2, (wall.minZ + wall.maxZ) / 2);
+    const blockedTeleportPreserved = !blockedTeleport && player.position.distanceTo(beforeBlockedTeleport) < 0.001;
+    return { walked, ran, cameraRotated, sensitiveDelta, jumpStarted, landed, wallStopped, sensitivityApplied: sensitiveDelta > 0.15, teleportState, blockedTeleportPreserved };
   });
   check('WASD moves the player', movement.walked > 0.8, movement.walked.toFixed(2) + 'm');
   check('Shift increases movement speed', movement.ran > movement.walked, movement.ran.toFixed(2) + 'm');
@@ -326,6 +344,12 @@ try {
   check('Mouse sensitivity setting affects look speed', movement.sensitivityApplied, movement.sensitiveDelta.toFixed(3));
   check('Space jump starts and lands', movement.jumpStarted && movement.landed);
   check('Building collision stops the player', movement.wallStopped);
+  check('Metro teleport clears motion and synchronizes the camera',
+    movement.teleportState.teleported && movement.teleportState.position[0] === 8.7
+      && movement.teleportState.position[1] === 35 && movement.teleportState.velocity === 0
+      && movement.teleportState.verticalVelocity === 0 && movement.teleportState.jumpHeight === 0
+      && !movement.teleportState.crouching && movement.teleportState.cameraSynced, JSON.stringify(movement.teleportState));
+  check('Teleport rejects blocked destinations without moving the player', movement.blockedTeleportPreserved);
 
   await page.locator('#startButton').click({ force: true });
   await page.waitForFunction(() => window.TIA_CITY_TEST.state.locked || window.TIA_CITY_TEST.state.paused, null, { timeout: 10000, polling: 200 });
