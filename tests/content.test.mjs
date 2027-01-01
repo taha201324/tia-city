@@ -190,8 +190,9 @@ test('crouch exploration restores only valid visited spots and bounded stars', (
     stars: 2, visited: ['park-east', 'park-west']
   });
   assert.deepEqual(normalizeProgress(999, ['park-north', 'invalid']), {
-    stars: MAX_STARS, visited: ['park-north']
+    stars: 1, visited: ['park-north']
   });
+  assert.deepEqual(normalizeProgress(4, []), { stars: 0, visited: [] });
   assert.deepEqual(normalizeProgress('broken', null), { stars: 0, visited: [] });
 });
 

@@ -76,10 +76,10 @@ export const KEY = 'F2';
 export function normalizeProgress(starValue, visitedValue) {
   const validIds = new Set(SPOTS.map((spot) => spot.id));
   const visited = [...new Set(parseVisited(visitedValue).filter((id) => validIds.has(id)))];
-  const parsedStars = Number(starValue);
-  const safeStars = Number.isFinite(parsedStars) ? Math.floor(parsedStars) : 0;
+  // Visited spot IDs are the source of truth. A saved star count without
+  // matching discoveries must not grant extra rewards or exceed the total.
   return {
-    stars: Math.min(MAX_STARS, Math.max(0, visited.length, safeStars)),
+    stars: Math.min(MAX_STARS, visited.length),
     visited
   };
 }
