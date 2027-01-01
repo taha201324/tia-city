@@ -204,3 +204,15 @@ test('walk race records ignore invalid saved times', () => {
   assert.equal(normalizeBestTime(-2), null);
   assert.equal(normalizeBestTime('12.5'), 12.5);
 });
+
+test('HUD scaling stays within supported steps for malformed saved values', () => {
+  assert.equal(normalizeHudScale('1.2'), 1.2);
+  assert.equal(normalizeHudScale('broken'), 1);
+  assert.equal(normalizeHudScale(0), 0.8);
+  assert.equal(normalizeHudScale(9), 1.5);
+});
+
+test('help sheet documents the enabled F2 and memory-game controls', () => {
+  assert.ok(KEYS.some(([key]) => key === 'F2'));
+  assert.ok(KEYS.some(([key]) => key === 'Num 0–4'));
+});
