@@ -23,11 +23,13 @@ export function startMission(mission) {
 
 /** Advance a run. Returns 'running', 'picked', 'done' or 'failed'. */
 export function stepMission(mission, run, { x, z, driving }, delta) {
-  if (run.time !== null) {
+  const waitingForVehicle = mission.type === 'drive' && !driving;
+  // Start (and pause) timed driving jobs only while the player is actually in a vehicle.
+  if (run.time !== null && !waitingForVehicle) {
     run.time -= delta;
     if (run.time <= 0) return 'failed';
   }
-  if (mission.type === 'drive' && !driving) return 'running';
+  if (waitingForVehicle) return 'running';
   const reach = driving ? 5 : 2.2;
   const near = (p) => Math.hypot(p.x - x, p.z - z) <= reach;
   // drive missions are ordered; collect missions can be done in any order
