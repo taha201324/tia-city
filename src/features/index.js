@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { ENABLED } from './enabled.js';
 import { normalizeSaveData } from './save-data.js';
 import { createInputRegistry, removeOwnedModule, activeModuleSnapshot, isModuleRegistered } from './input-registry.js';
+import { featureHudVisible } from './hud-visibility.js';
 
 const SAVE_KEY = 'tia-city-save-v1';
 
@@ -99,10 +100,11 @@ export function createFeatures({ scene, player, city, life, toast, names = ENABL
     modules,
     ready,
     update(delta, state) {
-      active = state.playing;
-      // visual tests keep their baseline
-      hud.hidden = Boolean(window.__TIA_CAPTURE_MODE);
-      for (const object of Object.values(game.shared.objects || {})) object.visible = !hud.hidden && !state.indoors;
+      active = Boolean(state.playing);
+      // Keep feature overlays and their world markers out of pause, start and settings screens.
+      const visible = featureHudVisible(active, window.__TIA_CAPTURE_MODE);
+      hud.hidden = !visible;
+      for (const object of Object.values(game.shared.objects || {})) object.visible = visible && !state.indoors;
       if (!active || hud.hidden) return;
       // A feature event can disable another module during this frame. Iterate a
       // stable snapshot and skip removed modules so array splices cannot duplicate

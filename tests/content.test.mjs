@@ -494,3 +494,13 @@ test('module updates use a stable reverse snapshot when a sibling is disabled mi
   assert.deepEqual(called, ['d', 'c', 'a']);
   assert.deepEqual(modules.map((module) => module.name), ['a', 'c', 'd']);
 });
+
+import { featureHudVisible } from '../src/features/hud-visibility.js';
+
+test('feature overlays are visible only during active non-capture gameplay', () => {
+  assert.equal(featureHudVisible(true, false), true);
+  assert.equal(featureHudVisible(false, false), false);
+  assert.equal(featureHudVisible(true, true), false);
+  assert.equal(featureHudVisible(false, true), false);
+  assert.equal(featureHudVisible(0, false), false);
+});
