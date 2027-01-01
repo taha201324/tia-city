@@ -1,5 +1,5 @@
 // A chest that gives one star per real day.
-import { fa, distance } from './kit.js';
+import { fa, distance, savedNumber } from './kit.js';
 
 export function create(game) {
   const { THREE, scene, shared, player, save } = game;
@@ -16,7 +16,7 @@ export function create(game) {
       chest.visible = save.get('chest-day', '') !== today();
       if (!chest.visible || player.isDriving || distance(player.position, spot) > 1.8) return;
       save.set('chest-day', today());
-      const stars = save.get('chest-stars', 0) + 1;
+      const stars = savedNumber(save, 'chest-stars', 0) + 1;
       save.set('chest-stars', stars);
       game.toast(`🎁 جایزه روزانه! ستاره ${fa(stars)}`);
     }

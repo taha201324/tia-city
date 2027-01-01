@@ -1,11 +1,11 @@
 // Rises while driving calmly (under 60 km/h), drops on sudden stops; shown only in a car.
-import { fa } from './kit.js';
+import { fa, savedNumber } from './kit.js';
 
 export function create(game) {
   const { player, save } = game;
   const box = game.chip();
   box.hidden = true;
-  let score = save.get('drive-score', 50), last = null, speed = 0, time = 0;
+  let score = savedNumber(save, 'drive-score', 50, 0, 100), last = null, speed = 0, time = 0;
   return {
     update(delta) {
       if (!player.isDriving) {

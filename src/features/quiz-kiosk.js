@@ -1,5 +1,5 @@
 // Three quiz kiosks: press T nearby, answer with 1-3.
-import { fa, distance, panel } from './kit.js';
+import { fa, distance, panel, savedNumber } from './kit.js';
 
 import { KIOSKS } from './quiz-data.js';
 
@@ -16,7 +16,7 @@ export function create(game) {
   const hint = game.chip();
   hint.hidden = true;
   const box = panel(game);
-  let near = null, question = null, score = save.get('quiz-score', 0);
+  let near = null, question = null, score = savedNumber(save, 'quiz-score', 0);
   const ask = () => {
     question = near.questions[Math.floor(Math.random() * near.questions.length)];
     box.textContent = `${near.title} · امتیاز ${fa(score)}\n${question[0]}\n` + question[1].map((a, i) => `${fa(i + 1)}) ${a}`).join('\n');
@@ -27,7 +27,7 @@ export function create(game) {
     else if (near) ask();
   });
   [0, 1, 2].forEach((i) => game.onKey('Digit' + (i + 1), () => {
-    if (box.hidden) return;
+    if (box.hidden || !question) return;
     if (i === question[2]) { save.set('quiz-score', ++score); toast('✅ درست بود'); }
     else toast('❌ درست نبود. پاسخ: ' + question[1][question[2]]);
     box.hidden = true;
@@ -37,7 +37,10 @@ export function create(game) {
       near = player.isDriving ? null : KIOSKS.find((k) => distance(player.position, k) < 3) || null;
       hint.hidden = !near;
       if (near) hint.textContent = `${near.title}: کلید T`;
-      else box.hidden = true;
+      else {
+        box.hidden = true;
+        question = null;
+      }
     }
   };
 }
