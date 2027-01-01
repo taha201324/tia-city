@@ -1,128 +1,136 @@
-// Memory game kiosk: four-symbol sequence using number keys.
+// Memory kiosk: watch a four-symbol sequence, then repeat it with Numpad1-4.
 import { panel } from './kit.js';
+import { createMemorySequence, matchesMemoryEntry } from './memory-game-logic.js';
 
 export function create(game) {
-  const { player, hud, save, toast } = game;
   const box = panel(game);
   box.style.cssText = 'position:fixed;right:282px;bottom:80px;width:200px;height:150px;background:rgba(0,0,0,0.85);color:#fff;font-size:12px;line-height:1.5;padding:10px;border-radius:8px;pointer-events:none';
   box.dir = 'rtl';
   box.hidden = true;
-  
-  // Game state
+
   let sequence = [];
   let progress = 0;
-  let playing = false;
-  
-  // Create the kiosk UI
+  let phase = 'closed';
+  let transitionTimer = null;
+  let roundId = 0;
+  let feedback = '';
+
   const symbolsContainer = document.createElement('div');
   symbolsContainer.style.cssText = 'display:flex;justify-content:center;gap:5px;margin-bottom:10px';
+  const slots = [];
   for (let i = 0; i < 4; i++) {
     const slot = document.createElement('div');
     slot.style.cssText = 'width:40px;height:40px;border:1px solid #fff;border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:20px';
     slot.className = 'slot';
     symbolsContainer.appendChild(slot);
+    slots.push(slot);
   }
   box.appendChild(symbolsContainer);
-  
+
   const statusLine = document.createElement('div');
   statusLine.style.cssText = 'text-align:center;font-size:11px;color:#ccc';
   box.appendChild(statusLine);
-  
+
+  function cancelTransition() {
+    if (transitionTimer !== null) clearTimeout(transitionTimer);
+    transitionTimer = null;
+    roundId++;
+  }
+
   function updateUI() {
-    // Update slots
-    const slots = box.querySelectorAll('.slot');
-    slots.forEach((slot, index) => {
+    for (let i = 0; i < slots.length; i++) {
+      const slot = slots[i];
       slot.textContent = '';
       slot.className = 'slot';
-      if (index < progress) {
-        slot.textContent = sequence[index];
+      if (phase === 'preview') {
+        slot.textContent = String(sequence[i] + 1);
+        slot.classList.add('preview');
+      } else if (i < progress) {
+        slot.textContent = String(sequence[i] + 1);
         slot.classList.add('filled');
       }
-    });
-    
-    // Update status
-    if (!playing) {
-      statusLine.textContent = 'کلید Num0 برای باز/بسته کردن کیوسک';
-    } else {
-      statusLine.textContent = progress < 4 ? 'نمایش داده شد. لطفاً دکمه را انتخاب کنید...' : '';
     }
+
+    if (phase === 'preview') statusLine.textContent = 'ترتیب را به خاطر بسپار...';
+    else if (phase === 'input') statusLine.textContent = 'حالا همان ترتیب را با کلیدهای ۱ تا ۴ وارد کن';
+    else if (phase === 'feedback') statusLine.textContent = feedback;
+    else statusLine.textContent = 'برای شروع کلید Num0 را بزن';
   }
-  
-  function generateSequence() {
-    sequence = [];
-    for (let i = 0; i < 4; i++) {
-      sequence.push(Math.floor(Math.random() * 4));
-    }
+
+  function startRound() {
+    cancelTransition();
+    box.hidden = false;
+    sequence = createMemorySequence();
+    progress = 0;
+    phase = 'preview';
+    feedback = '';
+    updateUI();
+
+    const token = roundId;
+    transitionTimer = setTimeout(() => {
+      if (token !== roundId || box.hidden || phase !== 'preview') return;
+      transitionTimer = null;
+      phase = 'input';
+      updateUI();
+    }, 2200);
+  }
+
+  function finishRound(message) {
+    if (transitionTimer !== null) clearTimeout(transitionTimer);
+    transitionTimer = null;
+    phase = 'feedback';
+    feedback = message;
+    updateUI();
+    const token = ++roundId;
+    transitionTimer = setTimeout(() => {
+      if (token !== roundId) return;
+      transitionTimer = null;
+      box.hidden = true;
+      phase = 'closed';
+      updateUI();
+    }, 1500);
+  }
+
+  function closeKiosk() {
+    cancelTransition();
+    box.hidden = true;
+    phase = 'closed';
     progress = 0;
     updateUI();
   }
-  
+
   function handleKey(code) {
     if (code === 'Numpad0') {
-      // Toggle kiosk visibility
-      box.hidden = !box.hidden;
-      if (!box.hidden) {
-        generateSequence();
-        playing = true;
-        statusLine.textContent = 'نمایش داده شد. لطفاً دکمه را انتخاب کنید...';
-      } else {
-        playing = false;
-      }
+      if (box.hidden) startRound();
+      else closeKiosk();
       return;
     }
-    
-    if (box.hidden || !playing) return;
-    
-    // Handle symbol keys (Numpad1-4)
-    let keyIndex = -1;
-    if (code === 'Numpad1') keyIndex = 0;
-    else if (code === 'Numpad2') keyIndex = 1;
-    else if (code === 'Numpad3') keyIndex = 2;
-    else if (code === 'Numpad4') keyIndex = 3;
-    else return;
-    
-    if (keyIndex === sequence[progress]) {
-      // Correct press
-      const slots = box.querySelectorAll('.slot');
-      slots[progress].textContent = sequence[progress];
-      slots[progress].classList.add('filled');
-      progress++;
-      
-      if (progress === 4) {
-        // Full correct sequence
-        playing = false;
-        statusLine.textContent = '🎉 موفقیت! تو موفق شدی!';
-        setTimeout(() => {
-          box.hidden = true;
-          generateSequence();
-        }, 1500);
-      } else {
-        updateUI();
-      }
-    } else {
-      // Wrong press
-      statusLine.textContent = '❌ اشتباه! دوباره تلاش کن';
-      playing = false;
-      setTimeout(() => {
-        box.hidden = true;
-        generateSequence();
-      }, 1500);
+
+    if (box.hidden || phase !== 'input') return;
+    const keyIndex = code === 'Numpad1' ? 0
+      : code === 'Numpad2' ? 1
+        : code === 'Numpad3' ? 2
+          : code === 'Numpad4' ? 3 : -1;
+    if (keyIndex < 0) return;
+
+    if (!matchesMemoryEntry(sequence, progress, keyIndex)) {
+      finishRound('❌ اشتباه بود. دوباره تلاش کن!');
+      return;
     }
+
+    progress++;
+    updateUI();
+    if (progress === sequence.length) finishRound('🎉 آفرین! ترتیب را کامل درست زدی.');
   }
-  
+
   game.onKey('Numpad0', handleKey);
   game.onKey('Numpad1', handleKey);
   game.onKey('Numpad2', handleKey);
   game.onKey('Numpad3', handleKey);
   game.onKey('Numpad4', handleKey);
-  
-  // Initialize with empty sequence
-  generateSequence();
   updateUI();
-  
+
   return {
-    update() {
-      // No per-frame work needed
-    }
+    update() {}
   };
 }

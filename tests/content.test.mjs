@@ -10,6 +10,7 @@ import { isPassingTrafficVehicle } from '../src/features/traffic-counter.js';
 import { isStationaryFrame } from '../src/features/photo-counter.js';
 import { badge, trackedMovementDistance, savedNumber } from '../src/features/kit.js';
 import { KEYS } from '../src/features/help-sheet.js';
+import { createMemorySequence, matchesMemoryEntry, MEMORY_SEQUENCE_LENGTH } from '../src/features/memory-game-logic.js';
 import { normalizeHudScale } from '../src/features/hud-scale.js';
 import { normalizeBestTime } from '../src/features/walk-race.js';
 import { advanceStreak } from '../src/features/visit-streak.js';
@@ -222,4 +223,20 @@ test('HUD scaling stays within supported steps for malformed saved values', () =
 test('help sheet documents the enabled F2 and memory-game controls', () => {
   assert.ok(KEYS.some(([key]) => key === 'F2'));
   assert.ok(KEYS.some(([key]) => key === 'Num 0–4'));
+});
+
+test('memory kiosk shows a deterministic four-symbol sequence in the supported range', () => {
+  const samples = [0, 0.25, 0.5, 0.999];
+  const sequence = createMemorySequence(() => samples.shift());
+  assert.equal(sequence.length, MEMORY_SEQUENCE_LENGTH);
+  assert.deepEqual(sequence, [0, 1, 2, 3]);
+});
+
+test('memory kiosk validates each input against the current sequence position', () => {
+  const sequence = [2, 0, 3, 1];
+  assert.equal(matchesMemoryEntry(sequence, 0, 2), true);
+  assert.equal(matchesMemoryEntry(sequence, 1, 0), true);
+  assert.equal(matchesMemoryEntry(sequence, 2, 0), false);
+  assert.equal(matchesMemoryEntry(sequence, 4, 1), false);
+  assert.equal(matchesMemoryEntry(sequence, -1, 2), false);
 });
