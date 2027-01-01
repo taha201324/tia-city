@@ -13,7 +13,7 @@
     "test:tower:visual": "node tests/tower-visual.mjs",
     "test:visual": "node tests/visual/run.mjs",
     "test:baseline": "node tests/baseline.mjs",
-    "test:traffic": "node tests/traffic.mjs"
+    "test:traffic": "node tests/traffic.mjs && node --test tests/traffic-properties/*.test.mjs"
   },
   "devDependencies": {
     "playwright": "1.57.0",
