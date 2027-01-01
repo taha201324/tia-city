@@ -1,8 +1,9 @@
 // Steps walked on foot; a star every 1000 steps.
+import { savedNumber } from './kit.js';
 export function create(game) {
   const { player, save, chip, toast } = game;
   const box = chip();
-  let steps = save.get('stepGoal.currentSteps', 0);
+  let steps = savedNumber(save, 'stepGoal.currentSteps', 0);
   let shown = -1;
   let last = null;
   let carry = 0;

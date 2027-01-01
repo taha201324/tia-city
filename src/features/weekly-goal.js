@@ -1,5 +1,5 @@
 // Weekly walking distance goal with a progress bar.
-import { walker } from './kit.js';
+import { walker, savedNumber } from './kit.js';
 
 const GOAL = 3000;
 
@@ -12,7 +12,7 @@ export function localWeekKey(date = new Date()) {
 export function create(game) {
   const { save, toast } = game;
   const week = localWeekKey();
-  let metres = save.get('week', 0) === week ? save.get('week-metres', 0) : 0;
+  let metres = save.get('week', 0) === week ? savedNumber(save, 'week-metres', 0, 0, GOAL) : 0;
   let saved = metres;
   const box = game.chip();
   const label = document.createElement('div');

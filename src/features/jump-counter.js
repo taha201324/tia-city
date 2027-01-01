@@ -1,9 +1,9 @@
 // Counts jumps and cheers every 25.
-import { fa } from './kit.js';
+import { fa, savedNumber } from './kit.js';
 
 export function create(game) {
   const { player, save, toast } = game;
-  let jumps = save.get('jumps', 0);
+  let jumps = savedNumber(save, 'jumps', 0);
   let ground = true;
   return {
     update() {

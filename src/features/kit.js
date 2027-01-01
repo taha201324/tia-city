@@ -9,6 +9,13 @@ export function trackedMovementDistance(x, z, previousX, previousZ, maxDistance 
   return Number.isFinite(moved) && moved < maxDistance ? moved : 0;
 }
 
+// Read numeric save data defensively so old or malformed values cannot poison counters.
+export function savedNumber(save, key, fallback = 0, min = 0, max = Number.MAX_SAFE_INTEGER) {
+  const value = Number(save.get(key, fallback));
+  if (!Number.isFinite(value)) return fallback;
+  return Math.min(max, Math.max(min, value));
+}
+
 // A centred panel that a key opens; text only, never innerHTML.
 export function panel(game) {
   const box = document.createElement('div');

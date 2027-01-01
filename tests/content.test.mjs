@@ -8,7 +8,7 @@ import { localWeekKey } from '../src/features/weekly-goal.js';
 import { isSpotableVehicle } from '../src/features/car-spotter.js';
 import { isPassingTrafficVehicle } from '../src/features/traffic-counter.js';
 import { isStationaryFrame } from '../src/features/photo-counter.js';
-import { trackedMovementDistance } from '../src/features/kit.js';
+import { trackedMovementDistance, savedNumber } from '../src/features/kit.js';
 
 test('every quiz question has three different answers and a valid key', () => {
   for (const k of KIOSKS) for (const [q, answers, right] of k.questions) {
@@ -91,4 +91,14 @@ test('distance tracking ignores fast travel and teleport-sized position jumps', 
   assert.equal(trackedMovementDistance(100, 100, 0, 0), 0);
   assert.equal(trackedMovementDistance(3, 0, 0, 0), 0);
   assert.equal(trackedMovementDistance(NaN, 0, 0, 0), 0);
+});
+
+test('saved numeric counters recover safely from malformed local data', () => {
+  const values = { malformed: 'oops', negative: -12, tooLarge: 999, numeric: '42.5' };
+  const save = { get: (key, fallback) => key in values ? values[key] : fallback };
+  assert.equal(savedNumber(save, 'malformed', 7), 7);
+  assert.equal(savedNumber(save, 'negative', 0), 0);
+  assert.equal(savedNumber(save, 'tooLarge', 0, 0, 100), 100);
+  assert.equal(savedNumber(save, 'numeric', 0), 42.5);
+  assert.equal(savedNumber(save, 'missing', 12), 12);
 });
