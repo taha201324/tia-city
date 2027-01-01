@@ -504,3 +504,14 @@ test('feature overlays are visible only during active non-capture gameplay', () 
   assert.equal(featureHudVisible(false, true), false);
   assert.equal(featureHudVisible(0, false), false);
 });
+
+import { isOnRoad } from '../src/features/road-safety.js';
+
+test('road safety covers the full seven-metre half-width of every street', () => {
+  assert.equal(isOnRoad(6.9, 40), true);
+  assert.equal(isOnRoad(-146.9, 40), true);
+  assert.equal(isOnRoad(7.01, 40), false);
+  assert.equal(isOnRoad(40, 6.9), true);
+  assert.equal(isOnRoad(40, 7.01), false);
+  assert.equal(isOnRoad(NaN, 0), false);
+});

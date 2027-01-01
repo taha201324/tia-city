@@ -1,6 +1,10 @@
 // A gentle reminder after standing in the road.
+import { ROADS, ROAD_HALF } from './jaywalk-counter.js';
 
-const ROADS = [-140, -70, 0, 70, 140];
+export function isOnRoad(x, z) {
+  return Number.isFinite(x) && Number.isFinite(z)
+    && ROADS.some((road) => Math.abs(x - road) <= ROAD_HALF || Math.abs(z - road) <= ROAD_HALF);
+}
 
 export function create(game) {
   const { player } = game;
@@ -9,7 +13,7 @@ export function create(game) {
     update(delta) {
       cool -= delta;
       const { x, z } = player.position;
-      const onRoad = !player.isDriving && ROADS.some((r) => Math.abs(x - r) < 6 || Math.abs(z - r) < 6);
+      const onRoad = !player.isDriving && isOnRoad(x, z);
       time = onRoad ? time + delta : 0;
       if (time > 6 && cool <= 0) {
         cool = 60;
