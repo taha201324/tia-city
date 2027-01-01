@@ -23,6 +23,8 @@ export function create(game) {
     dirty = false;
   };
 
+  addEventListener('pagehide', persist);
+
   return {
     update(delta) {
       if (!Number.isFinite(delta) || delta <= 0) return;
@@ -56,5 +58,4 @@ export function create(game) {
     }
   };
 
-  addEventListener('pagehide', persist);
 }

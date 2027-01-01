@@ -51,6 +51,12 @@ export function create(game) {
     if (visible) render();
   });
 
+  addEventListener('pagehide', () => {
+    if (!dirty) return;
+    persist();
+    dirty = false;
+  });
+
   return {
     update(delta, context) {
       if (!context || !context.playing || !Number.isFinite(delta) || delta <= 0) return;
@@ -80,9 +86,4 @@ export function create(game) {
       }
     }
   };
-  addEventListener('pagehide', () => {
-    if (!dirty) return;
-    persist();
-    dirty = false;
-  });
 }
