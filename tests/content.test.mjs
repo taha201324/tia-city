@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { KIOSKS } from '../src/features/quiz-data.js';
 import { CLUES, reached } from '../src/features/treasure-logic.js';
-import { rankFor } from '../src/features/rank-logic.js';
+import { normalizeXp, rankFor } from '../src/features/rank-logic.js';
 import { localDayKey } from '../src/features/daily-challenge.js';
 
 test('every quiz question has three different answers and a valid key', () => {
@@ -23,4 +23,12 @@ test('daily challenge day keys use the local calendar date', () => {
   assert.equal(localDayKey(new Date(2027, 0, 1, 0, 30)), 20270101);
   assert.equal(localDayKey(new Date(2027, 11, 31, 23, 59)), 20271231);
   assert.notEqual(localDayKey(new Date(2027, 0, 1)), localDayKey(new Date(2027, 0, 2)));
+});
+
+test('rank and XP normalization handle invalid saved values', () => {
+  for (const value of [-1, NaN, Infinity, -Infinity, 'not-a-number']) {
+    assert.equal(normalizeXp(value), 0);
+    assert.equal(rankFor(value), rankFor(0));
+  }
+  assert.equal(normalizeXp('500'), 500);
 });

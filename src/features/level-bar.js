@@ -1,4 +1,5 @@
 // Thin experience bar along the top edge.
+import { normalizeXp } from './rank-logic.js';
 
 export function create(game) {
   const bar = document.createElement('div');
@@ -9,7 +10,7 @@ export function create(game) {
     update(delta) {
       if ((wait -= delta) > 0) return;
       wait = 0.5;
-      const xp = game.save.get('xp', 0);
+      const xp = normalizeXp(game.save.get('xp', 0));
       if (xp === shown) return;
       shown = xp;
       // the same curve as the mission levels: one level every 300 points

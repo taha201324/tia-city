@@ -1,4 +1,6 @@
 // Pure mission rules (no DOM, no Three.js) so they can be unit tested.
+import { normalizeXp } from './rank-logic.js';
+
 const side = 8.7; // sidewalk centre from a road line
 const at = (x, z) => ({ x, z });
 
@@ -13,7 +15,7 @@ export const MISSIONS = [
   { id: 'coin-hunt', title: 'سکه‌یاب', text: 'پنج سکه پنهان را پیدا کن.', type: 'collect', points: [at(side, 100), at(-side, 118), at(-105, -side), at(105, -70 - side), at(-70 - side, -105)], cash: 500, xp: 400 }
 ];
 
-export const levelFor = (xp) => 1 + Math.floor(xp / 300);
+export const levelFor = (xp) => 1 + Math.floor(normalizeXp(xp) / 300);
 
 export function startMission(mission) {
   return { id: mission.id, taken: [], time: mission.seconds ?? null };

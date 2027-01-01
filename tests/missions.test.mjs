@@ -23,3 +23,10 @@ test('mission points are clear of building blocks and levels rise', () => {
   for (const m of MISSIONS) for (const p of m.points) assert.ok(roads.some((r) => Math.abs(p.x - r) <= 10 || Math.abs(p.z - r) <= 10), `${m.id} ${p.x},${p.z}`);
   assert.deepEqual([levelFor(0), levelFor(299), levelFor(300)], [1, 1, 2]);
 });
+
+test('invalid experience values safely remain at level one', () => {
+  for (const value of [-1, NaN, Infinity, -Infinity, 'not-a-number']) {
+    assert.equal(levelFor(value), 1, String(value));
+  }
+  assert.equal(levelFor('600'), 3);
+});
