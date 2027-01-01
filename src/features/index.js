@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { ENABLED } from './enabled.js';
 import { normalizeSaveData } from './save-data.js';
-import { createInputRegistry } from './input-registry.js';
+import { createInputRegistry, removeOwnedModule } from './input-registry.js';
 
 const SAVE_KEY = 'tia-city-save-v1';
 
@@ -50,12 +50,20 @@ export function createFeatures({ scene, player, city, life, toast, names = ENABL
     shared: {},
     onKey: (code, handler) => inputs.onKey(code, handler),
     on: (event, handler) => inputs.on(event, handler),
-    emit: (event, detail) => inputs.emit(event, detail, (name, error) => fail(name || 'event:' + event, error))
+    emit: (event, detail) => inputs.emit(event, detail, (name, error) => disableFeature(name, error))
   };
 
   const fail = (name, error) => {
     errors.push(name + ': ' + (error?.message || error));
     console.warn('feature disabled:', name, error);
+  };
+
+  const disableFeature = (name, error) => {
+    if (name) {
+      inputs.removeOwner(name);
+      removeOwnedModule(modules, name);
+    }
+    fail(name || 'unknown feature', error);
   };
 
   addEventListener('keydown', (event) => {
@@ -64,8 +72,7 @@ export function createFeatures({ scene, player, city, life, toast, names = ENABL
     if (!binding) return;
     try { binding.handler(); }
     catch (error) {
-      inputs.removeOwner(binding.owner);
-      fail(binding.owner || event.code, error);
+      disableFeature(binding.owner, error);
     }
   });
 
@@ -102,9 +109,7 @@ export function createFeatures({ scene, player, city, life, toast, names = ENABL
         try {
           instance.update?.(delta, state);
         } catch (error) {
-          modules.splice(i, 1);
-          inputs.removeOwner(name);
-          fail(name, error);
+          disableFeature(name, error);
         }
       }
     }

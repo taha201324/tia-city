@@ -451,3 +451,17 @@ test('event handler failures remove the failing owner and preserve other listene
   assert.deepEqual(errors, [['broken', 'broken listener']]);
   assert.deepEqual(calls, ['healthy', 'healthy']);
 });
+
+import { removeOwnedModule } from '../src/features/input-registry.js';
+
+test('disabling a feature after a key or event error removes its update instance', () => {
+  const modules = [
+    { name: 'stable', instance: {} },
+    { name: 'broken', instance: {} },
+    { name: 'later', instance: {} }
+  ];
+  assert.equal(removeOwnedModule(modules, 'broken'), true);
+  assert.deepEqual(modules.map((module) => module.name), ['stable', 'later']);
+  assert.equal(removeOwnedModule(modules, 'broken'), false);
+  assert.equal(modules.length, 2);
+});

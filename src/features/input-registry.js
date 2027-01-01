@@ -43,3 +43,10 @@ export function createInputRegistry() {
     removeOwner
   };
 }
+
+export function removeOwnedModule(modules, name) {
+  const index = modules.findIndex((module) => module.name === name);
+  if (index < 0) return false;
+  modules.splice(index, 1);
+  return true;
+}
