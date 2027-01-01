@@ -5,9 +5,21 @@ const CHALLENGES = [['۳۰۰ متر پیاده برو', 'walk', 300], ['۵۰۰ �
 
 export function create(game) {
   const { player, save } = game;
-  const day = Math.floor(Date.now() / 86400000);
+  // Daily challenges follow the player's local calendar, not UTC midnight.
+export function localDayKey(date = new Date()) {
+  return date.getFullYear() * 10000 + (date.getMonth() + 1) * 100 + date.getDate();
+}
+
+const day = localDayKey();
   const [text, kind, goal] = CHALLENGES[day % CHALLENGES.length];
-  let done = save.get('daily-day', 0) === day ? save.get('daily-progress', 0) : 0;
+  const storedDay = save.get('daily-day', 0);
+  const legacyUtcDay = Math.floor(Date.now() / 86400000);
+  const storedProgress = Number(save.get('daily-progress', 0));
+  // Preserve progress made earlier today by older builds during the UTC-to-local migration.
+  let done = storedDay === day || storedDay === legacyUtcDay
+    ? Math.min(goal, Math.max(0, Number.isFinite(storedProgress) ? storedProgress : 0))
+    : 0;
+  if (storedDay === legacyUtcDay && storedDay !== day && done > 0) save.set('daily-day', day);
   const box = game.chip();
   const moved = walker(player);
   let ground = true, x = null, z = null, shown = -1, saved = done;

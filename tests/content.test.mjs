@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { KIOSKS } from '../src/features/quiz-data.js';
 import { CLUES, reached } from '../src/features/treasure-logic.js';
 import { rankFor } from '../src/features/rank-logic.js';
+import { localDayKey } from '../src/features/daily-challenge.js';
 
 test('every quiz question has three different answers and a valid key', () => {
   for (const k of KIOSKS) for (const [q, answers, right] of k.questions) {
@@ -16,4 +17,10 @@ test('treasure clues are reached only near the spot and ranks grow with xp', () 
   assert.ok(!reached(0, CLUES[1]));
   assert.ok(!reached(CLUES.length, CLUES[0]));
   assert.notEqual(rankFor(0), rankFor(2500));
+});
+
+test('daily challenge day keys use the local calendar date', () => {
+  assert.equal(localDayKey(new Date(2027, 0, 1, 0, 30)), 20270101);
+  assert.equal(localDayKey(new Date(2027, 11, 31, 23, 59)), 20271231);
+  assert.notEqual(localDayKey(new Date(2027, 0, 1)), localDayKey(new Date(2027, 0, 2)));
 });
