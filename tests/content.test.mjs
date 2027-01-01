@@ -404,3 +404,50 @@ test('step totals are batched before writing to local storage', () => {
   assert.equal(shouldPersistSteps(true, 4), true);
   assert.equal(shouldPersistSteps(true, NaN), false);
 });
+
+import { createInputRegistry } from '../src/features/input-registry.js';
+
+test('removing a failed feature cleans up only its keyboard and event handlers', () => {
+  const registry = createInputRegistry();
+  const calls = [];
+  registry.setOwner('stable');
+  registry.onKey('KeyA', () => calls.push('stable-key'));
+  registry.on('mission:done', () => calls.push('stable-event'));
+  registry.setOwner('broken');
+  registry.onKey('KeyB', () => calls.push('broken-key'));
+  registry.on('mission:done', () => calls.push('broken-event'));
+  registry.removeOwner('broken');
+  registry.setOwner(null);
+
+  assert.equal(registry.getKey('KeyA')?.owner, 'stable');
+  assert.equal(registry.getKey('KeyB'), null);
+  registry.getKey('KeyA')?.handler();
+  registry.emit('mission:done', {});
+  assert.deepEqual(calls, ['stable-key', 'stable-event']);
+});
+
+test('a newer owner can replace a key without stale cleanup deleting it', () => {
+  const registry = createInputRegistry();
+  registry.setOwner('old');
+  registry.onKey('KeyX', () => {});
+  registry.setOwner('new');
+  const current = () => {};
+  registry.onKey('KeyX', current);
+  registry.removeOwner('old');
+  assert.equal(registry.getKey('KeyX')?.owner, 'new');
+  assert.equal(registry.getKey('KeyX')?.handler, current);
+});
+
+test('event handler failures remove the failing owner and preserve other listeners', () => {
+  const registry = createInputRegistry();
+  const calls = [];
+  registry.setOwner('broken');
+  registry.on('job:done', () => { throw new Error('broken listener'); });
+  registry.setOwner('healthy');
+  registry.on('job:done', () => calls.push('healthy'));
+  const errors = [];
+  registry.emit('job:done', {}, (owner, error) => errors.push([owner, error.message]));
+  registry.emit('job:done', {});
+  assert.deepEqual(errors, [['broken', 'broken listener']]);
+  assert.deepEqual(calls, ['healthy', 'healthy']);
+});

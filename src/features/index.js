@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { ENABLED } from './enabled.js';
 import { normalizeSaveData } from './save-data.js';
+import { createInputRegistry } from './input-registry.js';
 
 const SAVE_KEY = 'tia-city-save-v1';
 
@@ -37,8 +38,7 @@ export function createFeatures({ scene, player, city, life, toast, names = ENABL
     dock.appendChild(element);
     return element;
   };
-  const keys = new Map();
-  const listeners = new Map();
+  const inputs = createInputRegistry();
   const modules = [];
   const errors = [];
   let active = false;
@@ -48,9 +48,9 @@ export function createFeatures({ scene, player, city, life, toast, names = ENABL
     save: createStore(),
     // shared between features, e.g. the mission target shown on the minimap
     shared: {},
-    onKey: (code, handler) => keys.set(code, handler),
-    on: (event, handler) => listeners.set(event, [...(listeners.get(event) || []), handler]),
-    emit: (event, detail) => (listeners.get(event) || []).forEach((handler) => handler(detail))
+    onKey: (code, handler) => inputs.onKey(code, handler),
+    on: (event, handler) => inputs.on(event, handler),
+    emit: (event, detail) => inputs.emit(event, detail, (name, error) => fail(name || 'event:' + event, error))
   };
 
   const fail = (name, error) => {
@@ -60,18 +60,28 @@ export function createFeatures({ scene, player, city, life, toast, names = ENABL
 
   addEventListener('keydown', (event) => {
     if (!active || event.repeat) return;
-    try { keys.get(event.code)?.(); } catch (error) { fail(event.code, error); }
+    const binding = inputs.getKey(event.code);
+    if (!binding) return;
+    try { binding.handler(); }
+    catch (error) {
+      inputs.removeOwner(binding.owner);
+      fail(binding.owner || event.code, error);
+    }
   });
 
   const ready = (async () => {
     const files = names.map((name) => import('./' + name + '.js'));
     files.forEach((file) => file.catch(() => {}));
     for (const [index, name] of names.entries()) {
+      inputs.setOwner(name);
       try {
         const module = await files[index];
         modules.push({ name, instance: module.create(game) || {} });
       } catch (error) {
+        inputs.removeOwner(name);
         fail(name, error);
+      } finally {
+        inputs.setOwner(null);
       }
     }
   })();
@@ -93,6 +103,7 @@ export function createFeatures({ scene, player, city, life, toast, names = ENABL
           instance.update?.(delta, state);
         } catch (error) {
           modules.splice(i, 1);
+          inputs.removeOwner(name);
           fail(name, error);
         }
       }
