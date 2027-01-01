@@ -11,7 +11,7 @@ import { isSpotableVehicle, normalizeSeenVehicles, vehicleKind } from '../src/fe
 import { createTracker, awayFromCrossroad } from '../src/features/jaywalk-counter.js';
 import { isPassingTrafficVehicle } from '../src/features/traffic-counter.js';
 import { isStationaryFrame, normalizeScenicSpots } from '../src/features/photo-counter.js';
-import { badge, trackedMovementDistance, savedNumber } from '../src/features/kit.js';
+import { badge, trackedMovementDistance, trackedModeDistance, savedNumber } from '../src/features/kit.js';
 import { KEYS } from '../src/features/help-sheet.js';
 import { createMemorySequence, matchesMemoryEntry, MEMORY_SEQUENCE_LENGTH } from '../src/features/memory-game-logic.js';
 import { normalizeTipIndex } from '../src/features/idle-tips.js';
@@ -344,4 +344,11 @@ test('visit streak is credited only after the player starts an active session', 
   date.setDate(date.getDate() + 2);
   tracker.update();
   assert.equal(values.streak, 1, 'a missed calendar day resets the consecutive streak');
+});
+
+test('odometer ignores the position jump when switching between walking and driving', () => {
+  assert.equal(trackedModeDistance('drive', 'walk', 12, 0, 10, 0), 0);
+  assert.equal(trackedModeDistance('walk', 'drive', 14, 0, 12, 0), 0);
+  assert.equal(trackedModeDistance('walk', 'walk', 12, 0, 10, 0), 2);
+  assert.equal(trackedModeDistance('drive', 'drive', 12, 0, 10, 0), 2);
 });
