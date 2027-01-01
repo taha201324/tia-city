@@ -92,7 +92,7 @@ export function create(game) {
     if (player.isDriving) return toast('اول از خودرو پیاده شو');
     if (active) return toast('وسط کار نمی‌شود سوار مترو شد');
     if (!shared.wallet?.add(-FARE)) return toast('سکه کافی نیست');
-    if (!player.teleportTo(station.x, station.z)) {
+    if (!player.teleportTo(station.x, station.z, 0)) {
       shared.wallet?.add(FARE);
       return toast('ایستگاه مقصد در دسترس نیست');
     }

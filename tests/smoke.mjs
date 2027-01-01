@@ -318,6 +318,8 @@ try {
     for (let i = 0; i < 150; i++) player.update(1 / 60, game.keys, true);
     game.keys.clear();
     const wallStopped = player.position.x <= wall.minX - player.radius + 0.06;
+    player.baseY = 12;
+    player.position.y = 12;
     player.velocity.set(4, 0, -3);
     player.verticalVelocity = 4;
     player.jumpHeight = 1;
@@ -325,7 +327,9 @@ try {
     const teleported = player.teleportTo(8.7, 35);
     const teleportState = {
       teleported,
-      position: [player.position.x, player.position.z],
+      position: [player.position.x, player.position.y, player.position.z],
+      baseY: player.baseY,
+      cameraY: player.camera.position.y,
       velocity: player.velocity.length(),
       verticalVelocity: player.verticalVelocity,
       jumpHeight: player.jumpHeight,

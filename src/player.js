@@ -91,8 +91,10 @@ export class FirstPersonPlayer {
     return false;
   }
 
-  teleportTo(x, z) {
-    if (this.inVehicle || !Number.isFinite(x) || !Number.isFinite(z) || this.collides(x, z, this.radius)) return false;
+  teleportTo(x, z, baseY = this.baseY) {
+    if (this.inVehicle || !Number.isFinite(x) || !Number.isFinite(z)
+      || !Number.isFinite(baseY) || this.collides(x, z, this.radius)) return false;
+    this.baseY = baseY;
     this.position.set(x, this.baseY, z);
     this.velocity.set(0, 0, 0);
     this.jumpHeight = 0;
