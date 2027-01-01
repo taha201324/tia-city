@@ -479,3 +479,18 @@ test('a failed event listener cannot run later handlers from its disabled owner'
   assert.deepEqual(calls, ['broken-first', 'healthy']);
   assert.deepEqual(failures, ['broken']);
 });
+
+import { activeModuleSnapshot, isModuleRegistered } from '../src/features/input-registry.js';
+
+test('module updates use a stable reverse snapshot when a sibling is disabled mid-frame', () => {
+  const modules = [{ name: 'a' }, { name: 'b' }, { name: 'c' }, { name: 'd' }];
+  const snapshot = activeModuleSnapshot(modules);
+  const called = [];
+  for (const module of snapshot) {
+    if (!isModuleRegistered(modules, module)) continue;
+    called.push(module.name);
+    if (module.name === 'd') modules.splice(modules.findIndex((entry) => entry.name === 'b'), 1);
+  }
+  assert.deepEqual(called, ['d', 'c', 'a']);
+  assert.deepEqual(modules.map((module) => module.name), ['a', 'c', 'd']);
+});

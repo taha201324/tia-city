@@ -52,3 +52,11 @@ export function removeOwnedModule(modules, name) {
   modules.splice(index, 1);
   return true;
 }
+
+export function activeModuleSnapshot(modules) {
+  return [...modules].reverse();
+}
+
+export function isModuleRegistered(modules, candidate) {
+  return modules.includes(candidate);
+}

@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { ENABLED } from './enabled.js';
 import { normalizeSaveData } from './save-data.js';
-import { createInputRegistry, removeOwnedModule } from './input-registry.js';
+import { createInputRegistry, removeOwnedModule, activeModuleSnapshot, isModuleRegistered } from './input-registry.js';
 
 const SAVE_KEY = 'tia-city-save-v1';
 
@@ -104,8 +104,12 @@ export function createFeatures({ scene, player, city, life, toast, names = ENABL
       hud.hidden = Boolean(window.__TIA_CAPTURE_MODE);
       for (const object of Object.values(game.shared.objects || {})) object.visible = !hud.hidden && !state.indoors;
       if (!active || hud.hidden) return;
-      for (let i = modules.length - 1; i >= 0; i--) {
-        const { name, instance } = modules[i];
+      // A feature event can disable another module during this frame. Iterate a
+      // stable snapshot and skip removed modules so array splices cannot duplicate
+      // one update or accidentally skip its neighbours.
+      for (const module of activeModuleSnapshot(modules)) {
+        if (!isModuleRegistered(modules, module)) continue;
+        const { name, instance } = module;
         try {
           instance.update?.(delta, state);
         } catch (error) {
