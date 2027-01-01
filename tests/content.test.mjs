@@ -294,15 +294,21 @@ test('high contrast preference accepts only an actual boolean', () => {
 test('jaywalking tracker counts complete street crossings but not crosswalks or teleports', () => {
   const tracker = createTracker();
   assert.equal(tracker.step(-10, 30), 0);
-  assert.equal(tracker.step(-5, 30), 0);
+  assert.equal(tracker.step(-7, 30), 0);
+  assert.equal(tracker.step(-4, 30), 0);
+  assert.equal(tracker.step(-1, 30), 0);
+  assert.equal(tracker.step(2, 30), 0);
   assert.equal(tracker.step(5, 30), 0);
-  assert.equal(tracker.step(10, 30), 1);
+  assert.equal(tracker.step(8, 30), 1);
 
   tracker.reset();
   assert.equal(tracker.step(-10, 0), 0);
-  assert.equal(tracker.step(-5, 0), 0);
+  assert.equal(tracker.step(-7, 0), 0);
+  assert.equal(tracker.step(-4, 0), 0);
+  assert.equal(tracker.step(-1, 0), 0);
+  assert.equal(tracker.step(2, 0), 0);
   assert.equal(tracker.step(5, 0), 0);
-  assert.equal(tracker.step(10, 0), 0);
+  assert.equal(tracker.step(8, 0), 0);
   assert.equal(awayFromCrossroad(30), true);
   assert.equal(awayFromCrossroad(0), false);
 
