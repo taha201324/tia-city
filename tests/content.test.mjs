@@ -7,6 +7,7 @@ import { normalizeXp, rankFor } from '../src/features/rank-logic.js';
 import { canMigrateUtcDailyProgress, isNewLocalDay, localDayKey, localDayOrdinal } from '../src/features/daily-challenge.js';
 import { isNewLocalWeek, localWeekKey } from '../src/features/weekly-goal.js';
 import { isSpotableVehicle, normalizeSeenVehicles, vehicleKind } from '../src/features/car-spotter.js';
+import { createTracker, awayFromCrossroad } from '../src/features/jaywalk-counter.js';
 import { isPassingTrafficVehicle } from '../src/features/traffic-counter.js';
 import { isStationaryFrame, normalizeScenicSpots } from '../src/features/photo-counter.js';
 import { badge, trackedMovementDistance, savedNumber } from '../src/features/kit.js';
@@ -288,4 +289,25 @@ test('high contrast preference accepts only an actual boolean', () => {
   assert.equal(normalizeContrast(false), false);
   assert.equal(normalizeContrast('true'), false);
   assert.equal(normalizeContrast(1), false);
+});
+
+test('jaywalking tracker counts complete street crossings but not crosswalks or teleports', () => {
+  const tracker = createTracker();
+  assert.equal(tracker.step(-10, 30), 0);
+  assert.equal(tracker.step(-5, 30), 0);
+  assert.equal(tracker.step(5, 30), 0);
+  assert.equal(tracker.step(10, 30), 1);
+
+  tracker.reset();
+  assert.equal(tracker.step(-10, 0), 0);
+  assert.equal(tracker.step(-5, 0), 0);
+  assert.equal(tracker.step(5, 0), 0);
+  assert.equal(tracker.step(10, 0), 0);
+  assert.equal(awayFromCrossroad(30), true);
+  assert.equal(awayFromCrossroad(0), false);
+
+  tracker.reset();
+  assert.equal(tracker.step(-10, 30), 0);
+  assert.equal(tracker.step(10, 30), 0);
+  assert.equal(tracker.step(15, 30), 0);
 });
