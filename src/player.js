@@ -138,6 +138,14 @@ export class FirstPersonPlayer {
     this.verticalVelocity = 0;
     this.jumpHeight = 0;
     this.isCrouching = false;
+    this.cameraBob = 0;
+    this.landDip = 0;
+    this.gait = 0;
+    this.speed = 0;
+    this.isRunning = false;
+    this.lastDriveSpeed = vehicle.driveSpeed || 0;
+    this.cockpitRoll = 0;
+    this.cockpitPitch = 0;
     return true;
   }
 
@@ -174,6 +182,14 @@ export class FirstPersonPlayer {
     this.jumpHeight = 0;
     this.verticalVelocity = 0;
     this.onGround = true;
+    this.cameraBob = 0;
+    this.landDip = 0;
+    this.gait = 0;
+    this.speed = 0;
+    this.isRunning = false;
+    this.lastDriveSpeed = 0;
+    this.cockpitRoll = 0;
+    this.cockpitPitch = 0;
     this.applyRotation();
     return true;
   }
