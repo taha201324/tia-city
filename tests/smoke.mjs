@@ -350,7 +350,9 @@ try {
   check('Building collision stops the player', movement.wallStopped);
   check('Metro teleport clears motion and synchronizes the camera',
     movement.teleportState.teleported && movement.teleportState.position[0] === 8.7
-      && movement.teleportState.position[1] === 35 && movement.teleportState.velocity === 0
+      && movement.teleportState.position[1] === 0 && movement.teleportState.position[2] === 35
+      && movement.teleportState.baseY === 0 && movement.teleportState.cameraY === 1.68
+      && movement.teleportState.velocity === 0
       && movement.teleportState.verticalVelocity === 0 && movement.teleportState.jumpHeight === 0
       && !movement.teleportState.crouching && movement.teleportState.cameraSynced, JSON.stringify(movement.teleportState));
   check('Teleport rejects blocked destinations without moving the player', movement.blockedTeleportPreserved);
