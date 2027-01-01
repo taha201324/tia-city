@@ -1,6 +1,6 @@
 // Unit tests for traffic signals, stop lines and junction clearing.
 // Run: node tests/traffic.mjs
-import { signalStateAt, nextIntersectionAlong, redLightDecision, junctionBlocked, groupVehiclesByLane, activeAfterDensity, STOP_LINE_CLEARANCE } from '../src/traffic.js';
+import { signalStateAt, nextIntersectionAlong, redLightDecision, junctionBlocked, groupVehiclesByLane, activeAfterDensity, normalizeDensityFactor, STOP_LINE_CLEARANCE } from '../src/traffic.js';
 
 let passed = 0, total = 0;
 function check(name, condition, detail = '') {
@@ -156,3 +156,8 @@ check('Traffic density follows the selected active traffic slice',
   !activeAfterDensity(regularTraffic, true, false, 0.2));
 check('Non-traffic vehicles keep their existing active state',
   activeAfterDensity({ active: true }, false, false, 0.2));
+
+check('Density factors clamp valid values and recover from invalid settings',
+  normalizeDensityFactor(1.4) === 1 && normalizeDensityFactor(-0.2) === 0
+    && normalizeDensityFactor('0.4') === 0.4 && normalizeDensityFactor(NaN) === 0.65
+    && normalizeDensityFactor(Infinity, 0.2) === 0.2);

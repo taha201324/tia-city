@@ -5,11 +5,18 @@ export const INTERSECTION_SPACING = 70;
 export const STOP_LINE_CLEARANCE = 8.6;
 export const JUNCTION_HALF_SPAN = 9.5;
 
+export function normalizeDensityFactor(value, fallback = 0.65) {
+  const factor = Number(value);
+  const defaultFactor = Number(fallback);
+  const safeFallback = Number.isFinite(defaultFactor) ? Math.min(1, Math.max(0, defaultFactor)) : 0.65;
+  return Number.isFinite(factor) ? Math.min(1, Math.max(0, factor)) : safeFallback;
+}
+
 // Keep player-driven vehicles active when traffic density is changed.
 export function activeAfterDensity(vehicle, isTrafficVehicle, inActiveSet, trafficFactor) {
   if (!vehicle) return false;
   if (vehicle.driven) return true;
-  if (vehicle.parked) return !vehicle.parkedExtra || trafficFactor >= 0.6;
+  if (vehicle.parked) return !vehicle.parkedExtra || normalizeDensityFactor(trafficFactor) >= 0.6;
   if (isTrafficVehicle) return Boolean(inActiveSet);
   return vehicle.active;
 }
