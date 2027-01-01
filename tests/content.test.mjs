@@ -8,7 +8,7 @@ import { normalizeXp, rankFor } from '../src/features/rank-logic.js';
 import { canMigrateUtcDailyProgress, isNewLocalDay, localDayKey, localDayOrdinal } from '../src/features/daily-challenge.js';
 import { isNewLocalWeek, localWeekKey } from '../src/features/weekly-goal.js';
 import { isSpotableVehicle, normalizeSeenVehicles, vehicleKind } from '../src/features/car-spotter.js';
-import { createTracker, awayFromCrossroad } from '../src/features/jaywalk-counter.js';
+import { createTracker, awayFromCrossroad, normalizeJaywalkCount } from '../src/features/jaywalk-counter.js';
 import { isPassingTrafficVehicle, normalizeTrafficBest } from '../src/features/traffic-counter.js';
 import { isStationaryFrame, normalizeScenicSpots } from '../src/features/photo-counter.js';
 import { badge, trackedMovementDistance, trackedModeDistance, savedNumber } from '../src/features/kit.js';
@@ -376,4 +376,12 @@ test('city hub menu cursor wraps correctly after repeated backward navigation', 
   assert.equal(wrapMenuCursor(25, 12), 1);
   assert.equal(wrapMenuCursor('bad', 12), 0);
   assert.equal(wrapMenuCursor(3, 0), 0);
+});
+
+test('jaywalking statistics recover from malformed saved counts', () => {
+  assert.equal(normalizeJaywalkCount('12'), 12);
+  assert.equal(normalizeJaywalkCount(-2), 0);
+  assert.equal(normalizeJaywalkCount('broken'), 0);
+  assert.equal(normalizeJaywalkCount(Infinity), 0);
+  assert.equal(normalizeJaywalkCount(3.8), 3);
 });

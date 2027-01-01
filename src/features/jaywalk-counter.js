@@ -5,6 +5,11 @@ export const ROADS = [-140, -70, 0, 70, 140];
 export const ROAD_HALF = 7;
 export const CROSSWALK_ZONE = 12;
 
+export function normalizeJaywalkCount(value) {
+  const count = Number(value);
+  return Number.isFinite(count) ? Math.max(0, Math.floor(count)) : 0;
+}
+
 export function awayFromCrossroad(along) {
   for (let i = 0; i < ROADS.length; i++) {
     if (Math.abs(along - ROADS[i]) < CROSSWALK_ZONE) return false;
@@ -105,7 +110,9 @@ export function create(game) {
   const { player, save } = game;
   const box = game.chip();
   const tracker = createTracker();
-  let count = save.get('jaywalk-count', 0);
+  const storedCount = save.get('jaywalk-count', 0);
+  let count = normalizeJaywalkCount(storedCount);
+  if (count !== storedCount) save.set('jaywalk-count', count);
   let shown = -1;
 
   function render() {
