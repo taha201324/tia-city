@@ -15,6 +15,10 @@ export function localDayOrdinal(date = new Date()) {
   return Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000);
 }
 
+export function isNewLocalDay(previousDay, date = new Date()) {
+  return previousDay !== localDayKey(date);
+}
+
 export function canMigrateUtcDailyProgress(date, storedDay) {
   const sameCalendarDay = date.getFullYear() === date.getUTCFullYear()
     && date.getMonth() === date.getUTCMonth()
@@ -26,10 +30,10 @@ export function canMigrateUtcDailyProgress(date, storedDay) {
 
 export function create(game) {
   const { player, save } = game;
-  const now = new Date();
-  const day = localDayKey(now);
-  const challengeDay = localDayOrdinal(now);
-  const [text, kind, goal] = CHALLENGES[challengeDay % CHALLENGES.length];
+  let now = new Date();
+  let day = localDayKey(now);
+  let challengeDay = localDayOrdinal(now);
+  let [text, kind, goal] = CHALLENGES[challengeDay % CHALLENGES.length];
   const storedDay = save.get('daily-day', 0);
   const storedProgress = Number(save.get('daily-progress', 0));
   // Migrate legacy UTC progress only when local and UTC dates match. Otherwise
@@ -48,6 +52,22 @@ export function create(game) {
 
   return {
     update() {
+      const currentDate = new Date();
+      if (isNewLocalDay(day, currentDate)) {
+        now = currentDate;
+        day = localDayKey(now);
+        challengeDay = localDayOrdinal(now);
+        [text, kind, goal] = CHALLENGES[challengeDay % CHALLENGES.length];
+        done = 0;
+        saved = 0;
+        shown = -1;
+        ground = player.onGround;
+        x = null;
+        z = null;
+        save.set('daily-day', day);
+        save.set('daily-progress', 0);
+      }
+
       const walked = moved();
       let driven = 0;
       if (player.isDriving) {

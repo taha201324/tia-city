@@ -9,9 +9,13 @@ export function localWeekKey(date = new Date()) {
   return Math.floor((localDay + 4) / 7);
 }
 
+export function isNewLocalWeek(previousWeek, date = new Date()) {
+  return previousWeek !== localWeekKey(date);
+}
+
 export function create(game) {
   const { save, toast } = game;
-  const week = localWeekKey();
+  let week = localWeekKey();
   let metres = save.get('week', 0) === week ? savedNumber(save, 'week-metres', 0, 0, GOAL) : 0;
   let saved = metres;
   const box = game.chip();
@@ -26,6 +30,14 @@ export function create(game) {
   game.onKey('Quote', () => { box.hidden = !box.hidden; shown = -1; });
   return {
     update() {
+      if (isNewLocalWeek(week)) {
+        week = localWeekKey();
+        metres = 0;
+        saved = 0;
+        shown = -1;
+        save.set('week', week);
+        save.set('week-metres', 0);
+      }
       const before = metres;
       metres = Math.min(GOAL, metres + moved());
       if (before < GOAL && metres >= GOAL) toast('🎯 هدف پیاده‌روی هفته کامل شد!');

@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { KIOSKS } from '../src/features/quiz-data.js';
 import { CLUES, reached } from '../src/features/treasure-logic.js';
 import { normalizeXp, rankFor } from '../src/features/rank-logic.js';
-import { canMigrateUtcDailyProgress, localDayKey, localDayOrdinal } from '../src/features/daily-challenge.js';
-import { localWeekKey } from '../src/features/weekly-goal.js';
+import { canMigrateUtcDailyProgress, isNewLocalDay, localDayKey, localDayOrdinal } from '../src/features/daily-challenge.js';
+import { isNewLocalWeek, localWeekKey } from '../src/features/weekly-goal.js';
 import { isSpotableVehicle } from '../src/features/car-spotter.js';
 import { isPassingTrafficVehicle } from '../src/features/traffic-counter.js';
 import { isStationaryFrame } from '../src/features/photo-counter.js';
@@ -30,6 +30,8 @@ test('daily challenge day keys use the local calendar date', () => {
   assert.notEqual(localDayKey(new Date(2027, 0, 1)), localDayKey(new Date(2027, 0, 2)));
   assert.equal(localDayOrdinal(new Date(2027, 0, 31)) + 1, localDayOrdinal(new Date(2027, 1, 1)));
   assert.equal(localDayOrdinal(new Date(2027, 11, 31)), localDayOrdinal(new Date(2028, 0, 1)) - 1);
+  assert.equal(isNewLocalDay(20270101, new Date(2027, 0, 2)), true);
+  assert.equal(isNewLocalDay(20270101, new Date(2027, 0, 1)), false);
 });
 
 test('UTC progress migration is rejected when local and UTC dates differ', () => {
@@ -58,6 +60,8 @@ test('rank and XP normalization handle invalid saved values', () => {
 test('weekly goals change at the local Sunday boundary', () => {
   assert.equal(localWeekKey(new Date(2027, 0, 2, 23, 59)), localWeekKey(new Date(2027, 0, 3, 0, 0)) - 1);
   assert.equal(localWeekKey(new Date(2027, 0, 3)), localWeekKey(new Date(2027, 0, 4)));
+  assert.equal(isNewLocalWeek(localWeekKey(new Date(2027, 0, 2)), new Date(2027, 0, 3)), true);
+  assert.equal(isNewLocalWeek(localWeekKey(new Date(2027, 0, 3)), new Date(2027, 0, 4)), false);
 });
 
 test('car spotting only counts visible, active, unoccupied vehicles', () => {
