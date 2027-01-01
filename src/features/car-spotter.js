@@ -1,12 +1,27 @@
 // Records the kinds of vehicles seen up close (key Z).
 import { fa, where, distance } from './kit.js';
 
+const VEHICLE_KINDS = new Set(['sedan', 'hatch', 'van', 'truck', 'bus', 'motorcycle']);
+
 export function isSpotableVehicle(vehicle) {
   return Boolean(vehicle?.type && vehicle.active !== false && !vehicle.driven && vehicle.group?.visible);
 }
 
+export function normalizeSeenVehicles(value) {
+  if (!Array.isArray(value)) return [];
+  return [...new Set(value.filter((kind) => typeof kind === 'string' && VEHICLE_KINDS.has(kind)))];
+}
+
+export function vehicleKind(vehicle) {
+  if (!isSpotableVehicle(vehicle)) return null;
+  return vehicle.isBus ? 'bus' : vehicle.isMotorcycle ? 'motorcycle'
+    : VEHICLE_KINDS.has(vehicle.type) ? vehicle.type : null;
+}
+
 export function create(game) {
-  const found = new Set(game.save.get('cars-seen', []));
+  const stored = game.save.get('cars-seen', []);
+  const found = new Set(normalizeSeenVehicles(stored));
+  if (JSON.stringify([...found]) !== JSON.stringify(stored)) game.save.set('cars-seen', [...found]);
   const box = game.chip();
   box.hidden = true;
   let wait = 0;
@@ -18,9 +33,9 @@ export function create(game) {
       const p = where(game.player);
       let added = false;
       for (const vehicle of game.life.vehicles) {
-        if (!isSpotableVehicle(vehicle) || distance(p, vehicle.group.position) > 8) continue;
-        const key = vehicle.isBus ? 'bus' : vehicle.isMotorcycle ? 'motorcycle' : vehicle.type;
-        if (found.has(key)) continue;
+        if (distance(p, vehicle.group.position) > 8) continue;
+        const key = vehicleKind(vehicle);
+        if (!key || found.has(key)) continue;
         found.add(key);
         added = true;
         game.toast('🚗 نوع تازه‌ای از وسیله دیدی');

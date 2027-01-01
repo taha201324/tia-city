@@ -6,9 +6,9 @@ import { CLUES, normalizeTreasureStep, reached } from '../src/features/treasure-
 import { normalizeXp, rankFor } from '../src/features/rank-logic.js';
 import { canMigrateUtcDailyProgress, isNewLocalDay, localDayKey, localDayOrdinal } from '../src/features/daily-challenge.js';
 import { isNewLocalWeek, localWeekKey } from '../src/features/weekly-goal.js';
-import { isSpotableVehicle } from '../src/features/car-spotter.js';
+import { isSpotableVehicle, normalizeSeenVehicles, vehicleKind } from '../src/features/car-spotter.js';
 import { isPassingTrafficVehicle } from '../src/features/traffic-counter.js';
-import { isStationaryFrame } from '../src/features/photo-counter.js';
+import { isStationaryFrame, normalizeScenicSpots } from '../src/features/photo-counter.js';
 import { badge, trackedMovementDistance, savedNumber } from '../src/features/kit.js';
 import { KEYS } from '../src/features/help-sheet.js';
 import { createMemorySequence, matchesMemoryEntry, MEMORY_SEQUENCE_LENGTH } from '../src/features/memory-game-logic.js';
@@ -254,4 +254,19 @@ test('city hub safely restores job count, property ownership and ratings', () =>
   assert.equal(normalizeJobStars('bad'), 0);
   assert.equal(normalizeJobBestTime('25.5'), 25.5);
   assert.equal(normalizeJobBestTime('bad'), null);
+});
+
+test('scenic photo saves contain only unique valid spot indexes', () => {
+  assert.deepEqual(normalizeScenicSpots([1, '2', 2, -1, 99, NaN]), [1, 2]);
+  assert.deepEqual(normalizeScenicSpots('1,2'), []);
+  assert.deepEqual(normalizeScenicSpots(null), []);
+});
+
+test('vehicle collection saves contain only known visible vehicle categories', () => {
+  assert.deepEqual(normalizeSeenVehicles(['sedan', 'unknown', 'bus', 'sedan']), ['sedan', 'bus']);
+  assert.deepEqual(normalizeSeenVehicles({ sedan: true }), []);
+  assert.equal(vehicleKind({ type: 'sedan', active: true, group: { visible: true } }), 'sedan');
+  assert.equal(vehicleKind({ type: 'unknown', active: true, group: { visible: true } }), null);
+  assert.equal(vehicleKind({ type: 'bus', isBus: true, active: true, group: { visible: true } }), 'bus');
+  assert.equal(vehicleKind({ type: 'sedan', active: false, group: { visible: true } }), null);
 });
