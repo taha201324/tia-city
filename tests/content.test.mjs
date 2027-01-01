@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { KIOSKS } from '../src/features/quiz-data.js';
-import { CLUES, reached } from '../src/features/treasure-logic.js';
+import { CLUES, normalizeTreasureStep, reached } from '../src/features/treasure-logic.js';
 import { normalizeXp, rankFor } from '../src/features/rank-logic.js';
 import { canMigrateUtcDailyProgress, isNewLocalDay, localDayKey, localDayOrdinal } from '../src/features/daily-challenge.js';
 import { isNewLocalWeek, localWeekKey } from '../src/features/weekly-goal.js';
@@ -186,4 +186,21 @@ test('visit streak advances once per local day and resets after a missed day', (
   assert.deepEqual(advanceStreak(100, 4, 100), { lastDay: 100, streak: 4, changed: false });
   assert.deepEqual(advanceStreak(98, 4, 100), { lastDay: 100, streak: 1, changed: true });
   assert.deepEqual(advanceStreak(null, NaN, 100), { lastDay: 100, streak: 1, changed: true });
+});
+
+test('treasure progress is bounded before clue lookup', () => {
+  assert.equal(normalizeTreasureStep(-4), 0);
+  assert.equal(normalizeTreasureStep('2'), 2);
+  assert.equal(normalizeTreasureStep(999), CLUES.length);
+  assert.equal(normalizeTreasureStep(NaN), 0);
+  assert.equal(reached('not-a-step', CLUES[0]), true);
+  assert.equal(reached(0, { x: NaN, z: 0 }), false);
+});
+
+test('walk race records ignore invalid saved times', () => {
+  assert.equal(normalizeBestTime(null), null);
+  assert.equal(normalizeBestTime(''), null);
+  assert.equal(normalizeBestTime('bad'), null);
+  assert.equal(normalizeBestTime(-2), null);
+  assert.equal(normalizeBestTime('12.5'), 12.5);
 });

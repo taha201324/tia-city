@@ -1,10 +1,12 @@
 // Treasure hunt with written clues (key C).
 import { where } from './kit.js';
 
-import { CLUES, reached } from './treasure-logic.js';
+import { CLUES, normalizeTreasureStep, reached } from './treasure-logic.js';
 
 export function create(game) {
-  let step = game.save.get('treasure', 0);
+  const storedStep = game.save.get('treasure', 0);
+  let step = normalizeTreasureStep(storedStep);
+  if (step !== storedStep) game.save.set('treasure', step);
   const box = game.chip();
   box.hidden = true;
   box.style.whiteSpace = 'normal';

@@ -2,6 +2,12 @@
 export const START = { x: 61.3, z: 80 };
 export const FINISH = { x: -8.7, z: -80 };
 
+export function normalizeBestTime(value) {
+  if (value === null || value === undefined || value === '') return null;
+  const seconds = Number(value);
+  return Number.isFinite(seconds) && seconds > 0 ? seconds : null;
+}
+
 export function create(game) {
   const { THREE, scene, player, chip, save, shared, onKey, toast } = game;
   const group = new THREE.Group();
@@ -15,7 +21,7 @@ export function create(game) {
   shared.objects = { ...shared.objects, race: group };
   const box = chip();
   box.hidden = true;
-  let best = save.get('walkRaceBest', null);
+  let best = normalizeBestTime(save.get('walkRaceBest', null));
   let time = null;
   const stop = (message) => {
     time = null;
@@ -32,7 +38,7 @@ export function create(game) {
   });
   return {
     update(delta) {
-      if (time === null) return;
+      if (time === null || !Number.isFinite(delta) || delta <= 0) return;
       if (player.isDriving) return stop('در مسابقه پیاده نمی‌شود سوار ماشین شد');
       time += delta;
       if (near(FINISH, 2.5)) {
