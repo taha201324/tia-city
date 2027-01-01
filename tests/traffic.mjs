@@ -1,6 +1,6 @@
 // Unit tests for traffic signals, stop lines and junction clearing.
 // Run: node tests/traffic.mjs
-import { signalStateAt, nextIntersectionAlong, redLightDecision, junctionBlocked, groupVehiclesByLane, STOP_LINE_CLEARANCE } from '../src/traffic.js';
+import { signalStateAt, nextIntersectionAlong, redLightDecision, junctionBlocked, groupVehiclesByLane, activeAfterDensity, STOP_LINE_CLEARANCE } from '../src/traffic.js';
 
 let passed = 0, total = 0;
 function check(name, condition, detail = '') {
@@ -141,3 +141,18 @@ check('Lane grouping keeps separate lanes isolated',
   (groupedLanes.get('z:2:1') || []).length === 1);
 
 console.log(`Traffic unit tests: ${passed}/${total} passed`);
+
+const densitySet = new Set();
+const drivenVehicle = { driven: true, parked: false, active: true };
+const parkedExtra = { driven: false, parked: true, parkedExtra: true, active: true };
+const regularTraffic = { driven: false, parked: false, active: true };
+check('Density changes keep the player-driven vehicle active outside the traffic slice',
+  activeAfterDensity(drivenVehicle, true, densitySet.has(drivenVehicle), 0.2));
+check('Low traffic density still hides optional parked vehicles',
+  !activeAfterDensity(parkedExtra, false, false, 0.2));
+check('High traffic density restores optional parked vehicles',
+  activeAfterDensity(parkedExtra, false, false, 0.8));
+check('Traffic density follows the selected active traffic slice',
+  !activeAfterDensity(regularTraffic, true, false, 0.2));
+check('Non-traffic vehicles keep their existing active state',
+  activeAfterDensity({ active: true }, false, false, 0.2));

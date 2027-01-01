@@ -5,6 +5,15 @@ export const INTERSECTION_SPACING = 70;
 export const STOP_LINE_CLEARANCE = 8.6;
 export const JUNCTION_HALF_SPAN = 9.5;
 
+// Keep player-driven vehicles active when traffic density is changed.
+export function activeAfterDensity(vehicle, isTrafficVehicle, inActiveSet, trafficFactor) {
+  if (!vehicle) return false;
+  if (vehicle.driven) return true;
+  if (vehicle.parked) return !vehicle.parkedExtra || trafficFactor >= 0.6;
+  if (isTrafficVehicle) return Boolean(inActiveSet);
+  return vehicle.active;
+}
+
 // Build lane occupancy for following-distance checks. Inactive, parked and
 // player-driven vehicles are managed by separate simulation paths.
 export function groupVehiclesByLane(vehicles) {

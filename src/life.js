@@ -3,7 +3,7 @@ import { buildSpatialGrid, querySpatialGrid, circleIntersectsAABB, resolveCircle
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { decimateByClustering } from './lod.js';
 import { clone as cloneSkinnedModel } from 'three/addons/utils/SkeletonUtils.js';
-import { signalStateAt, redLightDecision, junctionBlocked, nextIntersectionAlong, groupVehiclesByLane, STOP_LINE_CLEARANCE } from './traffic.js';
+import { signalStateAt, redLightDecision, junctionBlocked, nextIntersectionAlong, groupVehiclesByLane, activeAfterDensity, STOP_LINE_CLEARANCE } from './traffic.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { collisionDamageForSpeed } from './vehicle-physics.js';
 
@@ -1753,8 +1753,12 @@ export class CityLife {
     this.activePedestrians = Math.max(6, Math.min(this.people.length, Math.round(this.people.length * pedestrianFactor)));
     const activeSet = new Set(this.trafficVehicles.slice(0, this.activeTraffic));
     for (const vehicle of this.vehicles) {
-      if (vehicle.parked) vehicle.active = !vehicle.parkedExtra || trafficFactor >= 0.6;
-      else if (this.trafficVehicles.includes(vehicle)) vehicle.active = activeSet.has(vehicle);
+      vehicle.active = activeAfterDensity(
+        vehicle,
+        this.trafficVehicles.includes(vehicle),
+        activeSet.has(vehicle),
+        trafficFactor
+      );
     }
   }
 
