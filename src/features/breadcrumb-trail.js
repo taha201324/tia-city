@@ -1,5 +1,9 @@
 // Glowing dots showing the last 60 m walked (key U).
 
+export function isTrailStep(distanceMoved) {
+  return Number.isFinite(distanceMoved) && distanceMoved >= 2 && distanceMoved <= 3;
+}
+
 export function create(game) {
   const { THREE, scene, player, shared } = game;
   const COUNT = 30;
@@ -19,9 +23,19 @@ export function create(game) {
   });
   return {
     update() {
-      if (player.isDriving || Math.hypot(player.position.x - lx, player.position.z - lz) < 2) return;
-      lx = player.position.x;
-      lz = player.position.z;
+      const p = player.isDriving ? player.inVehicle.group.position : player.position;
+      if (player.isDriving) {
+        lx = p.x;
+        lz = p.z;
+        return;
+      }
+      const moved = Math.hypot(p.x - lx, p.z - lz);
+      if (!isTrailStep(moved)) {
+        if (!Number.isFinite(moved) || moved > 3) { lx = p.x; lz = p.z; }
+        return;
+      }
+      lx = p.x;
+      lz = p.z;
       dots.setMatrixAt(next, matrix.makeTranslation(lx, 0.3, lz));
       next = (next + 1) % COUNT;
       dots.count = Math.min(COUNT, dots.count + 1);

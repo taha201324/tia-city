@@ -3,8 +3,15 @@ import { fa, where, distance } from './kit.js';
 
 import { heading } from './direction.js';
 
+export function normalizeHome(value) {
+  if (!value || typeof value !== 'object'
+    || !Number.isFinite(value.x) || !Number.isFinite(value.z)) return null;
+  return { x: value.x, z: value.z };
+}
+
 export function create(game) {
-  let home = game.save.get('home', null);
+  let home = normalizeHome(game.save.get('home', null));
+  if (game.save.get('home', null) && !home) game.save.set('home', null);
   const box = game.chip();
   box.hidden = true;
   let wait = 0;

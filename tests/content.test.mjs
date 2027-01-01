@@ -148,3 +148,25 @@ test('badge progress rejects invalid increments and unlocks only once', () => {
   assert.equal(values['badge-test'], 4);
   assert.equal(toasts.length, 1);
 });
+
+test('breadcrumb trail ignores vehicle travel, teleports and invalid samples', () => {
+  assert.equal(isTrailStep(2), true);
+  assert.equal(isTrailStep(2.8), true);
+  assert.equal(isTrailStep(1.9), false);
+  assert.equal(isTrailStep(3.01), false);
+  assert.equal(isTrailStep(Infinity), false);
+});
+
+test('telescope announces night facts when darkness arrives while nearby', () => {
+  assert.equal(shouldAnnounceSkyFact(true, false, false, false), true);
+  assert.equal(shouldAnnounceSkyFact(true, true, true, false), true);
+  assert.equal(shouldAnnounceSkyFact(true, true, true, true), false);
+  assert.equal(shouldAnnounceSkyFact(false, false, true, false), false);
+});
+
+test('home markers reject malformed saved coordinates', () => {
+  assert.deepEqual(normalizeHome({ x: 12, z: -4 }), { x: 12, z: -4 });
+  assert.equal(normalizeHome(null), null);
+  assert.equal(normalizeHome({ x: '12', z: -4 }), null);
+  assert.equal(normalizeHome({ x: NaN, z: 2 }), null);
+});

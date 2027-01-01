@@ -2,6 +2,10 @@
 import { distance } from './kit.js';
 
 export const SPOT = { x: -8.7, z: -35 };
+
+export function shouldAnnounceSkyFact(near, wasNear, night, wasNight) {
+  return Boolean(near && (!wasNear || (night && !wasNight)));
+}
 const FACTS = ['ماه هر سال کمی از زمین دورتر می‌شود.', 'نور خورشید حدود هشت دقیقه در راه است.', 'سیاره زهره از زمین بسیار درخشان دیده می‌شود.',
   'ستاره‌ها به خاطر جو زمین چشمک می‌زنند.', 'کهکشان ما راه شیری نام دارد.'];
 
@@ -16,12 +20,15 @@ export function create(game) {
   group.add(tube, stand);
   scene.add(group);
   shared.objects = { ...shared.objects, telescope: group };
-  let next = 0, inside = false;
+  let next = 0, inside = false, wasNight = false;
   return {
     update(delta, { night }) {
       const near = !player.isDriving && distance(player.position, SPOT) < 2;
-      if (near && !inside) toast(night ? '🔭 ' + FACTS[next++ % FACTS.length] : '🔭 شب برگرد تا آسمان را ببینی');
+      if (shouldAnnounceSkyFact(near, inside, night, wasNight)) {
+        toast(night ? '🔭 ' + FACTS[next++ % FACTS.length] : '🔭 شب برگرد تا آسمان را ببینی');
+      }
       inside = near;
+      wasNight = night;
     }
   };
 }
