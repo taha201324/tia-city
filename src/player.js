@@ -91,7 +91,7 @@ export class FirstPersonPlayer {
     return false;
   }
 
-  teleportTo(x, z, baseY = this.baseY) {
+  teleportTo(x, z, baseY = 0) {
     if (this.inVehicle || !Number.isFinite(x) || !Number.isFinite(z)
       || !Number.isFinite(baseY) || this.collides(x, z, this.radius)) return false;
     this.baseY = baseY;
