@@ -35,6 +35,14 @@ check('Negative elapsed time stays valid', ['green', 'yellow', 'red'].includes(s
 // 2. Next junction search picks the right crossing in both driving directions.
 check('Next junction forward', nextIntersectionAlong(-30, 1) === 0 && nextIntersectionAlong(60, 1) === 70);
 check('Next junction backward', nextIntersectionAlong(30, -1) === 0 && nextIntersectionAlong(-60, -1) === -70);
+// Keep the current junction selected through the 5m clearance margin in both directions.
+check('Forward lookup retains a junction until 5m beyond it',
+  nextIntersectionAlong(65, 1) === 70 && nextIntersectionAlong(75, 1) === 70 && nextIntersectionAlong(75.01, 1) === 140);
+check('Reverse lookup retains a junction until 5m beyond it',
+  nextIntersectionAlong(75, -1) === 70 && nextIntersectionAlong(65, -1) === 70 && nextIntersectionAlong(64.99, -1) === 0);
+check('Negative-coordinate junction clearance is directionally symmetric',
+  nextIntersectionAlong(-75, 1) === -70 && nextIntersectionAlong(-64.99, 1) === 0 &&
+  nextIntersectionAlong(-65, -1) === -70 && nextIntersectionAlong(-75.01, -1) === -140);
 
 // 3. Red light stop: simulate a car approaching at 10 m/s that must stop behind the line and never cross it.
 function simulate({ ahead, dir = 1, startTime, baseSpeed = 10, seconds = 8 }) {
@@ -74,7 +82,7 @@ check('Red light far away is ignored until the approach zone', redLightDecision(
 check('Car already past the line clears the junction on red', redLightDecision({ ahead: -4, axis: 'z', dir: 1, elapsed: 11.3, speed: 8 }) === null);
 
 // 5. Yellow dilemma zone: a fast car too close to stop safely proceeds, a far one stops.
-const yellowTime = 8.0; // cycle 10.5? use explicit: elapsed 6.3 → cycle 8.8 → z yellow
+const yellowTime = 8.0; // elapsed = 6.3 → cycle 8.8 → z yellow
 check('Yellow phase for z at elapsed 6.3', signalStateAt(6.3, 'z') === 'yellow');
 check('Yellow: close fast car proceeds instead of slamming the brakes', redLightDecision({ ahead: -11.5, axis: 'z', dir: 1, elapsed: 6.3, speed: 11 }) === null);
 const yellowStop = redLightDecision({ ahead: -24, axis: 'z', dir: 1, elapsed: 6.3, speed: 11 });

@@ -17,10 +17,13 @@ export function signalStateAt(elapsed, axis) {
   return 'red';
 }
 
-// The next junction ahead of a vehicle on its road. Roads sit on multiples of 70 and the playable
-// network spans -140..140; a small 5m margin keeps a car just past a junction looking forward.
+// The next junction ahead of a vehicle on its road. Keep the current junction selected
+// until the vehicle is more than 5m beyond it, so intersection occupancy checks do not
+// switch to the following junction while the vehicle is still clearing the current one.
 export function nextIntersectionAlong(ahead, dir, spacing = INTERSECTION_SPACING) {
-  return dir > 0 ? Math.ceil((ahead + 5) / spacing) * spacing : Math.floor((ahead - 5) / spacing) * spacing;
+  return dir > 0
+    ? Math.ceil((ahead - 5) / spacing) * spacing
+    : Math.floor((ahead + 5) / spacing) * spacing;
 }
 
 // Decide whether a vehicle approaching a junction must stop behind the stop line.
