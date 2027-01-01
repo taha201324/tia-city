@@ -412,7 +412,7 @@ const WHEEL_ONE = new THREE.Vector3(1, 1, 1);
 
 // Replace a procedural vehicle's visuals with a Kenney GLB model, keeping the same group (position, heading,
 // collision size and traffic state stay with the vehicle). Wheel nodes spin and the front ones steer.
-function applyGlbVehicle(vehicle, gltf, targetLength) {
+function applyGlbVehicle(vehicle, gltf, targetLength, assetName) {
   const group = vehicle.group;
   for (const child of [...group.children]) group.remove(child);
   const model = cloneSkinnedModel(gltf.scene);
@@ -448,6 +448,8 @@ function applyGlbVehicle(vehicle, gltf, targetLength) {
   vehicle.wheelBase = zs.length > 1 ? (Math.max(...zs) - Math.min(...zs)) * scale : vehicle.wheelBase;
   vehicle.headlightMaterial = new THREE.MeshBasicMaterial();
   vehicle.tailMaterial = new THREE.MeshBasicMaterial();
+  vehicle.baseType = vehicle.type;
+  vehicle.modelName = assetName || '';
   vehicle.type = 'kenney';
   updateWheelMatrices(vehicle);
 }
@@ -970,7 +972,7 @@ export class CityLife {
       donors.forEach((vehicle, i) => {
         if (i % 3 !== 1) return;
         const pick = loaded[(used * 7 + i) % loaded.length];
-        applyGlbVehicle(vehicle, pick.gltf, pick.asset.length);
+        applyGlbVehicle(vehicle, pick.gltf, pick.asset.length, pick.asset.name);
         used++;
       });
       // Swap parked motorcycles for the CC0 Kenney motorcycle model.
@@ -979,7 +981,7 @@ export class CityLife {
       const bikeAsset = loaded.find(item => item.asset.name === 'motorcycle');
       if (bikeAsset) {
         for (const vehicle of bikeDonors) {
-          applyGlbVehicle(vehicle, bikeAsset.gltf, bikeAsset.asset.length);
+          applyGlbVehicle(vehicle, bikeAsset.gltf, bikeAsset.asset.length, bikeAsset.asset.name);
           vehicle.isMotorcycle = true;
           bikes++;
         }

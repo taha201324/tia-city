@@ -14,8 +14,13 @@ export function normalizeSeenVehicles(value) {
 
 export function vehicleKind(vehicle) {
   if (!isSpotableVehicle(vehicle)) return null;
-  return vehicle.isBus ? 'bus' : vehicle.isMotorcycle ? 'motorcycle'
-    : VEHICLE_KINDS.has(vehicle.type) ? vehicle.type : null;
+  if (vehicle.isBus) return 'bus';
+  if (vehicle.isMotorcycle) return 'motorcycle';
+  const modelName = String(vehicle.modelName || '').toLowerCase();
+  if (modelName.includes('motorcycle')) return 'motorcycle';
+  if (modelName.includes('truck')) return 'truck';
+  const kind = vehicle.baseType || vehicle.type;
+  return VEHICLE_KINDS.has(kind) ? kind : null;
 }
 
 export function create(game) {

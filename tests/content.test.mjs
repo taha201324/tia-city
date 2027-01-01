@@ -270,6 +270,8 @@ test('vehicle collection saves contain only known visible vehicle categories', (
   assert.equal(vehicleKind({ type: 'sedan', active: true, group: { visible: true } }), 'sedan');
   assert.equal(vehicleKind({ type: 'unknown', active: true, group: { visible: true } }), null);
   assert.equal(vehicleKind({ type: 'bus', isBus: true, active: true, group: { visible: true } }), 'bus');
+  assert.equal(vehicleKind({ type: 'kenney', baseType: 'sedan', modelName: 'truck-red', active: true, group: { visible: true } }), 'truck');
+  assert.equal(vehicleKind({ type: 'kenney', baseType: 'sedan', modelName: 'motorcycle', active: true, group: { visible: true } }), 'motorcycle');
   assert.equal(vehicleKind({ type: 'sedan', active: false, group: { visible: true } }), null);
 });
 
