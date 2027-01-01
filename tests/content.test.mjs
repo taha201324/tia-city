@@ -9,6 +9,14 @@ import { isSpotableVehicle } from '../src/features/car-spotter.js';
 import { isPassingTrafficVehicle } from '../src/features/traffic-counter.js';
 import { isStationaryFrame } from '../src/features/photo-counter.js';
 import { badge, trackedMovementDistance, savedNumber } from '../src/features/kit.js';
+import { KEYS } from '../src/features/help-sheet.js';
+import { normalizeHudScale } from '../src/features/hud-scale.js';
+import { normalizeBestTime } from '../src/features/walk-race.js';
+import { advanceStreak } from '../src/features/visit-streak.js';
+import { MAX_STARS, normalizeProgress } from '../src/features/crouch-explorer.js';
+import { normalizeHome } from '../src/features/home-marker.js';
+import { shouldAnnounceSkyFact } from '../src/features/astronomy-kiosk.js';
+import { isTrailStep } from '../src/features/breadcrumb-trail.js';
 
 test('every quiz question has three different answers and a valid key', () => {
   for (const k of KIOSKS) for (const [q, answers, right] of k.questions) {
@@ -107,7 +115,6 @@ test('saved numeric counters recover safely from malformed local data', () => {
   assert.equal(savedNumber(save, 'missing', 12), 12);
 });
 
-import { normalizeSaveData } from '../src/features/save-data.js';
 
 test('save data rejects primitive and array roots without crashing readers', () => {
   for (const value of [null, undefined, 0, 5, true, false, 'broken', [], [1, 2]]) {
