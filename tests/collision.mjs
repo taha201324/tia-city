@@ -45,3 +45,30 @@ resolveCircleAgainstCircles(coincident, 0.5, [{ x: 0, z: 0, radius: 0.5 }]);
 assert.ok(Math.hypot(coincident.x, coincident.z) >= 1, 'coincident dynamic circles must be separated');
 
 console.log('Collision unit tests: 13/13 passed');
+
+import { normalizeGridCellSize } from '../src/collision.js';
+
+test('spatial grid rejects invalid cell sizes and keeps queries finite', () => {
+  assert.equal(normalizeGridCellSize(0), 12);
+  assert.equal(normalizeGridCellSize(-4), 12);
+  assert.equal(normalizeGridCellSize(NaN), 12);
+  assert.equal(normalizeGridCellSize(Infinity, 24), 24);
+  assert.equal(normalizeGridCellSize(1000), 256);
+
+  const grid = buildSpatialGrid([{ minX: -2, maxX: 2, minZ: -2, maxZ: 2 }], 0);
+  assert.equal(grid.cellSize, 12);
+  assert.equal(querySpatialGrid(grid, NaN, 0).length, 0);
+  assert.equal(querySpatialGrid(grid, 0, 0, Infinity).length, 1);
+});
+
+test('dynamic circle collisions ignore malformed colliders instead of poisoning the player position', () => {
+  const position = { x: 0, z: 0 };
+  resolveCircleAgainstCircles(position, 0.5, [
+    { x: NaN, z: 0, radius: 10 },
+    { x: 0, z: Infinity, radius: 10 },
+    { x: 0, z: 0, radius: -100 },
+    { x: 0, z: 0, radius: Infinity }
+  ]);
+  assert.equal(Number.isFinite(position.x), true);
+  assert.equal(Number.isFinite(position.z), true);
+});

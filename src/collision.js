@@ -1,7 +1,15 @@
 // Central collision helpers used by the player, vehicles and pedestrians.
 // Static world colliders are axis-aligned boxes; dynamic entities use circles.
 
+export function normalizeGridCellSize(value, fallback = 12) {
+  const size = Number(value);
+  const defaultSize = Number(fallback);
+  const safeFallback = Number.isFinite(defaultSize) && defaultSize > 0 ? defaultSize : 12;
+  return Number.isFinite(size) && size > 0 ? Math.min(256, size) : safeFallback;
+}
+
 export function buildSpatialGrid(colliders, cellSize = 12) {
+  cellSize = normalizeGridCellSize(cellSize);
   const grid = new Map();
   const list = Array.isArray(colliders) ? colliders : [];
   for (const collider of list) {
@@ -21,8 +29,9 @@ export function buildSpatialGrid(colliders, cellSize = 12) {
 }
 
 export function querySpatialGrid(gridObject, x, z, radius = 0.5) {
-  if (!gridObject) return [];
-  const cellSize = gridObject.cellSize || 12;
+  if (!gridObject || !Number.isFinite(x) || !Number.isFinite(z)) return [];
+  const cellSize = normalizeGridCellSize(gridObject.cellSize);
+  radius = Number.isFinite(radius) && radius >= 0 ? Math.min(radius, 512) : 0.5;
   const result = [];
   const seen = new Set();
   const minCellX = Math.floor((x - radius) / cellSize);
@@ -100,10 +109,13 @@ export function resolveCircleAgainstCircles(position, radius, circles) {
   for (let pass = 0; pass < 3; pass++) {
     let moved = false;
     for (const other of circles) {
+      if (!other || !Number.isFinite(other.x) || !Number.isFinite(other.z)) continue;
+      const otherRadius = Number(other.radius);
+      const safeRadius = Number.isFinite(otherRadius) && otherRadius > 0 ? Math.min(otherRadius, 5) : 0.4;
       const dx = position.x - other.x;
       const dz = position.z - other.z;
       const distance = Math.hypot(dx, dz);
-      const minimum = radius + (other.radius || 0.4);
+      const minimum = radius + safeRadius;
       if (distance >= minimum) continue;
       if (distance < 0.0001) {
         position.x += minimum;
