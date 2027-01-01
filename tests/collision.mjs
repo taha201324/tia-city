@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
+import test from 'node:test';
 import {
   buildSpatialGrid,
   querySpatialGrid,
   circleIntersectsAABB,
   circleIntersectsOBB,
   resolveCircleAgainstBoxes,
-  resolveCircleAgainstCircles
+  resolveCircleAgainstCircles,
+  normalizeGridCellSize
 } from '../src/collision.js';
 
 const wall = { minX: 0, maxX: 2, minZ: 0, maxZ: 2 };
@@ -45,8 +47,6 @@ resolveCircleAgainstCircles(coincident, 0.5, [{ x: 0, z: 0, radius: 0.5 }]);
 assert.ok(Math.hypot(coincident.x, coincident.z) >= 1, 'coincident dynamic circles must be separated');
 
 console.log('Collision unit tests: 13/13 passed');
-
-import { normalizeGridCellSize } from '../src/collision.js';
 
 test('spatial grid rejects invalid cell sizes and keeps queries finite', () => {
   assert.equal(normalizeGridCellSize(0), 12);
