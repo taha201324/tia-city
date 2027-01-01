@@ -24,7 +24,7 @@ test('daily challenge day keys use the local calendar date', () => {
   assert.equal(localDayKey(new Date(2027, 11, 31, 23, 59)), 20271231);
   assert.notEqual(localDayKey(new Date(2027, 0, 1)), localDayKey(new Date(2027, 0, 2)));
   assert.equal(localDayOrdinal(new Date(2027, 0, 31)) + 1, localDayOrdinal(new Date(2027, 1, 1)));
-  assert.equal(localDayOrdinal(new Date(2027, 12, 31)), localDayOrdinal(new Date(2028, 0, 1)) - 1);
+  assert.equal(localDayOrdinal(new Date(2027, 11, 31)), localDayOrdinal(new Date(2028, 0, 1)) - 1);
 });
 
 test('UTC progress migration is rejected when local and UTC dates differ', () => {
@@ -34,6 +34,12 @@ test('UTC progress migration is rejected when local and UTC dates differ', () =>
     getTime: () => Date.UTC(2027, 0, 1, 22)
   };
   assert.equal(canMigrateUtcDailyProgress(shifted, Math.floor(shifted.getTime() / 86400000)), false);
+  const aligned = {
+    getFullYear: () => 2027, getMonth: () => 0, getDate: () => 1,
+    getUTCFullYear: () => 2027, getUTCMonth: () => 0, getUTCDate: () => 1,
+    getTime: () => Date.UTC(2027, 0, 1, 22)
+  };
+  assert.equal(canMigrateUtcDailyProgress(aligned, Math.floor(aligned.getTime() / 86400000)), true);
 });
 
 test('rank and XP normalization handle invalid saved values', () => {
