@@ -33,6 +33,26 @@ try {
     const { START, FINISH } = await import('/src/features/walk-race.js');
     const g = window.TIA_CITY_TEST;
     const { player, features } = g;
+
+    // Exercise the real player class in Chromium, where the same import map
+    // resolves Three.js as the running game (the Node test runner uses no CDN).
+    const { FirstPersonPlayer } = await import('/src/player.js');
+    const THREE = await import('three');
+    const probe = new FirstPersonPlayer(new THREE.PerspectiveCamera(), []);
+    probe.cameraBob = 0.04; probe.landDip = 0.08; probe.gait = 3;
+    probe.speed = 7; probe.isRunning = true;
+    const probeVehicle = { group: new THREE.Group(), halfWidth: 1, halfLength: 2, driveSpeed: 12 };
+    if (!probe.enterVehicle(probeVehicle) || probe.lastDriveSpeed !== 12
+      || probe.cameraBob !== 0 || probe.landDip !== 0 || probe.gait !== 0
+      || probe.speed !== 0 || probe.isRunning) problems.push('entering a vehicle retained walking camera state');
+    probe.cockpitPitch = 0.03; probe.cockpitRoll = -0.04;
+    probe.lastDriveSpeed = 18; probe.cameraBob = 0.03; probe.landDip = 0.04;
+    probe.gait = 9; probe.speed = 10; probe.isRunning = true;
+    if (!probe.exitVehicle() || probe.isDriving || probe.lastDriveSpeed !== 0
+      || probe.cockpitPitch !== 0 || probe.cockpitRoll !== 0
+      || probe.cameraBob !== 0 || probe.landDip !== 0 || probe.gait !== 0
+      || probe.speed !== 0 || probe.isRunning) problems.push('exiting a vehicle retained stale cockpit motion');
+
     const dynamic = player.dynamicColliders;
     player.setDynamicColliders([]);
     const stuck = [...ITEMS, START, FINISH].filter((p) => player.collides(p.x, p.z, 0.3)).map((p) => `${p.x},${p.z}`);
