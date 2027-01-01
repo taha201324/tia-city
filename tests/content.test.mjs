@@ -223,6 +223,7 @@ test('HUD scaling stays within supported steps for malformed saved values', () =
 test('help sheet documents the enabled F2 and memory-game controls', () => {
   assert.ok(KEYS.some(([key]) => key === 'F2'));
   assert.ok(KEYS.some(([key]) => key === 'Num 0–4'));
+  assert.ok(KEYS.some(([key]) => key === '6'));
 });
 
 test('memory kiosk shows a deterministic four-symbol sequence in the supported range', () => {
