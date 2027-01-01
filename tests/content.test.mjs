@@ -9,7 +9,7 @@ import { canMigrateUtcDailyProgress, isNewLocalDay, localDayKey, localDayOrdinal
 import { isNewLocalWeek, localWeekKey } from '../src/features/weekly-goal.js';
 import { isSpotableVehicle, normalizeSeenVehicles, vehicleKind } from '../src/features/car-spotter.js';
 import { createTracker, awayFromCrossroad } from '../src/features/jaywalk-counter.js';
-import { isPassingTrafficVehicle } from '../src/features/traffic-counter.js';
+import { isPassingTrafficVehicle, normalizeTrafficBest } from '../src/features/traffic-counter.js';
 import { isStationaryFrame, normalizeScenicSpots } from '../src/features/photo-counter.js';
 import { badge, trackedMovementDistance, trackedModeDistance, savedNumber } from '../src/features/kit.js';
 import { KEYS } from '../src/features/help-sheet.js';
@@ -257,6 +257,7 @@ test('city hub safely restores job count, property ownership and ratings', () =>
   assert.equal(normalizeJobStars(99), 3);
   assert.equal(normalizeJobStars(-1), 0);
   assert.equal(normalizeJobStars('bad'), 0);
+  assert.equal(normalizeJobStars('2'), 2);
   assert.equal(normalizeJobBestTime('25.5'), 25.5);
   assert.equal(normalizeJobBestTime('bad'), null);
 });
@@ -351,4 +352,11 @@ test('odometer ignores the position jump when switching between walking and driv
   assert.equal(trackedModeDistance('walk', 'drive', 14, 0, 12, 0), 0);
   assert.equal(trackedModeDistance('walk', 'walk', 12, 0, 10, 0), 2);
   assert.equal(trackedModeDistance('drive', 'drive', 12, 0, 10, 0), 2);
+});
+
+test('traffic records recover from malformed saved best counts', () => {
+  assert.equal(normalizeTrafficBest('7'), 7);
+  assert.equal(normalizeTrafficBest(-2), 0);
+  assert.equal(normalizeTrafficBest('broken'), 0);
+  assert.equal(normalizeTrafficBest(Infinity), 0);
 });

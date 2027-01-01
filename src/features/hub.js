@@ -74,7 +74,7 @@ export function create(game) {
     const rating = stars(active, run.time);
     const before = chapterFor(done());
     shared.wallet?.add(active.cash);
-    save.set('job-' + active.id, Math.max(rating, save.get('job-' + active.id, 0)));
+    save.set('job-' + active.id, Math.max(rating, normalizeJobStars(save.get('job-' + active.id, 0))));
     if (run.time !== null) {
       const taken = active.seconds - run.time;
       const best = normalizeJobBestTime(save.get('best-' + active.id, null));
