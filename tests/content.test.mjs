@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { normalizeSaveData } from '../src/features/save-data.js';
 import { KIOSKS } from '../src/features/quiz-data.js';
 import { normalizeJobBestTime, normalizeJobCount, normalizeJobStars, normalizeOwnedGoods } from '../src/features/job-data.js';
 import { CLUES, normalizeTreasureStep, reached } from '../src/features/treasure-logic.js';
