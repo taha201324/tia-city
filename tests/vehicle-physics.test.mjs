@@ -15,6 +15,7 @@ test('impact damage scales with speed and is direction independent', () => {
 
 test('impact damage is capped and invalid values are ignored', () => {
   assert.equal(collisionDamageForSpeed(100), 8);
+  assert.equal(collisionDamageForSpeed(24, true), 0, 'a pedestrian yielding before contact must not damage the vehicle');
   assert.equal(collisionDamageForSpeed(NaN), 0);
   assert.equal(collisionDamageForSpeed(Infinity), 0);
 });

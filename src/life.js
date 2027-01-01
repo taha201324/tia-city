@@ -1255,6 +1255,7 @@ export class CityLife {
       [-vehicle.halfWidth * 0.85, -vehicle.halfLength * 0.9]
     ];
     let blocked = false;
+    let blockedByYieldingPedestrian = false;
     const travelX = nextX - startX;
     const travelZ = nextZ - startZ;
     const sweepSteps = Math.max(1, Math.ceil(Math.hypot(travelX, travelZ) / 0.3));
@@ -1292,6 +1293,7 @@ export class CityLife {
         const lz = dx * sin + dz * cos;
         if (Math.abs(lx) < vehicle.halfWidth + 0.45 && Math.abs(lz) < vehicle.halfLength + 0.45) {
           blocked = true;
+          blockedByYieldingPedestrian = true;
           // A person always gets the right of way. The vehicle stops and the
           // pedestrian turns back along the sidewalk instead of being struck.
           const awayDir = person.dir * -1;
@@ -1316,7 +1318,7 @@ export class CityLife {
       if (Math.abs(vehicle.driveSpeed) < 0.05) vehicle.driveSpeed = 0;
       // Apply impact damage once at meaningful speed. The speed loss above then prevents
       // a car held against a wall from taking damage again on every rendered frame.
-      const impactDamage = collisionDamageForSpeed(speed);
+      const impactDamage = collisionDamageForSpeed(speed, blockedByYieldingPedestrian);
       if (impactDamage > 0) vehicle.health = Math.max(0, (vehicle.health ?? 100) - impactDamage);
     }
 
