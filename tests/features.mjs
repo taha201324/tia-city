@@ -61,10 +61,11 @@ try {
     const { KIOSKS } = await import('/src/features/quiz-data.js');
     const { CLUES } = await import('/src/features/treasure-logic.js');
     const { LANDMARKS } = await import('/src/features/places.js');
+    const { SPOTS: CROUCH_SPOTS } = await import('/src/features/crouch-explorer.js');
     player.setDynamicColliders([]);
-    const blockedSpots = [...KIOSKS, ...CLUES, ...LANDMARKS, { x: -61.3, z: 12 }].filter((p) => player.collides(p.x, p.z, 0.3)).map((p) => `${p.x},${p.z}`);
+    const blockedSpots = [...KIOSKS, ...CLUES, ...LANDMARKS, ...CROUCH_SPOTS, { x: -61.3, z: 12 }].filter((p) => player.collides(p.x, p.z, 0.3)).map((p) => `${p.x},${p.z}`);
     player.setDynamicColliders(dynamic);
-    if (blockedSpots.length) problems.push('places inside obstacles: ' + blockedSpots.join('; '));
+    if (blockedSpots.length) problems.push('interactive and exploration markers inside obstacles: ' + blockedSpots.join('; '));
     // every key twice, with a few frames of movement and weather changes in between
     for (let round = 0; round < 2; round++) {
       for (const code of ['KeyZ', 'KeyX', 'KeyV', 'Digit5', 'KeyU', 'Digit7', 'Digit8', 'Digit9', 'KeyC', 'KeyT', 'Digit1', 'Minus', 'Equal', 'Digit4', 'Digit0']) {
