@@ -32,6 +32,8 @@ export function createInputRegistry() {
     },
     emit(event, detail, onError = () => {}) {
       for (const entry of [...(listeners.get(event) || [])]) {
+        // A preceding handler may have disabled this owner's feature.
+        if (!(listeners.get(event) || []).includes(entry)) continue;
         try {
           entry.handler(detail);
         } catch (error) {

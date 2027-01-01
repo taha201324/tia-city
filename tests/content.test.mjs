@@ -465,3 +465,17 @@ test('disabling a feature after a key or event error removes its update instance
   assert.equal(removeOwnedModule(modules, 'broken'), false);
   assert.equal(modules.length, 2);
 });
+
+test('a failed event listener cannot run later handlers from its disabled owner', () => {
+  const registry = createInputRegistry();
+  const calls = [];
+  registry.setOwner('broken');
+  registry.on('mission:done', () => { calls.push('broken-first'); throw new Error('stop owner'); });
+  registry.on('mission:done', () => calls.push('broken-second'));
+  registry.setOwner('healthy');
+  registry.on('mission:done', () => calls.push('healthy'));
+  const failures = [];
+  registry.emit('mission:done', {}, (owner) => failures.push(owner));
+  assert.deepEqual(calls, ['broken-first', 'healthy']);
+  assert.deepEqual(failures, ['broken']);
+});
