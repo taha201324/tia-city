@@ -180,3 +180,10 @@ test('crouch exploration restores only valid visited spots and bounded stars', (
   });
   assert.deepEqual(normalizeProgress('broken', null), { stars: 0, visited: [] });
 });
+
+test('visit streak advances once per local day and resets after a missed day', () => {
+  assert.deepEqual(advanceStreak(100, 4, 101), { lastDay: 101, streak: 5, changed: true });
+  assert.deepEqual(advanceStreak(100, 4, 100), { lastDay: 100, streak: 4, changed: false });
+  assert.deepEqual(advanceStreak(98, 4, 100), { lastDay: 100, streak: 1, changed: true });
+  assert.deepEqual(advanceStreak(null, NaN, 100), { lastDay: 100, streak: 1, changed: true });
+});

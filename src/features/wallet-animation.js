@@ -1,8 +1,8 @@
 // A floating coin amount when money is earned.
-import { fa } from './kit.js';
+import { fa, savedNumber } from './kit.js';
 
 export function create(game) {
-  let cash = game.save.get('cash', 0);
+  let cash = savedNumber(game.save, 'cash', 0);
   const label = document.createElement('div');
   label.style.cssText = 'position:fixed;top:40%;left:50%;transform:translateX(-50%);font-size:30px;font-weight:bold;color:#ffd54a;text-shadow:0 2px 8px #000;pointer-events:none';
   label.hidden = true;
@@ -10,7 +10,7 @@ export function create(game) {
   let age = 0;
   return {
     update(delta) {
-      const now = game.save.get('cash', 0);
+      const now = savedNumber(game.save, 'cash', 0);
       if (now > cash) {
         label.textContent = `+${fa(now - cash)} سکه`;
         label.hidden = false;
