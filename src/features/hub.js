@@ -1,5 +1,5 @@
 // City hub (key \): jobs, shop, property and metro in one menu. [ and ] move, . chooses.
-import { CHAPTERS, FARE, GOODS, JOBS, STATIONS, chapterFor, stars, normalizeJobCount, normalizeOwnedGoods, normalizeJobStars, normalizeJobBestTime } from './job-data.js';
+import { CHAPTERS, FARE, GOODS, JOBS, STATIONS, chapterFor, stars, normalizeJobCount, normalizeOwnedGoods, normalizeJobStars, normalizeJobBestTime, wrapMenuCursor } from './job-data.js';
 import { startMission, stepMission, nextPoint } from './mission-logic.js';
 import { distance, fa, panel, where } from './kit.js';
 
@@ -42,7 +42,7 @@ export function create(game) {
 
   function render() {
     const list = rows();
-    cursor = (cursor + list.length) % list.length;
+    cursor = wrapMenuCursor(cursor, list.length);
     const chapter = chapterFor(done());
     const next = CHAPTERS[chapter];
     const first = Math.max(0, Math.min(cursor - 4, list.length - 9));

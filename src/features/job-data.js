@@ -68,3 +68,13 @@ export function normalizeJobBestTime(value) {
   const seconds = Number(value);
   return Number.isFinite(seconds) && seconds > 0 ? seconds : null;
 }
+
+export function wrapMenuCursor(value, length) {
+  const size = Number(length);
+  const cursor = Number(value);
+  if (!Number.isFinite(size) || size <= 0 || !Number.isFinite(cursor)) return 0;
+  const count = Math.floor(size);
+  if (count <= 0) return 0;
+  const index = Math.floor(cursor);
+  return ((index % count) + count) % count;
+}

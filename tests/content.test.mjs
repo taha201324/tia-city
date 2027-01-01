@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { normalizeSaveData } from '../src/features/save-data.js';
 import { KIOSKS } from '../src/features/quiz-data.js';
-import { normalizeJobBestTime, normalizeJobCount, normalizeJobStars, normalizeOwnedGoods } from '../src/features/job-data.js';
+import { normalizeJobBestTime, normalizeJobCount, normalizeJobStars, normalizeOwnedGoods, wrapMenuCursor } from '../src/features/job-data.js';
 import { CLUES, normalizeTreasureStep, reached } from '../src/features/treasure-logic.js';
 import { normalizeXp, rankFor } from '../src/features/rank-logic.js';
 import { canMigrateUtcDailyProgress, isNewLocalDay, localDayKey, localDayOrdinal } from '../src/features/daily-challenge.js';
@@ -367,4 +367,13 @@ test('lost-item saves retain only unique collectible IDs within the current map'
   assert.deepEqual(normalizeFoundItems('item_1,item_19,item_20,item_1'), ['item_1', 'item_19']);
   assert.deepEqual(normalizeFoundItems({ 'item_0': true }), []);
   assert.equal(normalizeFoundItems('item_0,item_1').length <= ITEMS.length, true);
+});
+
+test('city hub menu cursor wraps correctly after repeated backward navigation', () => {
+  assert.equal(wrapMenuCursor(-1, 12), 11);
+  assert.equal(wrapMenuCursor(-13, 12), 11);
+  assert.equal(wrapMenuCursor(-25, 12), 11);
+  assert.equal(wrapMenuCursor(25, 12), 1);
+  assert.equal(wrapMenuCursor('bad', 12), 0);
+  assert.equal(wrapMenuCursor(3, 0), 0);
 });
