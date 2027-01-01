@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { KIOSKS } from '../src/features/quiz-data.js';
 import { CLUES, reached } from '../src/features/treasure-logic.js';
 import { normalizeXp, rankFor } from '../src/features/rank-logic.js';
-import { localDayKey } from '../src/features/daily-challenge.js';
+import { canMigrateUtcDailyProgress, localDayKey, localDayOrdinal } from '../src/features/daily-challenge.js';
 
 test('every quiz question has three different answers and a valid key', () => {
   for (const k of KIOSKS) for (const [q, answers, right] of k.questions) {
@@ -23,6 +23,17 @@ test('daily challenge day keys use the local calendar date', () => {
   assert.equal(localDayKey(new Date(2027, 0, 1, 0, 30)), 20270101);
   assert.equal(localDayKey(new Date(2027, 11, 31, 23, 59)), 20271231);
   assert.notEqual(localDayKey(new Date(2027, 0, 1)), localDayKey(new Date(2027, 0, 2)));
+  assert.equal(localDayOrdinal(new Date(2027, 0, 31)) + 1, localDayOrdinal(new Date(2027, 1, 1)));
+  assert.equal(localDayOrdinal(new Date(2027, 12, 31)), localDayOrdinal(new Date(2028, 0, 1)) - 1);
+});
+
+test('UTC progress migration is rejected when local and UTC dates differ', () => {
+  const shifted = {
+    getFullYear: () => 2027, getMonth: () => 0, getDate: () => 2,
+    getUTCFullYear: () => 2027, getUTCMonth: () => 0, getUTCDate: () => 1,
+    getTime: () => Date.UTC(2027, 0, 1, 22)
+  };
+  assert.equal(canMigrateUtcDailyProgress(shifted, Math.floor(shifted.getTime() / 86400000)), false);
 });
 
 test('rank and XP normalization handle invalid saved values', () => {

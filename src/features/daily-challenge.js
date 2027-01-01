@@ -13,13 +13,14 @@ export function localDayKey(date = new Date()) {
 const day = localDayKey();
   const [text, kind, goal] = CHALLENGES[day % CHALLENGES.length];
   const storedDay = save.get('daily-day', 0);
-  const legacyUtcDay = Math.floor(Date.now() / 86400000);
   const storedProgress = Number(save.get('daily-progress', 0));
-  // Preserve progress made earlier today by older builds during the UTC-to-local migration.
-  let done = storedDay === day || storedDay === legacyUtcDay
+  // Migrate legacy UTC progress only when the local and UTC dates match. When they differ,
+  // the old day key cannot distinguish today's progress from yesterday's.
+  const migrateLegacyProgress = canMigrateUtcDailyProgress(now, storedDay);
+  let done = storedDay === day || migrateLegacyProgress
     ? Math.min(goal, Math.max(0, Number.isFinite(storedProgress) ? storedProgress : 0))
     : 0;
-  if (storedDay === legacyUtcDay && storedDay !== day && done > 0) save.set('daily-day', day);
+  if (migrateLegacyProgress && storedDay !== day && done > 0) save.set('daily-day', day);
   const box = game.chip();
   const moved = walker(player);
   let ground = true, x = null, z = null, shown = -1, saved = done;
