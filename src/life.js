@@ -5,6 +5,7 @@ import { decimateByClustering } from './lod.js';
 import { clone as cloneSkinnedModel } from 'three/addons/utils/SkeletonUtils.js';
 import { signalStateAt, redLightDecision, junctionBlocked, nextIntersectionAlong, groupVehiclesByLane, STOP_LINE_CLEARANCE } from './traffic.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { collisionDamageForSpeed } from './vehicle-physics.js';
 
 // CC0 vehicles by Kenney (assets/models/kenney, see CREDITS.md). Wheels are separate nodes, so they spin and steer.
 const KENNEY_VEHICLE_ASSETS = [
@@ -1311,7 +1312,10 @@ export class CityLife {
     } else {
       vehicle.driveSpeed *= 0.15;
       if (Math.abs(vehicle.driveSpeed) < 0.05) vehicle.driveSpeed = 0;
-      vehicle.health = Math.max(0, (vehicle.health ?? 100) - Math.min(8, Math.abs(speed) * 0.35 + 1.5));
+      // Apply impact damage once at meaningful speed. The speed loss above then prevents
+      // a car held against a wall from taking damage again on every rendered frame.
+      const impactDamage = collisionDamageForSpeed(speed);
+      if (impactDamage > 0) vehicle.health = Math.max(0, (vehicle.health ?? 100) - impactDamage);
     }
 
     vehicle.wheelSpin -= vehicle.driveSpeed * delta / vehicle.wheelRadius;
