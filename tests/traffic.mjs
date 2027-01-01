@@ -99,6 +99,12 @@ const sameRoad = { axis: 'z', roadLine: 0, pos: 58, dir: 1 };
 check('Cross traffic inside the junction blocks entry', junctionBlocked(zCar, [crossInside], 70));
 check('Cross traffic outside the junction box does not block', !junctionBlocked(zCar, [crossAway, sameRoad], 70));
 check('Cross traffic on another road does not block', !junctionBlocked(zCar, [{ axis: 'x', roadLine: 0, pos: 1, dir: 1 }], 70));
+check('Inactive stale traffic does not hold the junction blocked',
+  !junctionBlocked(zCar, [{ ...crossInside, active: false }], 70));
+check('A player-driven vehicle still physically occupies the junction',
+  junctionBlocked(zCar, [{ ...crossInside, driven: true, active: true }], 70));
+check('A parked vehicle inside the box remains a physical obstruction',
+  junctionBlocked(zCar, [{ ...crossInside, parked: true, active: true }], 70));
 
 // 8. A car that enters on green while the crossing is occupied must stop behind the line.
 function stopsForBlockedJunction() {

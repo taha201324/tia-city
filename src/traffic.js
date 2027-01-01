@@ -65,7 +65,7 @@ export function redLightDecision({ ahead, axis, dir, elapsed, speed = 0, spacing
 // True when a crossing vehicle (other axis on the crossing road) currently occupies the junction box.
 export function junctionBlocked(vehicle, others, intersection, halfSpan = JUNCTION_HALF_SPAN) {
   for (const other of others) {
-    if (other === vehicle || other.axis === vehicle.axis) continue;
+    if (!other || other === vehicle || other.active === false || other.axis === vehicle.axis) continue;
     if (other.roadLine !== intersection) continue;
     if (Math.abs(other.pos - vehicle.roadLine) < halfSpan) return true;
   }
